@@ -1,10 +1,11 @@
 {
   "name": "dawn",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node smoke.cjs"
+    "test": "node smoke.cjs",
+    "test:maps": "node map-test.cjs"
   },
   "keywords": [],
   "author": "",

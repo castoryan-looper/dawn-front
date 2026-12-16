@@ -1,0 +1,118 @@
+// Shared by the game, the menu and offline validation. A map contains no scripts or URLs.
+export const edgeAt = (map, x) => {
+  const coast = map.coast;
+  let u = Math.max(0, Math.min(1, x / map.size[0] + 0.5)) * (coast.length - 1);
+  let a = Math.min(coast.length - 2, Math.floor(u));
+  return coast[a] + (coast[a + 1] - coast[a]) * (u - a);
+};
+export function validate(map) {
+  const check = (ok, msg) => {
+    if (!ok) throw Error(msg);
+  };
+  check(map?.format === "dawn-map/1", "格式应为 dawn-map/1");
+  check(
+    typeof map.id === "string" && /^[a-z0-9_-]{1,48}$/.test(map.id),
+    "地图 ID 不合法",
+  );
+  for (let k of ["name", "location", "description", "date"]) {
+    if (k !== "name" && map[k] === undefined) continue;
+    check(
+      typeof map[k] === "string" &&
+        map[k].trim() &&
+        map[k].length <= (k === "description" ? 110 : 26),
+      "请检查 " + k,
+    );
+  }
+  check(
+    [0, 1, 2].includes(map.theme) &&
+      Number.isInteger(map.seed) &&
+      map.seed > 0 &&
+      map.seed < 2147483647,
+    "主题或随机种子无效",
+  );
+  check(
+    Array.isArray(map.size) &&
+      map.size.length === 2 &&
+      ["108,66", "576,352"].includes(map.size.join(",")) &&
+      map.size.every(Number.isInteger),
+    "尺寸支持 108×66 或 576×352",
+  );
+  const [X, Z] = map.size.map((n) => n / 2);
+  const list = (a, limit) => Array.isArray(a) && a.length <= limit;
+  const point = (p, border = 0) =>
+    list(p, 2) &&
+    p.length === 2 &&
+    p.every(Number.isFinite) &&
+    Math.abs(p[0]) <= X + border &&
+    Math.abs(p[1]) <= Z + border;
+  check(
+    list(map.coast, 2 * X + 1) &&
+      map.coast.length >= 2 &&
+      map.coast.every((v) => Number.isFinite(v) && v >= -Z + 12 && v <= Z),
+    "岸线数据无效",
+  );
+  check(list(map.spawns, 8) && map.spawns.length >= 2, "需要 2 至 8 个出生点");
+  for (let [i, p] of map.spawns.entries()) {
+    check(
+      point(p, -12) && p[1] <= edgeAt(map, p[0]) - 12,
+      "出生点 " + (i + 1) + " 太靠近地图边缘或水域",
+    );
+    check(
+      map.spawns
+        .slice(0, i)
+        .every(([x, z]) => Math.hypot(x - p[0], z - p[1]) >= 30),
+      "出生点过近",
+    );
+  }
+  for (let k of ["mines", "groves"]) {
+    check(
+      list(map[k], k === "mines" ? 64 : 540) &&
+        map[k].every(
+          (p) =>
+            point(p) &&
+            p[1] < edgeAt(map, p[0]) &&
+            map.spawns.every(([x, z]) => Math.hypot(x - p[0], z - p[1]) > 10),
+        ),
+      "请检查 " + k + " 的数量、位置或与出生点的距离",
+    );
+  }
+  check(
+    list(map.roads, 64) &&
+      map.roads.every(
+        (r) => list(r, 600) && r.length >= 2 && r.every((p) => point(p, 4)),
+      ),
+    "道路无效",
+  );
+  check(
+    !map.hills ||
+      (X === 288 &&
+        list(map.hills, 32) &&
+        map.hills.every(
+          (h) =>
+            list(h, 4) &&
+            h.length === 4 &&
+            h.every(Number.isFinite) &&
+            point(h.slice(0, 2)) &&
+            h[2] >= 5 &&
+            h[2] <= 300 &&
+            h[3] >= 0 &&
+            h[3] <= 600,
+        )),
+    "山丘无效",
+  );
+  if (map.relief !== undefined) {
+    check(
+      X === 288 &&
+        typeof map.relief === "string" &&
+        map.relief.length === Math.ceil((577 * 353 * 2) / 3) * 4 &&
+        atob(map.relief).length === 577 * 353 * 2,
+      "高程网格无效",
+    );
+  }
+  if (map.meters !== undefined)
+    check(
+      Number.isFinite(map.meters) && map.meters >= 1 && map.meters < 1000,
+      "比例尺无效",
+    );
+  return map;
+}

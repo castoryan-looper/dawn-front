@@ -1,3 +1,5 @@
+import { flag } from "./faction-menu.js";
+import { building, air, human, height, requirements } from "./rules.js";
 import * as T from "three";
 import { designation, role, catalog } from "./roster.js";
 import { makeModels } from "./models.js";
@@ -59,13 +61,23 @@ export function gallery(teams) {
       h = stage.clientHeight,
       aspect = w / h;
     if (!w || !h) return;
-    let air = kind === 1 || kind === 4,
-      site = kind === 3 || kind >= 8;
-    let focus = site ? (kind === 3 ? 1.66 : 1.32) : air ? 1.95 : 0.68;
-    let scale =
-      ((site ? (kind === 3 ? 4.1 : 3.1) : air ? 1.9 : 1.66) *
-        Math.max(1, 1.36 / aspect)) /
-      zoom;
+    let focus = height(kind),
+      scale =
+        ((kind === 3 || kind === 26 || kind === 18
+          ? 4.35
+          : kind === 20
+            ? 1.69
+            : building(kind)
+              ? 3.15
+              : kind === 24 || kind === 25
+                ? 2.92
+                : human(kind)
+                  ? 1.36
+                  : kind === 23 || kind === 27
+                    ? 2.24
+                    : 1.94) *
+          Math.max(1, 1.36 / aspect)) /
+        zoom;
     Object.assign(camera, {
       left: -scale * aspect,
       right: scale * aspect,
@@ -93,6 +105,12 @@ export function gallery(teams) {
     mesh = getModel(f, k, 0xbd3526);
     scene.add(mesh);
     el("modelName").textContent = designation(f, k);
+    el("legend").textContent =
+      "拖动旋转 · 滚轮缩放　 /　" +
+      (k === 3
+        ? "初始基地"
+        : "需要 " + requirements[k].map((q) => designation(f, q)).join(" + "));
+    el("archiveFlag").replaceChildren(flag(f));
     el("modelType").textContent = teams[f][0] + "　 /　" + role(f, k);
     Array.from(el("catalog").children).forEach((e, i) => {
       e.classList.toggle("active", catalog[i] === k);
@@ -102,6 +120,7 @@ export function gallery(teams) {
   }
   for (let k of catalog) {
     let b = document.createElement("button");
+    b.dataset.kind = k;
     b.onclick = () => {
       zoom = 1;
       show(k);

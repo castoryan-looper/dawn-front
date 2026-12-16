@@ -1,3 +1,4 @@
+import { height } from "./rules.js";
 import * as T from "three";
 // Instanced world-space particles with a generated smoke and flash atlas.
 function particleMap() {
@@ -162,14 +163,14 @@ export function effects(scene, camera, audio) {
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.25);
   function destroy(p, large) {
     let center = p.clone();
-    center.y = 1;
+    center.y += 1;
     let scale = large ? 1.78 : 1;
     audio.event("destroy", center, camera, scale);
     let mark = new T.Mesh(ground, stain);
     mark.rotation.x = -Math.PI / 2;
     mark.rotation.z = rnd(3);
     mark.position.copy(p);
-    mark.position.y = 0.021;
+    mark.position.y += 0.021;
     mark.scale.setScalar(4.4 * scale);
     scene.add(mark);
     scars.push(mark);
@@ -204,13 +205,13 @@ export function effects(scene, camera, audio) {
   }
   function aim(u) {
     let p = u.pos.clone();
-    p.y += u.k === 1 || u.k === 4 ? 1.92 : u.k === 3 || u.k >= 8 ? 1.74 : 0.85;
+    p.y += height(u.k) + u.mount.position.y;
     return p;
   }
   function launch(u, target, damage) {
     let start = aim(u),
       finish = aim(target);
-    if (u.k === 0 || u.k === 5) start.y = 1.15;
+    if (u.k === 0 || u.k === 5) start.y = 1.15 + u.mount.position.y;
     let dir = finish.clone().sub(start),
       heavy = u.k === 5 || u.k === 6,
       light = u.k === 7 || u.k === 1;

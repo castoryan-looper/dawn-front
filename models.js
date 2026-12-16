@@ -1,3 +1,4 @@
+import { loadAsset } from "./blender.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 
@@ -304,7 +305,14 @@ export function makeModels() {
       let g = new T.Group(),
         base = batch(material),
         cap = batch(material);
-      if (k === 3 || k >= 8) facility(base, f, k, team);
+      const blender = loadAsset(f, k, colors[f][0], team, colors[f][1]);
+      if (blender) {
+        cache.set(key, blender);
+        return blender.clone();
+      }
+      if (k >= 17 && k <= 22) outpost(base, f, k, team, g, material);
+      else if (k === 23 || k === 24) vessel(base, f, k, team);
+      else if (k === 3 || k >= 8) facility(base, f, k, team);
       else if (k === 1 || k === 4) airframe(base, f, k, team, g, material);
       else vehicle(base, cap, f, k, team);
       g.add(base.mesh());
@@ -1152,4 +1160,130 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
   // Shared identity marker on the front apron, sized for the tactical camera.
   for (let j of signs)
     B(j * (edge - 0.55), 0.241, edge - 0.18, 0.73, 0.19, 0.16, team);
+}
+
+function vessel({ box: B, can: C, slope: P }, f, k, team) {
+  const [a, b, roof, l] = colors[f],
+    large = k === 24,
+    L = large ? 5.48 : 3.83,
+    d = large ? 1.49 : 1.18;
+  P(-0.18, 0.28, 0, L * 0.79, 0.64, d * 0.71, L * 0.91, d, iron, PLATE, 0.12);
+  P(L * 0.408, 0.44, 0, 0.47, 0.48, d * 0.74, 0.65, d * 0.64, a, PLATE, 0.17);
+  for (let s of signs) {
+    B(
+      L * 0.433,
+      0.536,
+      s * d * 0.246,
+      1.27,
+      0.36,
+      0.076,
+      iron,
+      PLATE,
+      0,
+      s * 0.59,
+    );
+    for (let i = 0; i < 9; i++)
+      B((i - 4) * L * 0.091, 0.712, s * d * 0.456, 0.024, 0.32, 0.027, alum);
+    B(0, 0.87, s * d * 0.454, L * 0.81, 0.034, 0.032, alum);
+    B(-L * 0.19, 0.71, s * d * 0.312, 0.45, 0.28, 0.18, amber, PLATE);
+  }
+  P(-0.17, 0.96, 0, L * 0.38, 0.76, d * 0.79, L * 0.26, d * 0.66, a, PLATE);
+  B(-0.1, 1.31, 0, L * 0.289, 0.3, d * 0.755, white, GLASS);
+  B(-0.1, 1.512, 0, L * 0.31, 0.109, d * 0.825, l, PLATE);
+  B(-0.1, 1.587, 0, 0.46, 0.044, d * 0.796, team);
+  C(-0.38, 1.99, 0, 0.05, 0.96, iron);
+  B(-0.38, 2.35, 0, 0.09, 0.069, 0.87, alum);
+  C(-0.36, 2.51, 0, 0.083, 0.132, amber);
+  if (large) {
+    P(-1.27, 1, 0, 0.54, 0.9, 0.71, 0.39, 0.56, b, SIDING, -0.18);
+    B(-1.44, 1.501, 0, 0.423, 0.164, 0.59, black, VENT);
+    C(1.28, 0.779, 0, 0.43, 0.36, a, PLATE);
+  } else B(-1.09, 0.771, 0, 0.63, 0.34, 0.742, trimColor(f), DECK);
+}
+function trimColor(f) {
+  return colors[f][1];
+}
+function outpost({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
+  const [a, b, roof, l] = colors[f];
+  if (k === 20) {
+    P(0, 0.584, 0, 2.12, 1.17, 0.88, 1.989, 0.61, concrete, CONCRETE);
+    B(0, 1.214, 0, 2.07, 0.121, 0.77, iron);
+    for (let j of signs) B(j * 0.897, 0.67, 0, 0.195, 1.34, 0.89, b, PLATE);
+    B(0, 0.93, 0.373, 0.67, 0.16, 0.064, team);
+    return;
+  }
+  if (k === 18) {
+    B(0, 0.39, -1.36, 5, 0.78, 2.13, concrete, PAVING);
+    for (let s of signs) {
+      B(s * 2, 0.41, 1.06, 0.84, 0.82, 3.44, iron, DECK);
+      for (let i = 0; i < 5; i++)
+        C(s * 2.28, 0.43, i * 0.656 - 0.119, 0.138, 1.15, black);
+      B(s * 2, 0.891, 1.222, 0.47, 0.065, 2.71, white, HAZARD);
+      B(s * 2, 2.04, 0.34, 0.271, 2.67, 0.38, amber, PLATE);
+      B(s * 2, 3.46, 0.34, 0.39, 0.33, 0.438, team);
+    }
+    B(0, 3.28, 0.34, 4.52, 0.339, 0.325, amber, SIDING);
+    B(0.52, 3, 0.34, 0.66, 0.334, 0.446, iron);
+    C(0.52, 2.48, 0.34, 0.032, 0.94, black);
+    B(-0.71, 1.37, -1.47, 2.26, 1.198, 1.46, a, SIDING);
+    B(-0.71, 1.71, -0.72, 2.06, 0.26, 0.084, white, GLASS);
+    B(-0.71, 2, -1.47, 2.47, 0.138, 1.67, roof, PLATE);
+    return;
+  }
+  B(0, 0.09, 0, 4.08, 0.18, 4.08, concrete, PAVING);
+  if (k === 17) {
+    for (let s of signs) {
+      let z = 0.88 * s;
+      B(-0.14, 0.72, z, 2.79, 1.11, 1.39, a, SIDING);
+      for (let m of signs)
+        B(
+          -0.14,
+          1.48,
+          z + m * 0.39,
+          3.02,
+          0.127,
+          0.91,
+          roof,
+          ROOF,
+          0,
+          0,
+          m * 0.45,
+        );
+      B(1.271, 0.69, z, 0.078, 1.15, 0.672, iron, ROLL);
+      B(1.316, 1.235, z, 0.113, 0.14, 1.276, team);
+      B(-0.14, 0.95, z + s * 0.7, 2.33, 0.342, 0.087, white, GLASS);
+    }
+    C(1.71, 1.51, -1.56, 0.044, 2.96, iron);
+    B(1.39, 2.66, -1.56, 0.631, 0.46, 0.047, team);
+  } else if (k === 19) {
+    B(0, 0.68, 0, 2.99, 1.02, 2.81, a, CONCRETE);
+    B(0, 1.211, 0, 3.1, 0.174, 2.92, b);
+    C(0, 1.69, 0, 0.41, 0.84, iron, ROLL);
+    C(0, 2.12, 0, 0.619, 0.152, team);
+    let array = batch(material);
+    array.box(0, 0.71, 0, 0.252, 1.52, 2.79, alum, SOLAR, 0, 0, 0);
+    for (let s of signs)
+      array.box(0.16, 0.72, s * 1.379, 0.111, 1.54, 0.089, alum);
+    let top = array.mesh();
+    top.name = "array";
+    top.position.y = 2.19;
+    g.add(top);
+  } else if (k === 21) {
+    P(0, 0.685, 0, 3.61, 1.07, 3.16, 2.81, 2.54, concrete, CONCRETE);
+    B(0, 1.29, 0, 2.71, 0.28, 2.45, black);
+    P(0, 1.587, 0, 3.21, 0.34, 2.98, 2.76, 2.55, a, CAMO);
+    for (let s of signs)
+      for (let m of signs)
+        B(s * 1.286, 1.32, m * 1.117, 0.36, 0.45, 0.324, iron);
+    B(0, 1.772, 0, 0.42, 0.036, 2.18, team);
+  } else {
+    C(0, 0.382, 0, 1.63, 0.44, iron, PLATE);
+    C(0, 0.831, 0, 1.04, 0.492, a, ROLL);
+    for (let s of signs) {
+      B(0, 1.49, s * 0.76, 1.86, 0.614, 0.59, b, PLATE, 0.52);
+      B(0.48, 1.797, s * 0.76, 0.24, 0.646, 0.62, team, 0, 0.52);
+    }
+    C(0, 1.43, 0, 0.274, 0.941, iron);
+    add(sphere, 0, 1.99, 0, 0.46, 0.35, 0.46, alum);
+  }
 }

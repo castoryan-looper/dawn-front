@@ -1,0 +1,100 @@
+// IDs 0–13 preserve the existing roster. Indexes are shared by gallery,
+// production, simulation and AI. The first requirement is the production site.
+export const air = (k) => [1, 4, 25, 26].includes(k);
+export const naval = (k) => [23, 24, 27].includes(k);
+export const human = (k) => k >= 14 && k <= 16;
+export const building = (k) =>
+  k === 3 || (k >= 8 && k <= 13) || (k >= 17 && k <= 22);
+export const height = (k) =>
+  k === 26
+    ? 3.4
+    : k === 25
+      ? 2.6
+      : air(k)
+        ? 1.88
+        : k === 3
+          ? 2.7
+          : k === 20
+            ? 0.56
+            : building(k)
+              ? 1.55
+              : human(k)
+                ? 0.96
+                : naval(k)
+                  ? 1
+                  : 0.85;
+export const sections = {
+  troops: [14, 15, 16, 7, 0, 2, 5, 6],
+  fleet: [1, 4, 25, 26, 23, 24, 27],
+  sites: [12, 8, 17, 9, 10, 18, 19, 13],
+  defense: [20, 21, 11, 22],
+};
+export const requirements = {
+  0: [9],
+  1: [10],
+  2: [9],
+  4: [10, 19],
+  5: [9, 19],
+  6: [9, 19],
+  7: [9],
+  8: [12],
+  9: [8, 12],
+  10: [9, 12],
+  11: [17, 12],
+  12: [3],
+  13: [9],
+  14: [17],
+  15: [17],
+  16: [17, 9],
+  17: [12],
+  18: [9, 12],
+  19: [9, 12],
+  20: [3],
+  21: [17],
+  22: [19, 12],
+  23: [18],
+  24: [18, 19],
+  25: [10],
+  26: [10, 19],
+  27: [18],
+};
+export const duration = {
+  8: 9,
+  9: 11,
+  10: 10,
+  11: 7,
+  12: 6,
+  13: 8,
+  17: 5,
+  18: 10,
+  19: 9,
+  20: 2,
+  21: 6,
+  22: 8,
+};
+export function compatible(k, other) {
+  if (k === 15) return human(other);
+  if (k === 16) return building(other);
+  if (k === 2)
+    return !building(other) && !human(other) && !naval(other) && !air(other);
+  if (k === 27) return naval(other) || other === 18;
+  if (k === 25) return human(other) || air(other);
+  if (k === 22) return air(other);
+  if ([14, 21, 5, 6, 23, 24].includes(k)) return !air(other);
+  return true;
+}
+
+export const radius = (k) =>
+  k === 3
+    ? 3.65
+    : k === 20
+      ? 1.13
+      : k === 18
+        ? 2.88
+        : building(k)
+          ? 2.55
+          : human(k)
+            ? 0.48
+            : naval(k)
+              ? 1.74
+              : 0.91;

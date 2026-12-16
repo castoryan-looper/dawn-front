@@ -1,60 +1,8 @@
-// Fictional vehicle variants for the game's eight commands. Indices track
-// the simulation's unit kinds; building names are indexed separately.
-const types = [0, 1, 2, 4, 5, 6, 7];
-const fleets = [
-  ["ZBL-32A", "WZ-36B", "ZQJ-32G", "GJ-39A", "ZTZ-35B", "ZSL-32D", "CSK-311"],
-  ["M1340A2", "RQ-86B", "M1342E1", "MQ-78C", "M140A3", "M1391A1", "M1325A2"],
-  [
-    "БМП-12М",
-    "Зоркий-31",
-    "БРЭМ-12К",
-    "Грач-45",
-    "Т-118М",
-    "БМПТ-12С",
-    "Дозор-8М",
-  ],
-  [
-    "新兴-31型",
-    "晨星-34型",
-    "新兴-31救",
-    "晨星-37乙",
-    "天峰-35型",
-    "新兴-33支",
-    "白松-28型",
-  ],
-  [
-    "Kifaru VIII",
-    "Tawi S4",
-    "Kifaru ARV",
-    "Tai A9",
-    "Chuma VI",
-    "Kifaru F6",
-    "Pori Mk.3",
-  ],
-  [
-    "VBC-42B",
-    "Luchs S6",
-    "Berge 42",
-    "Aquila R9",
-    "Löwe 3A2",
-    "VFS-42D",
-    "Puma L7",
-  ],
-  [
-    "Vajra Mk.4",
-    "Nayan II",
-    "Vajra ARV",
-    "Pakshi IV",
-    "Kesar Mk.3",
-    "Vajra FS",
-    "Vayu 4×4",
-  ],
-  ["VBTP-38", "VANT-7", "VBE-38R", "VANT-12", "VBC-45", "VBAP-38", "VTL-24"],
-];
+import { sections, building } from "./rules.js";
 const roles = [
   "装甲战车",
   "侦察无人机",
-  "装甲抢修车",
+  "机动维修车",
   "指挥部",
   "固定翼无人机",
   "重型战车",
@@ -66,6 +14,20 @@ const roles = [
   "警戒塔",
   "发电站",
   "维修站",
+  "步兵",
+  "战地医护兵",
+  "工程兵",
+  "兵营",
+  "造船厂",
+  "雷达站",
+  "混凝土围墙",
+  "防御碉堡",
+  "防空阵地",
+  "近岸巡逻艇",
+  "护卫舰",
+  "救援直升机",
+  "运输机",
+  "港作拖轮",
 ];
 const facilities = [
   [
@@ -141,12 +103,27 @@ const facilities = [
     "机动维修营",
   ],
 ];
-export function designation(f, k) {
-  let index = types.indexOf(k);
-  return index < 0 ? facilities[f][k === 3 ? 0 : k - 7] : fleets[f][index];
-}
+
+const trucks = [
+  "福田 欧马可 S",
+  "Unimog U 5023",
+  "КАМАЗ-4308",
+  "厢式维修车",
+  "Isuzu ELF",
+  "Unimog U 5023",
+  "Tata 407g Gold",
+  "Isuzu ELF",
+];
+const civil = { 25: "Airbus H125", 26: "Twin Otter 400", 27: "Stan Tug 1606" };
+export const catalog = [
+  ...sections.troops,
+  ...sections.fleet,
+  3,
+  ...sections.sites,
+  ...sections.defense,
+];
 export function role(f, k) {
-  if (!k)
+  if (k === 0)
     return [
       "轮式步兵战车",
       "轮式装甲车",
@@ -160,14 +137,17 @@ export function role(f, k) {
   if (k === 6 && f === 3) return "履带式支援车";
   if (k === 4 && f === 1) return "多用途无人机";
   if (k === 7 && f === 4) return "沙地巡逻车";
-  if (k === 2 && f === 5) return "工兵抢修车";
   if (k === 5 && f === 2) return "重型履带战车";
   if (k === 1 && f === 6) return "轻型无人机";
   return roles[k];
 }
-export function label(f, k) {
-  return types.includes(k)
-    ? designation(f, k) + " " + role(f, k)
-    : designation(f, k);
+export function designation(f, k) {
+  if (k === 2) return trucks[f];
+  if (building(k) && k < 14) return facilities[f][k === 3 ? 0 : k - 7];
+  return civil[k] || role(f, k);
 }
-export const catalog = [...types, 3, 8, 9, 10, 11, 12, 13];
+export function label(f, k) {
+  const n = designation(f, k),
+    r = role(f, k);
+  return n === r || building(k) ? n : n + " · " + r;
+}

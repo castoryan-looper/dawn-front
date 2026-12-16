@@ -50,54 +50,123 @@ async function main() {
       };
     });
     await page.goto(pathToFileURL(path.resolve("play.html")).href);
+    await page.click("#sideCard");
+    assert.equal(await page.locator("#flagList .flag").count(), 8);
+    await page.locator("#flagList button").nth(1).click();
+    assert.equal(await page.locator("#foeCard strong").innerText(), "中国");
+    await page.click("#foeCard");
+    await page.locator("#flagList button").nth(1).click();
+    await page.selectOption("#rivals", "7");
+    assert.equal(await page.locator("#lobbyRows .flag").count(), 8);
+    await page.click("#editMap");
+    await page.fill("#mapName", "测试副本");
+    const box = await page.locator("#layoutChart").boundingBox();
+    await page.mouse.click(
+      box.x + box.width * 0.167,
+      box.y + box.height * 0.604,
+      { button: "right" },
+    );
+    assert.match(await page.locator("#counts").innerText(), /7 个基地/);
+    await page.click("#undoPoint");
+    assert.match(await page.locator("#counts").innerText(), /8 个基地/);
+    await page.click("#saveLayout");
+    const download = page.waitForEvent("download");
+    await page.click("#exportMap");
+    const file = await (await download).path();
+    const data = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+    assert.equal(data.name, "测试副本");
+    data.name = "导入成功";
+    const upload = () =>
+      page.setInputFiles("#mapFile", {
+        name: "sample.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+    await upload();
+    await page.waitForFunction(
+      () => document.getElementById("place").textContent === "导入成功",
+    );
+    data.spawns.push([0, 0]);
+    await upload();
+    await page.waitForFunction(() =>
+      document.getElementById("mapNote").textContent.includes("导入失败"),
+    );
     await page.click("#inspect");
     const totals = await page.evaluate(() => {
-      const names = new Set(),
-        sites = new Set(),
+      const names = [],
+        sites = [],
         selector = document.querySelector("#switcher");
       for (let f = 0; f < 8; f++) {
         selector.selectedIndex = f;
         selector.dispatchEvent(new Event("change"));
         document.querySelectorAll("#catalog button").forEach((b, i) => {
           b.click();
-          (i < 7 ? names : sites).add(
+          (i < 15 ? names : sites).push(
             document.querySelector("#modelName").textContent,
           );
         });
       }
-      return [names.size, sites.size];
+      return [names.filter(Boolean).length, sites.filter(Boolean).length];
     });
-    assert.deepEqual(totals, [56, 56]);
+    assert.deepEqual(totals, [120, 104]);
     await page.click("#exitArchive");
+    assert.equal(await page.locator("#rivals option").count(), 7);
+    await page.selectOption("#region", "01-forest");
     await page.click("#go");
     await page.waitForSelector("#menu", { state: "hidden" });
     await page.waitForFunction(() => observed.decoded === 6);
+
+    assert.equal(await page.locator("#mode").count(), 0);
+    assert.match(await page.locator("#hp").innerText(), /未知/);
+    const clickKind = (k) => page.click('[data-k="' + k + '"]');
+    const enabled = (k) => page.isEnabled('[data-k="' + k + '"]');
+    const ready = () =>
+      page.waitForFunction(() =>
+        document.querySelector("#job").textContent.includes("部署"),
+      );
+    const deploy = async (x, y) => {
+      await ready();
+      await page.click("#job");
+      await page.mouse.click(x, y);
+      await page.waitForSelector("#construction", { state: "hidden" });
+    };
+    await page.click("#troops");
+    assert(!(await enabled(14)));
+    assert(!(await enabled(0)));
     await page.click("#sites");
-    const factory = page.locator('[data-k="9"]');
-    await factory.click();
+    assert(!(await enabled(18)));
+    await clickKind(17);
     await page.click("#job");
     await page.waitForFunction(() =>
       document.querySelector("#job").textContent.includes("继续"),
     );
     await page.click("#cancelBuild");
     await page.waitForSelector("#construction", { state: "hidden" });
-    await factory.click();
+    await clickKind(17);
+    await deploy(175, 363);
     await page.click("#troops");
-    assert(await page.isDisabled('[data-k="5"]'));
-    await page.click('[data-k="7"]');
+    assert(await enabled(14));
+    await clickKind(14);
+    await page.click("#sites");
+    await clickKind(9);
     await page.waitForFunction(() =>
-      document.querySelector("#count").textContent.includes("6/40"),
+      document.querySelector("#count").textContent.includes("7/60"),
     );
-    await page.waitForFunction(() =>
-      document.querySelector("#job").textContent.includes("部署"),
-    );
+    await deploy(301, 157);
+    assert(await enabled(18));
+    await page.click("#troops");
+    assert(await enabled(0));
+    assert(!(await enabled(5)));
+    await page.click("#defense");
+    assert(await enabled(21));
+    assert(!(await enabled(22)));
+    await page.click("#fleet");
+    assert(!(await enabled(23)));
+    await page.keyboard.press("f");
+    await page.mouse.click(957, 377, { button: "right" });
     await page.waitForFunction(
       () => observed.voices > 2 && window.peak() > 0.001,
     );
-    await page.click("#job");
-    await page.mouse.click(475, 683);
-    await page.waitForSelector("#construction", { state: "hidden" });
-    assert(await page.isEnabled('[data-k="5"]'));
     await page.click("#mute");
     await page.waitForFunction(() => window.peak() < 0.0005);
     await page.click("#mute");

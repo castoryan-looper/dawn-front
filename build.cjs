@@ -4,6 +4,7 @@ const code = require("esbuild").buildSync({
   bundle: true,
   minify: true,
   define: {
+    __MAPS__: require("./maps/read.cjs"),
     __AUDIO__: JSON.stringify(
       Object.fromEntries(
         fs
