@@ -1,5 +1,8 @@
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { designation, role, label } from "./roster.js";
+import { gallery } from "./gallery.js";
+import { makeModels } from "./models.js";
+import { effects } from "./effects.js";
+import { createAudio } from "./sound.js";
 import * as T from "three";
 const el = (id) => document.getElementById(id);
 
@@ -22,12 +25,16 @@ for (let id of ["side", "foe"])
       el(id === "side" ? "foe" : "side").selectedIndex =
         (el(id).selectedIndex + 1) % factions.length;
     let f = factions[el("side").selectedIndex];
-    el("bonus").textContent = f[3] + "　 /　" + f[4];
+    el("bonus").textContent =
+      label(el("side").selectedIndex, f[2]) + "　 /　" + f[4];
   };
 el("side").onchange();
+gallery(factions);
 el("go").onclick = async () => {
   el("go").disabled = true;
   el("go").textContent = "正在载入战区…";
+  const sound = createAudio();
+  sound.resume();
   const terrain = new Image();
   terrain.src = "terrain.png";
   await terrain.decode();
@@ -37,9 +44,10 @@ el("go").onclick = async () => {
     el("level").selectedIndex,
     el("mode").selectedIndex,
     terrain,
+    sound,
   );
 };
-function run(zone, difficulty, modern, terrain) {
+function run(zone, difficulty, modern, terrain, sound) {
   const sides = [el("side").selectedIndex, el("foe").selectedIndex],
     teams = sides.map((i) => factions[i]);
 
@@ -51,8 +59,8 @@ function run(zone, difficulty, modern, terrain) {
   R.shadowMap.enabled = true;
   R.shadowMap.type = T.PCFSoftShadowMap;
   S.background = new T.Color(0xe7bc89);
-  S.add(new T.HemisphereLight(0xfff6e8, 0x9aaac8, 1.52));
-  const sun = new T.DirectionalLight(0xffedd1, 2.25);
+  S.add(new T.HemisphereLight(0xeaf2ff, 0xc6bba5, 1.81));
+  const sun = new T.DirectionalLight(0xffefd6, 2.52);
   sun.position.set(-30, 46, 24);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
@@ -61,45 +69,21 @@ function run(zone, difficulty, modern, terrain) {
     top: 52,
     bottom: -52,
   });
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.mapSize.set(3072, 3072);
+  sun.shadow.normalBias = 0.014;
   S.add(sun);
 
-  const bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.085);
-  function surface(shadow) {
-    let c = document.createElement("canvas");
-    c.width = c.height = 256;
-    let h = c.getContext("2d");
-    if (shadow) {
-      let g = h.createRadialGradient(128, 128, 20, 128, 128, 128);
-      g.addColorStop(0, "#040c11cc");
-      g.addColorStop(1, "#040c1100");
-      h.fillStyle = g;
-      h.fillRect(0, 0, 256, 256);
-    } else {
-      h.fillStyle = "#ededed";
-      h.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 5400; i++) {
-        h.fillStyle = i % 2 ? "#151f331e" : "#ffffff66";
-        h.fillRect(Math.random() * 256, Math.random() * 256, 3, 2);
-      }
-      h.strokeStyle = "#28344688";
-      h.lineWidth = 3;
-      h.strokeRect(7, 7, 242, 242);
-      h.strokeRect(16, 16, 224, 224);
-      for (let x of [25, 226])
-        for (let y of [25, 226]) {
-          h.fillStyle = "#62717e";
-          h.fillRect(x, y, 6, 6);
-        }
-    }
-    let texture = new T.CanvasTexture(c);
-    texture.colorSpace = T.SRGBColorSpace;
-    return texture;
-  }
-  let metal = surface(false),
-    shade = new T.MeshBasicMaterial({
-      map: surface(true),
+  const shadowCanvas = document.createElement("canvas");
+  shadowCanvas.width = shadowCanvas.height = 128;
+  const sc = shadowCanvas.getContext("2d"),
+    gradient = sc.createRadialGradient(64, 64, 9, 64, 64, 64);
+  gradient.addColorStop(0, "#080c10d5");
+  gradient.addColorStop(0.54, "#090e1259");
+  gradient.addColorStop(1, "#0a0d1000");
+  sc.fillStyle = gradient;
+  sc.fillRect(0, 0, 128, 128);
+  const shade = new T.MeshBasicMaterial({
+      map: new T.CanvasTexture(shadowCanvas),
       transparent: true,
       depthWrite: false,
     }),
@@ -114,14 +98,12 @@ function run(zone, difficulty, modern, terrain) {
       (mats[c] ??= new T.MeshStandardMaterial({
         color: c,
         flatShading: true,
-        map: g !== S && g !== forest ? metal : null,
+
         metalness: 0.14,
         roughness: 0.64,
       })),
     );
-    if (g !== S && g !== forest && geo === cube) {
-      a.geometry = bevel;
-    }
+
     a.position.set(x, y, z);
     a.scale.set(w, h, d);
     a.castShadow = h > 0.12;
@@ -135,6 +117,7 @@ function run(zone, difficulty, modern, terrain) {
     red = 0xbd3526,
     blue = 0x2868a3,
     team = [red, blue];
+  for (let color of team) mats[color] = new T.MeshStandardMaterial({ color });
   let seed = 42;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   seed = 42 + zone * 120;
@@ -222,15 +205,19 @@ function run(zone, difficulty, modern, terrain) {
     path.forEach(([x, z], i) => (i ? gc.lineTo(x, z) : gc.moveTo(x, z)));
     for (let [w, c] of [
       [4.9, "#302c2533"],
-      [4.2, "#938e80"],
+      [4.2, "#766f60af"],
       [3.9, "#535859"],
-      [3.6, "#c4be9e"],
-      [3.48, "#444744"],
+      [3.58, "#c4be9e92"],
+      [3.49, "#444744"],
+      [2.93, "#28271e28"],
+      [2.31, "#65696536"],
+      [1.45, "#1212152d"],
+      [0.91, "#98938331"],
       [0.07, "#f8cf73"],
     ]) {
       gc.strokeStyle = c;
       gc.lineWidth = w;
-      gc.setLineDash(w < 1 ? [1, 0.7] : []);
+      gc.setLineDash(w < 0.4 ? [1, 0.7] : []);
       gc.stroke();
     }
   }
@@ -243,6 +230,35 @@ function run(zone, difficulty, modern, terrain) {
       rand() * 0.13,
     );
   }
+  // Shared concrete access roads break up the pristine ground around each base.
+  for (let j of [-1, 1]) {
+    gc.save();
+    gc.translate(24 * j, 0);
+    for (let i = 0; i < 680; i++) {
+      gc.fillStyle = "rgba(80,73,58," + rand() * 0.18 + ")";
+      gc.beginPath();
+      gc.arc(rand() * 9 - 4.5, rand() * 19 - 9.5, rand() * 0.92, 0, 7);
+      gc.fill();
+    }
+    for (let i = -2; i < 2; i++)
+      for (let z = -5; z < 5; z++) {
+        gc.fillStyle = "rgba(138,137,125," + (0.54 + rand() * 0.27) + ")";
+        gc.fillRect(i * 2, z * 2, 1.965, 1.968);
+        gc.fillStyle = "#1e211f32";
+        gc.fillRect(i * 2, z * 2, 0.047, 2);
+      }
+    for (let i of [-1, 1]) {
+      gc.fillStyle = "#d1b66f";
+      gc.fillRect(i * 3.77, -9.5, 0.052, 19);
+    }
+    gc.restore();
+  }
+  gc.save();
+  gc.setTransform(1, 0, 0, 1, 0, 0);
+  gc.globalAlpha = 0.19;
+  gc.globalCompositeOperation = "multiply";
+  gc.drawImage(terrain, 0, 0, 2048, 2048);
+  gc.restore();
   let mapTex = new T.CanvasTexture(ground);
   mapTex.colorSpace = T.SRGBColorSpace;
   mapTex.anisotropy = 8;
@@ -253,6 +269,75 @@ function run(zone, difficulty, modern, terrain) {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   S.add(floor);
+  // Each pine uses intersecting cutout boughs, replacing hundreds of solid blocks.
+  const treeCanvas = document.createElement("canvas");
+  treeCanvas.width = 256;
+  treeCanvas.height = 512;
+  const brush = treeCanvas.getContext("2d");
+  function twig(x, y, len, angle, depth) {
+    let X = x + Math.cos(angle) * len,
+      Y = y + Math.sin(angle) * len;
+    brush.lineWidth = depth + 1.1;
+    brush.strokeStyle =
+      depth === 2
+        ? "#483f2f"
+        : zone === 1 && rand() > 0.34
+          ? "#d9e5e8"
+          : ["#243822", "#4b5d33", "#596b49", "#293c2e"][
+              Math.floor(rand() * 4)
+            ];
+    brush.beginPath();
+    brush.moveTo(x, y);
+    brush.lineTo(X, Y);
+    brush.stroke();
+    if (depth > 0)
+      for (let i = 0; i < 9; i++)
+        for (let sign of [-1, 1]) {
+          let a = (i + rand()) / 10;
+          twig(
+            x + (X - x) * a,
+            y + (Y - y) * a,
+            len * (1 - a * 0.6) * (0.19 + rand() * 0.24),
+            angle + sign * (0.36 + rand() * 0.62),
+            depth - 1,
+          );
+        }
+  }
+  brush.fillStyle = "#403326";
+  brush.fillRect(125, 18, 6, 494);
+  for (let i = 0; i < 48; i++)
+    for (let j of [-1, 1]) {
+      let t = i / 48;
+      twig(
+        128,
+        414 - 397 * t,
+        (1 - t) * 85 * (0.64 + rand() * 0.62) + 7,
+        j === 1 ? 0.27 - t * 0.6 : Math.PI - 0.27 + t * 0.6,
+        2,
+      );
+    }
+  let leaves = new T.CanvasTexture(treeCanvas);
+  leaves.colorSpace = T.SRGBColorSpace;
+  let treeMat = new T.MeshLambertMaterial({
+    map: leaves,
+    alphaTest: 0.43,
+    side: T.DoubleSide,
+  });
+  let stoneCanvas = document.createElement("canvas");
+  stoneCanvas.width = stoneCanvas.height = 512;
+  let stoneCtx = stoneCanvas.getContext("2d");
+  stoneCtx.filter = "grayscale(100%) contrast(140%) brightness(170%)";
+  stoneCtx.drawImage(terrain, 0, 0, 512, 512);
+  let granite = new T.CanvasTexture(stoneCanvas);
+  granite.colorSpace = T.SRGBColorSpace;
+  let ledge = new T.DodecahedronGeometry(1, 1);
+  let stone = new T.MeshStandardMaterial({
+    color: [0x918b80, 0xb0bdc2, 0xba815e][zone],
+    map: granite,
+    bumpMap: granite,
+    bumpScale: 0.023,
+    flatShading: true,
+  });
   function grove(x, z, r) {
     for (let i = 0; i < 12; i++) {
       let a = rand() * 6.28,
@@ -260,39 +345,19 @@ function run(zone, difficulty, modern, terrain) {
         X = x + Math.sin(a) * b,
         Z = z + Math.cos(a) * b,
         h = rand() + 0.65;
-      part(
-        forest,
-        [0x57584c, 0x747e87, 0x905439][zone],
-        X,
-        0,
-        Z,
-        h * 0.87,
-        h * 0.8,
-        h,
-        rock,
-      ).rotation.y = a;
-      if (zone !== 2 && i % 2) {
-        part(forest, 0x514539, X, h, Z, 0.18, h * 2, 0.18);
-        for (let j = 0; j < 34; j++) {
-          let level = j / 34,
-            angle = j * 2.399,
-            rad = h * (1 - level) * 0.46;
-          let branch = part(
-            forest,
-            zone && j % 3 ? 0xc9d4de : [0x1c3026, 0x344330, 0x45543a][j % 3],
-            X + rad * Math.cos(angle),
-            h * (0.83 + 2.4 * level),
-            Z + rad * Math.sin(angle),
-            rad + 0.08,
-            0.32 * h,
-            rad * 0.48 + 0.05,
-            rock,
-          );
-          branch.rotation.order = "YXZ";
-          branch.rotation.y = -angle;
-          branch.rotation.z = 0.46;
+      let slab = new T.Mesh(ledge, stone);
+      slab.scale.set(0.88 * h, 0.59 * h, h);
+      slab.rotation.set(0.21, a, 0.26);
+      slab.position.set(X, -0.11, Z);
+      forest.add(slab);
+      if (zone !== 2 && i % 2)
+        for (let face = 0; face < 3; face++) {
+          let obj = new T.Mesh(plane, treeMat);
+          obj.scale.set(h * 2.07, h * 3.75, 1);
+          obj.rotation.y = a + (face * Math.PI) / 3;
+          obj.position.set(X, h * 1.86, Z);
+          forest.add(obj);
         }
-      }
     }
   }
   const pine = new T.ConeGeometry(1, 1, 7);
@@ -330,12 +395,15 @@ function run(zone, difficulty, modern, terrain) {
       z = rand() * 34 - 17;
     if (
       Math.abs(z) < 3 ||
+      (Math.abs(Math.abs(x) - 24) < 4.2 && Math.abs(z) < 10) ||
+      (zone === 0 &&
+        Math.abs(z - Math.max(0, 6 - 0.375 * Math.abs(x))) < 2.4) ||
       Math.abs(x) < 3 ||
       (Math.abs(z) > 6 && zone === 1) ||
       (Math.abs(x) > 8 && Math.abs(x) < 14 && zone === 2)
     )
       continue;
-    let h = 0.1 + rand() * 0.26;
+    let h = 0.05 + rand() * 0.16;
     if (zone === 0)
       for (let j = -1; j <= 1; j++)
         part(
@@ -384,66 +452,76 @@ function run(zone, difficulty, modern, terrain) {
   forest.clear();
 
   const stats = [
-    ["履带装甲车", "装甲突击", 160, 230, 3, 6, 28, 1.1],
-    ["侦察无人机", "快速侦察", 90, 72, 6, 5, 9, 0.45],
+    ["履带装甲车", "装甲突击", 160, 230, 3, 6, 12, 0.42],
+    ["侦察无人机", "快速侦察", 90, 72, 6, 5, 5, 0.22],
     ["装甲抢修车", "伴随维修", 120, 120, 3.7, 6, -14, 0.65],
-    ["指挥部", "", 0, 1100, 0, 9, 18, 0.85],
-    ["固定翼无人机", "空中支援", 145, 108, 7, 7, 20, 0.9],
-    ["重型战车", "重型装甲", 285, 410, 2.6, 6, 41, 1.35],
-    ["火力支援车", "远程支援", 245, 112, 3, 11, 37, 1.85],
-    ["轻型巡逻车", "高速机动", 65, 82, 6.5, 4, 8, 0.48],
+    ["指挥部", "", 0, 1100, 0, 9, 10, 0.45],
+    ["固定翼无人机", "空中支援", 145, 108, 7, 7, 9, 0.36],
+    ["重型战车", "重型装甲", 285, 410, 2.6, 6, 24, 0.72],
+    ["火力支援车", "远程支援", 245, 112, 3, 11, 19, 0.84],
+    ["轻型巡逻车", "高速机动", 65, 82, 6.5, 4, 3, 0.16],
     ["精炼厂", "收入 +5/秒", 240, 460, 0, 0, 0, 1],
     ["重工厂", "解锁重装单位", 270, 540, 0, 0, 0, 1],
     ["机场", "解锁固定翼", 210, 410, 0, 0, 0, 1],
-    ["警戒塔", "自动防御", 190, 360, 0, 9, 19, 0.82],
+    ["警戒塔", "自动防御", 190, 360, 0, 9, 8, 0.33],
     ["发电站", "加速生产", 155, 350, 0, 0, 0, 1],
     ["维修站", "范围修复", 185, 340, 0, 8, -16, 0.75],
   ];
-  const unitName = (k) => (teams[0][2] === k ? teams[0][3] : stats[k][0]);
+  const unitName = (k) => designation(sides[0], k);
   const air = (k) => k === 1 || k === 4,
     building = (k) => k === 3 || k >= 8;
   let units = [],
     nodes = [],
-    fx = [],
     money = 920,
     t = 0,
     next = [55, 36, 22][difficulty],
     paused = false,
     end = "",
-    zoom = 38,
-    cx = -14,
+    zoom = 31,
+    cx = -18,
     cz = 0;
 
-  const models = new Map();
-  function batchModel(g, key) {
-    if (!models.has(key)) {
-      const buckets = new Map();
-      for (const o of g.children) {
-        o.updateMatrix();
-        let geo = o.geometry.index
-          ? o.geometry.toNonIndexed()
-          : o.geometry.clone();
-        geo.applyMatrix4(o.matrix);
-        if (!buckets.has(o.material)) buckets.set(o.material, []);
-        buckets.get(o.material).push(geo);
-      }
-      let model = new T.Group();
-      for (let [mat, geos] of buckets) {
-        let m = new T.Mesh(mergeGeometries(geos), mat);
-        m.castShadow = m.receiveShadow = true;
-        model.add(m);
-      }
-      models.set(key, model);
+  const getModel = makeModels(),
+    fx = effects(S, C, sound);
+  const ghostMaterials = [0xbf503e, 0x7ef7b3].map(
+    (color) =>
+      new T.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false,
+      }),
+  );
+  let ghost = null;
+  const buildTimes = [9, 11, 10, 7, 6, 8];
+  let job = null;
+  function displayGhost() {
+    if (ghost && (!plan || ghost.userData.kind !== plan)) {
+      S.remove(ghost);
+      ghost = null;
     }
-    g.clear();
-    g.add(models.get(key).clone());
+    if (!plan) return;
+    if (!ghost) {
+      ghost = getModel(sides[0], plan, team[0]);
+      ghost.userData.kind = plan;
+      S.add(ghost);
+    }
+    let p = groundAt(...mouse);
+    ghost.visible = mouse[0] < W && mouse[1] > 54;
+    ghost.position.copy(p);
+    let mat = ghostMaterials[+valid(p)];
+    ghost.traverse((o) => {
+      if (o.isMesh) {
+        o.material = mat;
+        o.castShadow = false;
+      }
+    });
   }
   function spawn(k, s, x, z) {
     let g = new T.Group(),
       c = team[s],
-      a = [...stats[k]],
-      body = s ? teams[1][1] : teams[0][1];
-    if (teams[s][2] === k) a[0] = teams[s][3];
+      a = [...stats[k]];
+    a[0] = label(sides[s], k);
     if (!building(k)) {
       if (sides[s] === 0 && !air(k)) a[3] = Math.round(a[3] * 1.15);
       if (sides[s] === 1 && air(k)) a[4] *= 1.2;
@@ -456,233 +534,17 @@ function run(zone, difficulty, modern, terrain) {
     S.add(g);
     g.position.set(x, 0, z);
     g.rotation.y = s ? Math.PI : 0;
-    let p = (...args) => part(g, ...args);
-    if (k === 3) {
-      for (let j = -2; j <= 2; j++)
-        for (let i of [-1, 1]) {
-          p(dark, j * 0.74, 1.1, i * 2.37, 0.67, 0.68, 0.08);
-          p(0x83d6f8, j * 0.74, 1.25, i * 2.42, 0.62, 0.14, 0.06);
-        }
-      for (let i of [-1, 1]) {
-        p(body, i * 2.6, 0.5, 0, 0.8, 0.95, 3);
-        p(dark, i * 2.6, 1, 0, 0.62, 0.16, 2.7);
-      }
-      p(dark, 0, 0.13, 0, 6, 0.26, 6);
-      p(body, 0, 0.94, 0, 4.7, 1.5, 4.7);
-      p(0x515852, 0, 1.78, 0, 5, 0.32, 5);
-      p(c, 0, 1.72, 2.51, 4.6, 0.16, 0.06);
-      for (let j of [-1, 1]) {
-        p(dark, j * 1.6, 3.4, -1.67, 0.065, 3.3, 0.065);
-        for (let i = 0; i < 4; i++)
-          p(
-            white,
-            j * 1.6,
-            4.9 - i * 0.24,
-            -1.67,
-            0.63 - i * 0.09,
-            0.046,
-            0.05,
-          );
-        p(0x788077, j * 1.47, 2.06, 1.42, 0.75, 0.35, 0.76);
-      }
-      p(dark, 0, 2.4, 0, 1.9, 1, 1.9, drum);
-      p(white, 0, 3, 0, 1.65, 0.35, 1.65, drum);
-      for (let i of [-1, 1])
-        for (let j of [-1, 1]) {
-          p(dark, 2 * i, 1.4, j * 2, 0.8, 2.8, 0.8);
-          p(c, 2 * i, 2.9, j * 2, 0.85, 0.28, 0.85);
-        }
-      p(dark, 0, 4, 0, 0.12, 2, 0.12);
-      p(c, 0.76, 4.65, 0, 1.5, 0.8, 0.09);
-    } else if (k === 1) {
-      p(dark, 0, 1.85, 0, 1.55, 0.4, 0.62, rock);
-      for (let i of [-1, 1]) {
-        p(c, -0.12, 1.86, i * 0.72, 0.65, 0.16, 1.3).rotation.y = -i * 0.46;
-        p(white, -0.65, 2, i * 0.48, 0.55, 0.48, 0.12);
-      }
-    } else {
-      for (let i of [-1, 1])
-        for (let j of [-1, 1]) {
-          p(dark, i * 0.65, 0.32, j * 0.65, 0.8, 0.6, 0.43);
-          p(c, i * 0.65, 0.69, j * 0.65, 0.61, 0.32, 0.45);
-        }
-      p(body, 0, 0.86, 0, 2, 0.53, 1.24);
-      p(dark, 0.56, 1.17, 0, 0.66, 0.26, 1);
-      p(k === 2 ? c : body, -0.3, 1.36, 0, 0.75, 0.5, 0.75, drum);
-      if (k === 2) {
-        p(white, -0.3, 1.64, 0, 0.58, 0.06, 0.17);
-        p(white, -0.3, 1.64, 0, 0.17, 0.06, 0.58);
-      } else
-        for (let i of [-1, 1]) p(dark, 0.48, 1.42, i * 0.25, 1.6, 0.2, 0.18);
-    }
-    if (k >= 8) {
-      g.clear();
-      p(dark, 0, 0.14, 0, 4, 0.28, 4);
-      p(body, 0, 0.36, 0, 3.7, 0.2, 3.7);
-      for (let j of [-1, 1]) {
-        p(c, 0, 0.48, j * 1.68, 3.5, 0.07, 0.19);
-        if (k === 8 || k === 12) {
-          p(dark, j * 0.85, 1.39, 0, 0.78, 2, 0.78, drum);
-          p(k === 8 ? gold : 0x6fc7dd, j * 0.85, 1.6, 0, 0.81, 0.9, 0.81, drum);
-          p(body, j * 0.85, 2.48, 0, 0.73, 0.22, 0.73, drum);
-          if (k === 12) p(c, j * 0.85, 3, 0, 0.48, 1, 0.48, drum);
-        }
-        if (k === 9 || k === 13) {
-          p(body, 0, 1.25, j * 1.2, 3.4, 1.7, 0.7);
-          p(c, 0, 2.16, j * 1.2, 3.5, 0.22, 0.76);
-        }
-        if (k === 10) {
-          p(white, 0, 0.55, j * 0.61, 2.2, 0.07, 0.2);
-          p(dark, -1.45, 1.25, j * 1.4, 0.41, 1.5, 0.41);
-          p(c, -1.45, 2, j * 1.4, 0.45, 0.2, 0.45);
-        }
-      }
-      if (k === 9 || k === 13) {
-        p(dark, -0.45, 1.92, 0, 2.5, 0.46, 2.6);
-        for (let j = -3; j <= 3; j++)
-          p(0x626f78, -0.6 + j * 0.32, 2.2, 0, 0.21, 0.09, 1.9);
-        if (k === 13) {
-          p(c, 0, 2.3, 0, 1.65, 0.1, 0.42);
-          p(c, 0, 2.3, 0, 0.42, 0.1, 1.65);
-        }
-      }
-      if (k === 10) p(white, 0, 0.55, 0, 0.2, 0.07, 1.23);
-      if (k === 11) {
-        p(dark, 0, 1.55, 0, 0.85, 2.4, 0.85, drum);
-        p(c, 0, 2.67, 0, 1.25, 0.45, 1.25, drum);
-        p(body, 0, 3, 0, 1, 0.44, 1, drum);
-        p(0x65eafa, 0, 3.38, 0, 0.46, 0.52, 0.46, rock);
-      }
-    } else if (air(k)) {
-      if (k === 4) g.clear();
-      p(body, 0, 1.98, 0, k === 4 ? 1.9 : 1.1, 0.35, 0.36, rock);
-      p(0x20475a, 0.37, 2.21, 0, 0.56, 0.19, 0.27, rock);
-      for (let j of [-1, 1]) {
-        p(body, -0.22, 1.94, j * 0.74, 0.82, 0.14, 1.55).rotation.y = -j * 0.58;
-        p(c, -0.94, 2.02, j * 1.25, 0.86, 0.25, 0.25);
-        p(0x66eaff, -1.4, 2.04, j * 1.25, 0.15, 0.17, 0.19);
-        if (k === 1) p(dark, -0.64, 2.15, j * 1.18, 0.62, 0.07, 0.62, drum);
-        else p(c, -1.15, 2.2, j * 0.42, 0.67, 0.48, 0.1).rotation.z = -0.38;
-      }
-      g.scale.setScalar(k === 1 ? 0.76 : 1);
-    } else {
-      for (let j of [-1, 1]) {
-        p(dark, 0, 0.41, j * 0.72, 2.26, 0.62, 0.46);
-        for (let i = -3; i <= 3; i++)
-          p(
-            0x64717b,
-            i * 0.31,
-            0.39,
-            j * 0.968,
-            0.145,
-            0.06,
-            0.145,
-            drum,
-          ).rotation.x = Math.PI / 2;
-        p(body, 0, 0.76, j * 0.76, 2.28, 0.13, 0.41);
-        p(c, -0.47, 0.88, j * 0.76, 0.38, 0.1, 0.4);
-        p(0xffdc88, 1.12, 0.79, j * 0.72, 0.09, 0.17, 0.26);
-      }
-      p(0x344956, 0.32, 1.11, 0, 0.77, 0.38, 1.12, rock);
-      if (k === 6) {
-        for (let i of [-1, 1])
-          p(body, -0.36, 1.68, i * 0.43, 1.6, 0.43, 0.53).rotation.z = 0.38;
-        p(0x58e2ff, 0.42, 2, 0, 0.4, 0.3, 1.5);
-      }
-      if (k === 5) {
-        p(body, 0, 1.52, 0, 1.55, 0.48, 1.45);
-        p(c, -0.15, 1.81, 0, 0.32, 0.12, 1.45);
-        g.scale.set(1.22, 1, 1.17);
-      }
-      if (k === 7) g.scale.set(0.72, 0.63, 0.68);
-      if (k === 0 && sides[s] !== 0)
-        for (let j of [-1, 1])
-          for (let i of [-1, 1])
-            p(body, i * 0.86, 0.78, j * 0.93, 0.4, 1.14, 0.38).rotation.z =
-              i * 0.35;
-    }
-
-    if (k === 3) {
-      p(dark, 0, 3.26, 0, 1.38, 0.22, 1.38, drum);
-      p(body, 0, 3.4, 0, 1.2, 0.17, 1.2, drum);
-      for (let j of [-1, 1]) {
-        p(c, j * 2.52, 1.19, 0, 0.54, 0.3, 2.45);
-        for (let i = -3; i <= 3; i++)
-          p(dark, j * 2.52, 1.38, i * 0.28, 0.42, 0.07, 0.14);
-        for (let i of [-1, 1]) {
-          p(0xffbf4b, i * 2, 3.12, j * 2, 0.42, 0.14, 0.42);
-          p(body, i * 2, 2.54, j * 2, 0.92, 0.18, 0.92);
-        }
-        p(0x80c7db, 0, 2.43, j * 1.8, 1.42, 0.32, 0.17);
-      }
-      p(dark, 0, 0.24, 2.94, 2.4, 0.25, 1.7);
-      p(body, 0, 0.39, 2.98, 2.2, 0.12, 1.52);
-      for (let j = -3; j <= 3; j++)
-        p(0xeea832, j * 0.29, 0.49, 3.38, 0.14, 0.05, 0.45).rotation.y = -0.43;
-    }
-    if (k === 8 || k === 12) {
-      for (let j of [-1, 1]) {
-        p(dark, j * 0.85, 2.63, 0, 0.54, 0.15, 0.54, drum);
-        for (let i = -2; i <= 2; i++)
-          p(white, j * 0.85 + i * 0.16, 2.72, 0, 0.07, 0.06, 0.74);
-        for (let i of [-1, 1]) p(c, j * 0.85, 0.96, i * 0.79, 0.17, 1.12, 0.16);
-      }
-      p(dark, 0, 0.7, 1.35, 2.65, 0.57, 0.57);
-    }
-    if ([0, 2, 7].includes(k)) {
-      for (let i = -2; i <= 2; i++)
-        p(dark, -0.89, 1.15, i * 0.14, 0.25, 0.09, 0.075);
-      if (k !== 2) {
-        p(body, -0.33, 1.6, 0, 0.63, 0.17, 0.63, drum);
-        p(dark, -0.36, 1.72, 0, 0.38, 0.09, 0.38, drum);
-        p(c, -0.36, 1.78, 0, 0.26, 0.09, 0.26, drum);
-        p(0x64e2fc, 0.41, 1.32, 0, 0.14, 0.13, 0.55);
-        p(dark, -0.65, 1.86, -0.47, 0.04, 1, 0.04);
-      }
-    }
-
-    if (!building(k) && !air(k)) {
-      g.scale.y *= 0.68;
-      for (let j of [-1, 1]) {
-        p(c, 0.04, 0.89, j * 0.8, 1.18, 0.12, 0.27);
-        for (let i = 0; i < 5; i++)
-          p(0x444b3f, -0.8 + i * 0.39, 0.6, 1.01 * j, 0.31, 0.38, 0.065);
-        if (k === 7 || (k === 0 && sides[s] === 0))
-          for (let i of [-0.82, -0.28, 0.28, 0.82]) {
-            p(0x141616, i, 0.32, j, 0.31, 0.18, 0.31, drum).rotation.x = 1.57;
-            p(body, i, 0.32, 1.11 * j, 0.17, 0.05, 0.17, drum).rotation.x =
-              1.57;
-          }
-      }
-    }
-    if (building(k)) {
-      let size = k === 3 ? 3.4 : 2.3;
-      p(0x74736b, 0, 0.045, 0, size * 2, 0.08, size * 2);
-      for (let j of [-1, 1]) {
-        for (let i = -2; i <= 2; i++)
-          p(
-            0x333632,
-            i * size * 0.36,
-            0.101,
-            j * size * 0.94,
-            size * 0.22,
-            0.04,
-            0.08,
-          );
-        p(dark, j * size * 0.87, 0.49, -size * 0.86, 0.14, 0.99, 0.14);
-        p(0xffbd68, j * size * 0.87, 1.05, -size * 0.86, 0.2, 0.13, 0.2);
-      }
-      g.scale.y = 0.87;
-    }
-    batchModel(g, k + ":" + s);
+    const shell = getModel(sides[s], k, c);
+    g.add(shell);
+    const upper = shell.getObjectByName("upper");
     let shadow = new T.Mesh(plane, shade);
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.045;
     shadow.scale.setScalar(k === 3 ? 10 : building(k) ? 7 : 3.8);
     g.add(shadow);
     let ring = new T.Mesh(
-      new T.RingGeometry(1.22, 1.31, 40),
-      new T.MeshBasicMaterial({ color: 0xffed89 }),
+      new T.RingGeometry(1.38, 1.43, 56),
+      new T.MeshBasicMaterial({ color: 0xa9ef9d }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.09;
@@ -694,6 +556,9 @@ function run(zone, difficulty, modern, terrain) {
       g,
       a,
       ring,
+      shell,
+      upper,
+      dust: 0,
       h: a[3],
       cd: 0,
       pos: g.position,
@@ -728,7 +593,7 @@ function run(zone, difficulty, modern, terrain) {
       [11, -10],
     ],
   ][zone]) {
-    let pad = part(S, gold, x, 0.06, z, 3, 0.12, 3, drum);
+    let pad = part(S, gold, x, 0.06, z, 2.82, 0.12, 2.82, drum);
     part(S, dark, x, 0.16, z, 2.65, 0.16, 2.65, drum);
     let gem = part(
       S,
@@ -742,7 +607,7 @@ function run(zone, difficulty, modern, terrain) {
       new T.OctahedronGeometry(),
     );
     gem.position.set(x, 1.4, z);
-    gem.scale.set(0.23, 0.36, 0.23);
+    gem.scale.set(0.19, 0.26, 0.19);
     part(S, 0x626260, x, 0.61, z, 1.08, 0.85, 1.08, drum);
     for (let j of [-1, 1]) {
       part(S, 0x97947f, x + j * 0.84, 1.25, z, 0.24, 2.3, 0.24);
@@ -804,19 +669,11 @@ function run(zone, difficulty, modern, terrain) {
     tab = false,
     keys = {},
     pulse = null;
-  let audio = new AudioContext();
-  function beep(freq = 600, length = 0.09) {
-    let o = audio.createOscillator(),
-      v = audio.createGain();
-    o.type = "triangle";
-    o.frequency.value = freq;
-    v.gain.setValueAtTime(0.045, audio.currentTime);
-    v.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + length);
-    o.connect(v);
-    v.connect(audio.destination);
-    o.start();
-    o.stop(audio.currentTime + length);
-  }
+  const beep = (pitch) => sound.ui(pitch);
+  $("mute").onclick = () => {
+    sound.resume();
+    $("mute").textContent = sound.toggle() ? "开启声音" : "静音";
+  };
   function tip(str) {
     $("tip").textContent = str;
     tipUntil = t + 4;
@@ -828,7 +685,7 @@ function run(zone, difficulty, modern, terrain) {
   let key = new T.DirectionalLight(0xfff1da, 2.4);
   key.position.set(6, 8, 3);
   studio.add(key);
-  studio.background = new T.Color(0x263b47);
+  studio.background = new T.Color(0x283a46);
   R.setSize(168, 104);
   for (let k = 0; k < stats.length; k++) {
     let u = spawn(k, 0, 0, 0);
@@ -837,7 +694,7 @@ function run(zone, difficulty, modern, terrain) {
     let y = air(k) ? 1.74 : building(k) ? 1.35 : 0.89;
     cam.position.set(6, 6 + y, 8);
     cam.lookAt(0, y, 0);
-    cam.zoom = building(k) ? 0.98 : 1.67;
+    cam.zoom = k === 3 ? 0.53 : building(k) ? 0.76 : k === 5 ? 1.28 : 1.5;
     cam.updateProjectionMatrix();
     R.render(studio, cam);
     thumbs[k] = R.domElement.toDataURL();
@@ -848,11 +705,24 @@ function run(zone, difficulty, modern, terrain) {
   const needs = { 4: 10, 5: 9, 6: 9 };
   function order(k) {
     if (paused || end) return;
-    if (money < stats[k][2]) return tip("资金不足");
-    if (building(k)) {
+    if (building(k) && job) {
+      if (job.k !== k) return tip("已有施工项目");
+      if (job.left > 0) {
+        job.hold = !job.hold;
+        return;
+      }
       plan = k;
       attack = false;
-      tip("在己方建筑附近左键建造 · 右键取消");
+      tip("左键部署 · 右键收起预览");
+      return;
+    }
+    if (money < stats[k][2]) return tip("资金不足");
+    if (building(k)) {
+      let total = buildTimes[k - 8];
+      money -= stats[k][2];
+      job = { k, left: total, total, hold: false };
+      beep(610);
+      tip(unitName(k) + " 施工中 · 完成后点击部署");
       return;
     }
     if (queue.length >= 9 || army().length + queue.length >= 40)
@@ -864,6 +734,34 @@ function run(zone, difficulty, modern, terrain) {
     });
     beep(780);
     showQueue();
+  }
+  function refund() {
+    if (!job || paused || end) return;
+    money += stats[job.k][2];
+    job = null;
+    clear();
+    tip("施工已取消 · 资金已退回");
+  }
+  $("cancelBuild").onclick = refund;
+  $("job").onclick = () => {
+    if (job) order(job.k);
+  };
+  function renderJob() {
+    $("construction").hidden = !job;
+    if (!job) return;
+    let text =
+      job.left > 0
+        ? (job.hold ? "继续" : "暂停") +
+          " " +
+          (job.left / (1 + 0.12 * count(12))).toFixed(1) +
+          "s"
+        : "点击部署";
+    $("job").textContent = unitName(job.k) + " · " + text;
+    $("job").style.setProperty(
+      "--done",
+      (1 - job.left / job.total) * 100 + "%",
+    );
+    $("job").classList.toggle("active", job.left === 0);
   }
   function showQueue() {
     $("queue").innerHTML =
@@ -893,6 +791,7 @@ function run(zone, difficulty, modern, terrain) {
       let a = stats[k],
         b = document.createElement("button");
       b.dataset.k = k;
+      b.title = label(sides[0], k) + " · " + stats[k][1];
       b.innerHTML =
         '<img src="' +
         thumbs[k] +
@@ -902,6 +801,17 @@ function run(zone, difficulty, modern, terrain) {
         a[2] +
         "</b><small></small>";
       b.onclick = () => order(k);
+      if (sites) {
+        b.title =
+          stats[k][1] +
+          " · 基础工期 " +
+          buildTimes[k - 8] +
+          " 秒 · 左键暂停或继续 · 右键取消退款";
+        b.oncontextmenu = (e) => {
+          e.preventDefault();
+          if (job?.k === k) refund();
+        };
+      }
       $("build").append(b);
     }
   }
@@ -984,10 +894,26 @@ function run(zone, difficulty, modern, terrain) {
       angle = Math.atan2(-dir.z, dir.x) - u.g.rotation.y;
     u.g.rotation.y +=
       Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 12);
-    u.pos.addScaledVector(dir.normalize(), Math.min(dir.length(), dt * u.a[4]));
+    let length = dir.length();
+    u.lastMoved = t;
+    u.pos.addScaledVector(dir.normalize(), Math.min(length, dt * u.a[4]));
+    if (!air(u.k) && u.dust <= 0) {
+      u.dust = 0.2;
+      let p = u.pos.clone().addScaledVector(dir, -1);
+      p.y = 0.23;
+      fx.puff(p, 0.44, 0xb0a585);
+    }
   }
   function tick(dt) {
     t += dt;
+    fx.step(dt);
+    if (job && !job.hold && job.left > 0) {
+      job.left = Math.max(0, job.left - dt * (1 + 0.12 * count(12)));
+      if (!job.left) {
+        tip(unitName(job.k) + " 已就绪 · 点击部署");
+        beep(970);
+      }
+    }
     if (t > next) {
       next += [34, 24, 18][difficulty] * (sides[1] === 3 ? 0.9 : 1);
       for (
@@ -1042,9 +968,22 @@ function run(zone, difficulty, modern, terrain) {
     }
     money += income() * dt;
     for (let u of units) {
-      if (u.h <= 0 || !u.a[6]) continue;
-      u.cd -= dt;
-      if (air(u.k)) u.g.position.y = 0.16 * Math.sin(t * 3 + u.pos.x) + 0.2;
+      if (u.h <= 0) continue;
+      u.dust -= dt;
+      if (u.h < u.a[3] * 0.38 && u.dust <= 0) {
+        u.dust = 0.23;
+        let p = u.pos.clone();
+        p.y += building(u.k) ? 1.96 : air(u.k) ? 1.8 : 1;
+        fx.puff(p, building(u.k) ? 2 : 1.1, 0x383636);
+      }
+      if (!u.a[6]) continue;
+      u.cd = Math.max(-dt, u.cd - dt);
+      if (air(u.k)) u.shell.position.y = 0.09 * Math.sin(t * 3 + u.pos.x);
+
+      if (u.k === 1)
+        for (let rotor of u.shell.children)
+          if (rotor.name === "rotor")
+            rotor.rotation.y += dt * (rotor.position.z > 0 ? 36 : -36);
       let repair = u.a[6] < 0,
         range = u.a[5],
         target = null,
@@ -1074,20 +1013,18 @@ function run(zone, difficulty, modern, terrain) {
           ((!target || !u.advance) && u.goal) ||
           (!target && u.s && bases[0].pos));
       if (dest && !building(u.k)) move(u, dest, dt);
+      if (u.upper) {
+        let desired = target
+          ? Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
+            u.g.rotation.y
+          : 0;
+        let delta = desired - u.upper.rotation.y;
+        u.upper.rotation.y +=
+          Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 18);
+      }
       if (target && u.cd <= 0) {
-        u.cd = u.a[7];
-        target.h = Math.min(target.a[3], target.h - u.a[6]);
-        let point = (v) =>
-          v.pos.clone().add(new T.Vector3(0, air(v.k) ? 1.85 : 1.3, 0));
-        let line = new T.Line(
-          new T.BufferGeometry().setFromPoints([point(u), point(target)]),
-          new T.LineBasicMaterial({
-            color: repair ? 0x33ff91 : u.s ? 0x70eeff : 0xffff8a,
-          }),
-        );
-        S.add(line);
-        fx.push({ line, life: 0.13 });
-        if (Math.random() < 0.3) beep(130, 0.11);
+        u.cd = u.a[7] + u.cd;
+        fx.launch(u, target, u.a[6]);
       }
     }
     for (let u of units)
@@ -1095,30 +1032,11 @@ function run(zone, difficulty, modern, terrain) {
         S.remove(u.g);
         u.ring.geometry.dispose();
         u.ring.material.dispose();
-        let blast = new T.Mesh(
-          rock,
-          new T.MeshBasicMaterial({ color: 0xff9933, transparent: true }),
-        );
-        blast.position.copy(u.pos);
-        blast.position.y = 1;
-        S.add(blast);
-        fx.push({ line: blast, life: 0.46, blast: true });
-        beep(55, 0.42);
+        fx.destroy(u.pos, building(u.k));
       }
     let changed = units.some((u) => u.h <= 0 && building(u.k));
     units = units.filter((u) => u.h > 0);
     if (changed) rebuild();
-    fx = fx.filter((f) => {
-      if (f.blast) {
-        f.line.scale.setScalar(2.6 - 5 * f.life);
-        f.line.material.opacity = f.life * 2;
-      }
-      if ((f.life -= dt) > 0) return true;
-      S.remove(f.line);
-      if (!f.blast) f.line.geometry.dispose();
-      f.line.material.dispose();
-      return false;
-    });
     for (let u of units)
       if (!building(u.k)) {
         for (let v of units)
@@ -1271,7 +1189,7 @@ function run(zone, difficulty, modern, terrain) {
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onwheel = (e) => {
     let old = groundAt(e.clientX, e.clientY);
-    zoom = Math.max(18, Math.min(78, zoom * Math.exp(e.deltaY * 0.001)));
+    zoom = Math.max(10, Math.min(78, zoom * Math.exp(e.deltaY * 0.001)));
     view();
     let d = old.sub(groundAt(e.clientX, e.clientY));
     cx += d.x;
@@ -1323,11 +1241,11 @@ function run(zone, difficulty, modern, terrain) {
       v = pick(x, y);
     if (plan) {
       if (!valid(p)) return tip("位置不可用 · 靠近基地并避开其他物体");
-      if (money < stats[plan][2]) return tip("资金不足");
-      money -= stats[plan][2];
+      if (!job || job.k !== plan || job.left > 0) return;
+      job = null;
       spawn(plan, 0, p.x, p.z);
       rebuild();
-      tip(stats[plan][0] + " 建造完成");
+      tip(unitName(plan) + " 建造完成");
       clear();
       beep(820);
       return;
@@ -1460,8 +1378,11 @@ function run(zone, difficulty, modern, terrain) {
     mc.strokeStyle = "white";
     mc.stroke();
     for (let u of units) {
-      if (!u.ring.visible && u.h === u.a[3] && !building(u.k)) continue;
-      let [x, y] = project(u.pos, building(u.k) ? 3.8 : air(u.k) ? 2.7 : 2.1),
+      if (!u.ring.visible && u.h === u.a[3] && u.k !== 3) continue;
+      let [x, y] = project(
+          u.pos,
+          u.k === 3 ? 5.95 : building(u.k) ? 4.2 : air(u.k) ? 2.7 : 2.1,
+        ),
         w = building(u.k) ? 56 : 30;
       ctx.fillStyle = "#0e1720";
       ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6);
@@ -1483,9 +1404,9 @@ function run(zone, difficulty, modern, terrain) {
       );
       ctx.stroke();
     }
-    if (plan) {
+    if (plan && mouse[0] < W && mouse[1] > 54) {
       let p = groundAt(...mouse);
-      ctx.fillStyle = valid(p) ? "#68ff9c88" : "#ff563b88";
+      ctx.fillStyle = valid(p) ? "#68ff9c2e" : "#ff563b33";
       ctx.beginPath();
       for (let [x, z] of [
         [-2, -2],
@@ -1511,21 +1432,36 @@ function run(zone, difficulty, modern, terrain) {
         : "已选 " + selected().length;
     $("hp").textContent =
       "指挥部　我 " +
-      Math.max(0, bases[0].h) +
+      Math.ceil(Math.max(0, bases[0].h)) +
       "　敌 " +
-      Math.max(0, bases[1].h);
+      Math.ceil(Math.max(0, bases[1].h));
     $("msg").textContent = end || (paused ? "已暂停 · P 继续" : "");
     if (t > tipUntil) $("tip").textContent = "目标　摧毁敌方指挥部";
     $("attack").classList.toggle("active", attack);
     for (let b of $("build").children) {
       let k = +b.dataset.k,
         locked = needs[k] && !count(needs[k]);
-      b.disabled = !!(paused || end || locked || money < stats[k][2]);
-      b.classList.toggle("active", plan === k);
-      b.lastChild.textContent = locked
-        ? "需要" + stats[needs[k]][0]
-        : stats[k][1];
+      let current = job?.k === k;
+      b.disabled = !!(
+        paused ||
+        end ||
+        locked ||
+        (!current && (money < stats[k][2] || (building(k) && job)))
+      );
+      b.classList.toggle("active", current);
+      b.lastChild.textContent = current
+        ? job.left === 0
+          ? "就绪 · 部署"
+          : job.hold
+            ? "已暂停"
+            : Math.floor(100 * (1 - job.left / job.total)) + "%"
+        : locked
+          ? "需" + unitName(needs[k])
+          : building(k)
+            ? stats[k][1]
+            : role(sides[0], k);
     }
+    renderJob();
     $("progress").textContent = queue.length
       ? unitName(queue[0].k) +
         " · " +
@@ -1538,13 +1474,25 @@ function run(zone, difficulty, modern, terrain) {
     let dt = Math.max(0, Math.min(0.12, (now - last) / 1000));
     last = now;
     if (!paused && !end) {
-      tick(dt);
+      for (let rem = dt; rem > 0 && !end; rem -= 0.035)
+        tick(Math.min(0.035, rem));
       let dx = panX + (keys.ArrowRight || 0) - (keys.ArrowLeft || 0),
         dz = panZ + (keys.ArrowDown || 0) - (keys.ArrowUp || 0);
       cx += (dx + 0.487 * dz) * dt * 22;
       cz += (dz - 0.487 * dx) * dt * 22;
     }
     view();
+    if (end && !paused) fx.step(dt);
+    let rumble = 0;
+    if (!paused && !end)
+      for (let u of units)
+        if (!air(u.k) && t - u.lastMoved < 0.15) {
+          const distance = Math.hypot(u.pos.x - cx, u.pos.z - cz);
+          rumble += Math.max(0, 1 - distance / (zoom * 0.6));
+        }
+    sound.engine(Math.min(1, rumble * 0.33));
+    displayGhost();
+    fx.draw();
     R.render(S, C);
     draw();
     requestAnimationFrame(frame);

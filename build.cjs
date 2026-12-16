@@ -3,6 +3,19 @@ const code = require("esbuild").buildSync({
   entryPoints: ["game.js"],
   bundle: true,
   minify: true,
+  define: {
+    __AUDIO__: JSON.stringify(
+      Object.fromEntries(
+        fs
+          .readdirSync("audio")
+          .filter((n) => n.endsWith(".wav"))
+          .map((n) => [
+            n.slice(0, -4),
+            fs.readFileSync("audio/" + n).toString("base64"),
+          ]),
+      ),
+    ),
+  },
   write: false,
 }).outputFiles[0].text;
 fs.writeFileSync(

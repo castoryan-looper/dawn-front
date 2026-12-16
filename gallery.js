@@ -1,0 +1,138 @@
+import * as T from "three";
+import { designation, role, catalog } from "./roster.js";
+import { makeModels } from "./models.js";
+
+// Interactive inspection uses the same meshes and paint as the battlefield.
+export function gallery(teams) {
+  const el = (id) => document.getElementById(id);
+  const panel = el("archive"),
+    stage = el("stage"),
+    switcher = el("switcher");
+  let renderer,
+    getModel,
+    mesh,
+    camera,
+    scene,
+    zoom = 1,
+    yaw = 0.77,
+    tilt = 0.47,
+    drag = null,
+    kind = 0;
+  for (let team of teams) switcher.add(new Option(team[0]));
+  function init() {
+    renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    stage.append(renderer.domElement);
+    getModel = makeModels();
+    scene = new T.Scene();
+    camera = new T.OrthographicCamera(-4, 4, 4, -4, 0.05, 100);
+    let light = new T.DirectionalLight(0xffedcf, 2.8);
+    light.position.set(5, 10, 6);
+    light.castShadow = true;
+    light.shadow.mapSize.set(2048, 2048);
+    light.shadow.normalBias = 0.008;
+    Object.assign(light.shadow.camera, {
+      left: -6,
+      right: 6,
+      top: 6,
+      bottom: -6,
+    });
+    let rim = new T.DirectionalLight(0xb1d8ff, 2.1);
+    rim.position.set(-4, 3, -5);
+    scene.add(light, rim, new T.HemisphereLight(0xeef7ff, 0xc1c5bd, 1.88));
+    let floor = new T.Mesh(
+      new T.PlaneGeometry(45, 45),
+      new T.ShadowMaterial({ opacity: 0.63 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    let grid = new T.GridHelper(36, 72, 0x668393, 0x58707b);
+    grid.material.transparent = true;
+    grid.material.opacity = 0.26;
+    scene.add(floor, grid);
+  }
+  function render() {
+    if (!panel.open || !mesh) return;
+    let w = stage.clientWidth,
+      h = stage.clientHeight,
+      aspect = w / h;
+    if (!w || !h) return;
+    let air = kind === 1 || kind === 4,
+      site = kind === 3 || kind >= 8;
+    let focus = site ? (kind === 3 ? 1.66 : 1.32) : air ? 1.95 : 0.68;
+    let scale =
+      ((site ? (kind === 3 ? 4.1 : 3.1) : air ? 1.9 : 1.66) *
+        Math.max(1, 1.36 / aspect)) /
+      zoom;
+    Object.assign(camera, {
+      left: -scale * aspect,
+      right: scale * aspect,
+      top: scale,
+      bottom: -scale,
+    });
+    camera.position.set(
+      16 * Math.sin(yaw) * Math.cos(tilt),
+      focus + 16 * Math.sin(tilt),
+      16 * Math.cos(yaw) * Math.cos(tilt),
+    );
+    camera.lookAt(0, focus, 0);
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  }
+  function resize() {
+    if (!panel.open || !renderer) return;
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    render();
+  }
+  function show(k) {
+    kind = k;
+    if (mesh) scene.remove(mesh);
+    let f = switcher.selectedIndex;
+    mesh = getModel(f, k, 0xbd3526);
+    scene.add(mesh);
+    el("modelName").textContent = designation(f, k);
+    el("modelType").textContent = teams[f][0] + "　 /　" + role(f, k);
+    Array.from(el("catalog").children).forEach((e, i) => {
+      e.classList.toggle("active", catalog[i] === k);
+      e.textContent = role(f, catalog[i]);
+    });
+    render();
+  }
+  for (let k of catalog) {
+    let b = document.createElement("button");
+    b.onclick = () => {
+      zoom = 1;
+      show(k);
+    };
+    el("catalog").append(b);
+  }
+  switcher.onchange = () => show(kind);
+  el("inspect").onclick = () => {
+    if (!renderer) init();
+    switcher.selectedIndex = el("side").selectedIndex;
+    panel.showModal();
+    resize();
+    show(kind);
+  };
+  el("exitArchive").onclick = () => panel.close();
+  stage.onpointerdown = (e) => {
+    drag = [e.clientX, e.clientY];
+    stage.setPointerCapture(e.pointerId);
+  };
+  stage.onpointermove = (e) => {
+    if (!drag) return;
+    yaw -= (e.clientX - drag[0]) * 0.012;
+    tilt = Math.max(0.1, Math.min(1.46, tilt + (e.clientY - drag[1]) * 0.009));
+    drag = [e.clientX, e.clientY];
+    render();
+  };
+  stage.onpointerup = stage.onpointercancel = () => (drag = null);
+  stage.onwheel = (e) => {
+    e.preventDefault();
+    zoom = Math.min(2.5, Math.max(0.65, zoom * Math.exp(-e.deltaY * 0.001)));
+    render();
+  };
+  window.addEventListener("resize", resize);
+}

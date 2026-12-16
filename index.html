@@ -280,10 +280,171 @@
         align-items: start;
       }
     }
+
+    #construction:not([hidden]) {
+      display: flex;
+      margin-bottom: 4px;
+      gap: 3px;
+    }
+    #construction button {
+      font-size: 12px;
+      padding: 7px 4px;
+    }
+    #job {
+      flex: 1;
+      background: linear-gradient(
+        90deg,
+        #546848 var(--done),
+        #202b34 var(--done)
+      );
+    }
+    #cancelBuild {
+      width: 25px;
+    }
+    #build button {
+      line-height: 1.35;
+    }
+    #build img {
+      height: clamp(30px, 5.5vh, 65px);
+    }
+    @media (max-height: 760px) {
+      #build img {
+        height: 31px;
+      }
+      #build small {
+        margin: 1px;
+      }
+      #build button {
+        padding: 2px;
+      }
+      #queue {
+        margin-top: 4px;
+      }
+    }
+    @media (max-width: 1130px) {
+      header {
+        font-size: 12px;
+        gap: 7px;
+      }
+      header strong {
+        display: none;
+      }
+    }
+    #links {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    #links details {
+      flex: 1;
+    }
+    #links button {
+      background: #122330cc;
+      white-space: nowrap;
+    }
+    #archive {
+      width: min(1200px, 94vw);
+      height: min(790px, 91vh);
+      border: 1px solid #506270;
+      padding: 0;
+      background: #0e1a23;
+      color: #e7f1f4;
+    }
+    #archive::backdrop {
+      background: #07121ee8;
+    }
+    #archiveHead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid #4d5a68;
+    }
+    #archiveHead strong {
+      font-size: 18px;
+      letter-spacing: 2px;
+    }
+    #switcher {
+      width: 230px;
+    }
+    #archiveBody {
+      height: calc(100% - 69px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 160px;
+    }
+    #stage {
+      position: relative;
+      cursor: grab;
+      touch-action: none;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 55%, #405664, #152732 76%);
+    }
+    #stage:active {
+      cursor: grabbing;
+    }
+    #catalog {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 9px;
+      overflow: auto;
+    }
+    #catalog button {
+      padding: 5px 8px;
+      flex: 1;
+    }
+    #catalog button.active {
+      background: #5b3f26;
+    }
+    .caption,
+    #legend {
+      position: absolute;
+      pointer-events: none;
+      left: 26px;
+      text-shadow: 0 1px 5px #12232b;
+    }
+    .caption {
+      top: 22px;
+    }
+    #modelName {
+      font: bold 32px monospace;
+      color: #ffd593;
+      padding-top: 5px;
+    }
+    #legend {
+      bottom: 18px;
+      color: #bdced4;
+      font-size: 13px;
+    }
+    #build button {
+      background: #283a46;
+      padding-left: 1px;
+      padding-right: 1px;
+      font-size: 11px;
+    }
+    #build small {
+      font-family: inherit;
+      color: #d2dee1;
+      font-size: 11px;
+    }
+    #build b {
+      font-weight: 500;
+    }
+    @media (max-height: 690px) {
+      #menu {
+        align-items: start;
+      }
+      main {
+        padding: 8px 0;
+      }
+      #bonus {
+        font-size: 12px;
+      }
+    }
   </style>
   <div id="menu">
     <main>
-      <small>遭遇战　 /　SKIRMISH　　　V 0.2</small>
+      <small>遭遇战　 /　SKIRMISH　　　V 0.3</small>
       <h1>破晓战线</h1>
       <h2>DAWN FRONT</h2>
       <label>我方阵营<select id="side"></select></label>
@@ -310,23 +471,47 @@
         </select></label
       >
       <button id="go">开始遭遇战　›</button>
-      <details>
-        <summary>操作指南</summary>
-        左键框选，双击选中视野内同类，Shift 加选。经典模式右键取消。Ctrl +
-        数字编队，数字调用。按 A 后点地面进攻移动，S 停止，F 全选，H
-        回基地。方向键或贴边滚屏，滚轮缩放。占领金矿增加收入，摧毁敌方指挥部获胜。
-      </details>
+      <div id="links">
+        <button id="inspect">装备与建筑图鉴　↗</button>
+        <details>
+          <summary>操作指南</summary>
+          左键框选，双击选中视野内同类，Shift 加选。经典模式右键取消。Ctrl +
+          数字编队，数字调用。按 A 后点地面进攻移动，S 停止，F 全选，H
+          回基地。方向键或贴边滚屏，滚轮缩放。占领金矿增加收入，摧毁敌方指挥部获胜。建筑施工完成后点击部署，施工中点击暂停，右键图标退款。
+        </details>
+      </div>
     </main>
   </div>
+  <dialog id="archive">
+    <div id="archiveHead">
+      <strong>装备与建筑图鉴</strong
+      ><select id="switcher"></select
+      ><button id="exitArchive">返回菜单　×</button>
+    </div>
+    <div id="archiveBody">
+      <section id="stage">
+        <div class="caption">
+          <small id="modelType"></small>
+          <div id="modelName"></div>
+        </div>
+        <div id="legend">拖动旋转　 /　 滚轮缩放　 ·　 游戏虚构型号</div>
+      </section>
+      <div id="catalog"></div>
+    </div>
+  </dialog>
   <canvas id="overlay"></canvas>
   <header>
     <strong><b>◢◢</b> 破晓战线</strong><span id="name"></span><b id="cash"></b
     ><span id="count"></span><span id="time"></span
-    ><button id="pause">暂停 P</button
+    ><button id="mute">静音</button><button id="pause">暂停 P</button
     ><button onclick="location.reload()">主菜单</button>
   </header>
   <aside>
     <canvas id="map" width="206" height="126"></canvas><small id="hp"></small>
+    <section id="construction" hidden>
+      <button id="job"></button
+      ><button id="cancelBuild" title="取消并全额退款">×</button>
+    </section>
     <nav><button id="troops">部队</button><button id="sites">建筑</button></nav>
     <div id="build"></div>
     <div id="queue"></div>

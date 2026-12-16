@@ -1,0 +1,1155 @@
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import * as T from "three";
+
+// One texture sheet and one draw call per rigid group. Texture tiles are
+// authored in canvas coordinates so the offline build has no asset loader.
+const [
+  PAINT,
+  PLATE,
+  VENT,
+  SIDING,
+  GLASS,
+  HAZARD,
+  PAVING,
+  RUBBER,
+  CAMO,
+  SOLAR,
+  ROLL,
+  ROOF,
+  DECK,
+  STENCIL,
+  CONCRETE,
+  FAN,
+] = Array.from({ length: 16 }, (_, i) => i);
+function atlas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 2048;
+  const c = canvas.getContext("2d");
+  let seed = 7341;
+  function random() {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  }
+  function rect(color, x, y, w, h) {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  }
+  function dot(color, x, y, r) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  for (let tile = 0; tile < 16; tile++) {
+    c.save();
+    c.translate((tile % 4) * 512, (tile >> 2) * 512);
+    c.beginPath();
+    c.rect(0, 0, 512, 512);
+    c.clip();
+    rect("#fafafa", 0, 0, 512, 512);
+    if (tile === PAVING || tile === CONCRETE) {
+      for (let x = 0; x < 512; x += 128)
+        for (let y = 0; y < 512; y += 128) {
+          rect("rgba(15,20,24," + random() * 0.18 + ")", x, y, 128, 128);
+          rect("#ffffff82", x, y, 128, 5);
+          rect("#22252a90", x, y, 3, 128);
+          rect("#232328a0", x, y, 128, 3);
+          if (tile === CONCRETE)
+            for (let i of [17, 111])
+              for (let j of [17, 111]) dot("#25282788", x + i, y + j, 3);
+        }
+      if (tile === PAVING) {
+        for (let i of [18, 486]) rect("#fff1a6", i, 20, 5, 470);
+        for (let i = 0; i < 22; i++) {
+          let x = 120 + random() * 260;
+          rect(
+            "#20242921",
+            x,
+            random() * 200,
+            3 + random() * 7,
+            200 + random() * 140,
+          );
+        }
+      }
+    }
+    if (tile === GLASS) {
+      let g = c.createLinearGradient(0, 0, 94, 480);
+      g.addColorStop(0, "#192c36");
+      g.addColorStop(0.26, "#8da9b0");
+      g.addColorStop(0.29, "#425967");
+      g.addColorStop(0.9, "#132431");
+      rect(g, 0, 0, 512, 512);
+      for (let i = 0; i < 512; i += 85) {
+        rect("#0b161e", i, 0, 9, 512);
+        rect("#abbdc2", i + 9, 0, 2, 512);
+      }
+    }
+    if (tile === VENT || tile === ROLL || tile === ROOF) {
+      for (let y = 0; y < 512; y += tile === ROOF ? 48 : 32) {
+        rect(
+          tile === VENT ? "#15191d" : "#60676c",
+          0,
+          y,
+          512,
+          tile === VENT ? 24 : 6,
+        );
+        rect("#bdbfbf", 0, y + 7, 512, tile === VENT ? 2 : 9);
+        if (tile === ROOF)
+          for (let x = 0; x < 512; x += 42) rect("#473c322e", x, y, 7, 48);
+      }
+    }
+    if (tile === SIDING || tile === RUBBER) {
+      for (let x = 0; x < 512; x += 24) {
+        rect("#11161c66", x, 0, 6, 512);
+        rect("#17191d33", x + 6, 0, 6, 512);
+      }
+    }
+    if (tile === HAZARD) {
+      rect("#f0b54b", 0, 0, 512, 512);
+      c.save();
+      c.transform(1, 0, -0.18, 1, 0, 0);
+      for (let i = 0; i < 700; i += 78) rect("#202327", i, 0, 40, 512);
+      c.restore();
+    }
+    if (tile === CAMO) {
+      for (let i = 0; i < 41; i++) {
+        let x = random() * 512,
+          y = random() * 512,
+          color = ["#343b2dcc", "#a99f7988", "#161e2488", "#ffffff80"][i % 4];
+        for (let j = 0; j < 6; j++)
+          rect(
+            color,
+            Math.floor((x + random() * 84) / 18) * 18,
+            Math.floor((y + random() * 84) / 18) * 18,
+            18 * (1 + Math.floor(random() * 4)),
+            18 * (1 + Math.floor(random() * 3)),
+          );
+      }
+    }
+    if (tile === SOLAR) {
+      rect("#293c4e", 0, 0, 512, 512);
+      for (let i = 0; i < 512; i += 32) {
+        rect("#b5c2cd", i, 0, 2, 512);
+        rect("#b5c2cd", 0, i, 512, 2);
+      }
+      for (let i = 0; i < 512; i += 128) rect("#c8d3d9", i, 0, 7, 512);
+    }
+    if (tile === FAN) {
+      dot("#383d3e", 256, 256, 238);
+      for (let i = 0; i < 12; i++) {
+        c.save();
+        c.translate(256, 256);
+        c.rotate((i * Math.PI) / 6);
+        rect("#a0a5a1", 25, -17, 180, 52);
+        c.restore();
+      }
+      dot("#5b625c", 256, 256, 64);
+      for (let r = 66; r < 245; r += 22) {
+        c.strokeStyle = "#22272a";
+        c.lineWidth = 6;
+        c.beginPath();
+        c.arc(256, 256, r, 0, 7);
+        c.stroke();
+      }
+    }
+    if (tile === PLATE || tile === DECK) {
+      for (let i of [8, 21, 490, 503]) {
+        rect("#38424aab", i, 8, 4, 496);
+        rect("#38424aab", 8, i, 496, 4);
+      }
+      for (let i of [40, 256, 472])
+        for (let j of [40, 472]) {
+          dot("#373c42", i, j, 10);
+          dot("#d4d7d4", i, j - 3, 6);
+        }
+      if (tile === DECK)
+        for (let i = 0; i < 512; i += 32)
+          for (let j = 0; j < 512; j += 32) rect("#33393c62", i, j, 15, 5);
+    }
+    if (tile === STENCIL) {
+      rect("#3b4547", 0, 0, 512, 512);
+      c.font = "bold 310px monospace";
+      c.fillStyle = "#f8edcd";
+      c.fillText("07", 65, 365);
+    }
+    for (let i = 0; i < 2600; i++) {
+      let x = random() * 512,
+        y = random() * 512;
+      rect(i % 2 ? "#1f181322" : "#ffffff28", x, y, random() * 7, random() * 7);
+      if (i < 45) rect("#43341d24", x, y, 2, random() * 69);
+    }
+    let g = c.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, "#16181a31");
+    g.addColorStop(0.06, "#ffffff00");
+    g.addColorStop(0.76, "#080c0a00");
+    g.addColorStop(1, "#1315144d");
+    rect(g, 0, 0, 512, 512);
+    c.restore();
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+const angle = Math.PI / 2,
+  signs = [-1, 1],
+  black = 0x202326,
+  iron = 0x4b5351,
+  alum = 0xc1c3b9,
+  concrete = 0xaaa798,
+  white = 0xffffff,
+  amber = 0xffb749;
+const chamfer = new RoundedBoxGeometry(1, 1, 1, 1, 0.052),
+  hub = new T.CylinderGeometry(1, 1, 1, 10),
+  boxGeo = new T.BoxGeometry(),
+  cylGeo = new T.CylinderGeometry(1, 1, 1, 16),
+  sphere = new T.SphereGeometry(1, 16, 10);
+const matrix = new T.Matrix4(),
+  normal = new T.Matrix3(),
+  vert = new T.Vector3(),
+  up = new T.Vector3(),
+  color = new T.Color();
+function batch(material) {
+  let xyz = [],
+    norm = [],
+    uv = [],
+    rgb = [],
+    ids = [];
+  function add(geo, x, y, z, w, h, d, tint, tile = 0, rz = 0, ry = 0, rx = 0) {
+    const { position: p, normal: n, uv: t } = geo.attributes;
+    matrix
+      .makeRotationFromEuler(new T.Euler(rx, ry, rz, "YXZ"))
+      .scale(vert.set(w, h, d))
+      .setPosition(x, y, z);
+    normal.getNormalMatrix(matrix);
+    color.set(tint);
+    let base = xyz.length / 3;
+    for (let i = 0; i < p.count; i++) {
+      vert.fromBufferAttribute(p, i).applyMatrix4(matrix);
+      up.fromBufferAttribute(n, i).applyNormalMatrix(normal);
+      let ao = 0.61 + 0.39 * Math.min(1, Math.max(0, vert.y) * 1.59);
+      xyz.push(vert.x, vert.y, vert.z);
+      norm.push(up.x, up.y, up.z);
+      rgb.push(color.r * ao, color.g * ao, color.b * ao);
+      uv.push(
+        ((tile % 4) + 0.01 + t.getX(i) * 0.98) * 0.25,
+        (3 - (tile >> 2) + 0.01 + t.getY(i) * 0.98) * 0.25,
+      );
+    }
+    if (geo.index) for (let idx of geo.index.array) ids.push(base + idx);
+    else for (let i = 0; i < p.count; i++) ids.push(base + i);
+  }
+  const box = (...a) =>
+      add(
+        a[4] > 0.19 && a[3] > 0.2 && a[5] > 0.2 && a[3] < 2.6
+          ? chamfer
+          : boxGeo,
+        ...a,
+      ),
+    can = (x, y, z, r, h, c, t = 0, rx = 0) =>
+      add(cylGeo, x, y, z, r, h, r, c, t, 0, 0, rx);
+  function slope(x, y, z, w, h, d, tw, td, c, t = 0, dx = 0, dz = 0) {
+    let g = boxGeo.clone(),
+      p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let upper = p.getY(i) > 0;
+      p.setXYZ(
+        i,
+        p.getX(i) * (upper ? tw : w) + (upper ? dx : 0),
+        p.getY(i) * h,
+        p.getZ(i) * (upper ? td : d) + (upper ? dz : 0),
+      );
+    }
+    g.computeVertexNormals();
+    add(g, x, y, z, 1, 1, 1, c, t);
+  }
+  function mesh() {
+    let geo = new T.BufferGeometry();
+    for (let [id, a, count] of [
+      ["position", xyz, 3],
+      ["normal", norm, 3],
+      ["color", rgb, 3],
+      ["uv", uv, 2],
+    ])
+      geo.setAttribute(id, new T.Float32BufferAttribute(a, count));
+    geo.setIndex(ids);
+    let m = new T.Mesh(geo, material);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+  return { box, can, slope, add, mesh };
+}
+// Body, secondary paint, roof, structural highlights
+const colors = [
+  [0x87926e, 0x576552, 0x455663, 0xb4bca3],
+  [0x8f9da1, 0x485766, 0xa4b4c1, 0xd5dad4],
+  [0x777e54, 0x494f3b, 0x72513f, 0xa29978],
+  [0x928168, 0x524536, 0x5e6358, 0xb1aa94],
+  [0xd0a475, 0x876447, 0xc2a16e, 0xe7c99b],
+  [0x8eaaa5, 0x465d58, 0x495867, 0xd5dbd4],
+  [0xb2996b, 0x685b42, 0xb76a46, 0xd6bb8f],
+  [0x638064, 0x324c41, 0x626d53, 0xa2ac8d],
+];
+export function makeModels() {
+  const material = new T.MeshStandardMaterial({
+    map: atlas(),
+    vertexColors: true,
+    metalness: 0.13,
+    roughness: 0.72,
+  });
+  const cache = new Map();
+  return function model(f, k, team) {
+    let key = [f, k, team].join("/");
+    if (!cache.has(key)) {
+      let g = new T.Group(),
+        base = batch(material),
+        cap = batch(material);
+      if (k === 3 || k >= 8) facility(base, f, k, team);
+      else if (k === 1 || k === 4) airframe(base, f, k, team, g, material);
+      else vehicle(base, cap, f, k, team);
+      g.add(base.mesh());
+      if ([0, 5, 6, 7].includes(k)) {
+        let top = cap.mesh();
+        top.name = "upper";
+        top.position.y = k === 5 ? 0.84 : k === 7 ? 0.69 : 0.81;
+        g.add(top);
+      }
+      cache.set(key, g);
+    }
+    return cache.get(key).clone();
+  };
+}
+function vehicle({ box: B, can: C, slope: P }, cap, f, k, team) {
+  let [a, b, roof, l] = colors[f];
+  const heavy = k === 5,
+    small = k === 7,
+    service = k === 2,
+    support = k === 6;
+  const wheel = small || (!heavy && [0, 1, 4, 5, 6, 7].includes(f));
+  const L =
+    (small ? 1.93 : heavy ? 3.06 : service ? 2.59 : 2.68) *
+    [1, 0.98, 1.05, 0.93, 1.04, 1.02, 1, 0.96][f];
+  const D =
+      (small ? 1.03 : heavy ? 1.81 : 1.4) *
+      [1, 1.04, 1.04, 1, 0.92, 1, 0.97, 0.96][f],
+    z = D * 0.5,
+    x = L * 0.5;
+  const paint = [0, 2, 6, 7].includes(f) ? CAMO : PLATE;
+  B(0, 0.4, 0, L * 0.9, 0.39, D * 0.8, black);
+  P(
+    0,
+    0.62,
+    0,
+    L,
+    0.38,
+    D,
+    L * (small ? 0.86 : 0.83),
+    D * 0.89,
+    a,
+    paint,
+    -0.075,
+  );
+  for (let j of signs) {
+    if (wheel) {
+      let n = small ? 2 : [4, 4, 3, 3, 2, 3, 4, 3][f],
+        r = small ? 0.27 : n >= 4 ? 0.293 : 0.34;
+      for (let i = 0; i < n; i++) {
+        let X = (i / (n - 1) - 0.5) * (L - 0.65);
+        C(X, r, j * (z - 0.01), r, 0.245, black, RUBBER, angle);
+        C(X, r, j * (z + 0.118), r * 0.7, 0.025, 0x393934, PLATE, angle);
+        C(X, r, j * (z + 0.14), r * 0.49, 0.039, a, PLATE, angle);
+        C(X, r, j * (z + 0.163), r * 0.225, 0.036, iron, 0, angle);
+        for (let m = 0; m < 6; m++) {
+          let theta = (m * Math.PI) / 3;
+          B(
+            X + r * 0.375 * Math.cos(theta),
+            r + r * 0.375 * Math.sin(theta),
+            j * (z + 0.166),
+            0.029,
+            0.029,
+            0.02,
+            black,
+            0,
+            theta,
+          );
+        }
+        for (let m of [-1, 1])
+          B(
+            X + m * r * 0.79,
+            r * 1.63,
+            j * z,
+            0.18,
+            0.053,
+            0.29,
+            b,
+            PLATE,
+            -m * 0.74,
+          );
+      }
+    } else {
+      B(0, 0.305, z * j, L * 0.93, 0.51, 0.33, black, RUBBER);
+      for (let i = -3; i <= 3; i++) {
+        C(i * L * 0.128, 0.266, j * (z + 0.15), 0.226, 0.046, iron, 0, angle);
+        C(i * L * 0.128, 0.266, j * (z + 0.18), 0.147, 0.024, b, PLATE, angle);
+      }
+      for (let i = -7; i <= 7; i++)
+        B(i * L * 0.062, 0.09, j * z, 0.073, 0.13, 0.37, 0x363632);
+    }
+    B(0, 0.665, j * z, L * 0.99, 0.09, 0.34, b, DECK);
+    for (let i = -2; i <= 2; i++) {
+      let h = heavy ? 0.34 : 0.17;
+      B(
+        i * L * 0.178,
+        0.69 - h / 3,
+        j * (z + 0.105),
+        L * 0.169,
+        h,
+        0.12,
+        i === 1 ? team : i % 2 ? a : b,
+        PLATE,
+      );
+    }
+    B(-x * 0.83, 0.814, j * z, 0.29, 0.23, 0.22, b, PLATE);
+    B(x - 0.018, 0.567, j * z * 0.75, 0.07, 0.094, 0.21, 0xffe2ab);
+    B(-x + 0.016, 0.56, j * z * 0.68, 0.067, 0.115, 0.14, 0xa32612);
+    B(-x * 0.69, 0.835, j * z * 0.48, 0.44, 0.063, 0.37, iron, VENT);
+  }
+  B(x, 0.365, 0, 0.125, 0.126, D * 0.84, iron, PLATE);
+  for (let j of signs) {
+    B(x + 0.065, 0.375, j * z * 0.68, 0.063, 0.093, 0.12, black, VENT);
+    B(x + 0.04, 0.555, j * z * 0.76, 0.04, 0.144, 0.235, iron, PLATE);
+    B(x + 0.075, 0.556, j * z * 0.76, 0.043, 0.081, 0.172, 0xffedc9);
+    B(-x + 0.04, 0.81, j * z, 0.021, 0.106, 0.117, 0xc33821);
+    B(-x * 0.68, 0.945, j * z, 0.24, 0.046, 0.14, iron, VENT);
+  }
+  if (!small && !service) {
+    for (let j of signs) {
+      B(L * 0.295, 0.834, j * z * 0.46, 0.369, 0.054, 0.392, a, PLATE);
+      B(L * 0.354, 0.899, j * z * 0.46, 0.111, 0.121, 0.324, b, PLATE);
+      B(
+        L * 0.375 + 0.015,
+        0.909,
+        j * z * 0.46,
+        0.049,
+        0.071,
+        0.258,
+        white,
+        GLASS,
+      );
+    }
+    B(L * 0.317, 0.837, 0, 0.31, 0.061, 0.213, iron, VENT);
+    for (let j = -2; j <= 2; j++)
+      B(L * 0.415, 0.724, j * 0.14, 0.1, 0.046, 0.09, b, 0, -0.9);
+  }
+  if (service || small) {
+    let y = small ? 0.93 : 1.01;
+    P(0.37, y, 0, 0.88, 0.57, D * 0.92, 0.56, D * 0.84, a, PLATE, -0.12);
+    B(0.678, y + 0.08, 0, 0.038, 0.3, D * 0.75, white, GLASS, -0.45);
+    for (let j of signs)
+      B(0.33, y + 0.084, j * D * 0.445, 0.53, 0.27, 0.04, white, GLASS);
+    B(0.237, y + 0.32, 0, 0.75, 0.08, D * 0.96, b, PLATE);
+    if (service) {
+      B(-0.59, 1.019, 0, 1.12, 0.52, D * 0.94, l, SIDING);
+      for (let j of signs) {
+        B(-0.6, 1, j * z, 0.99, 0.19, 0.075, team);
+        B(-0.59, 1, j * (z + 0.01), 0.18, 0.5, 0.08, team);
+      }
+      B(-0.67, 1.306, 0, 0.84, 0.066, 0.81, a, PLATE);
+      B(-0.67, 1.357, 0, 0.59, 0.039, 0.16, white);
+      B(-0.67, 1.36, 0, 0.16, 0.04, 0.58, white);
+      B(-0.6, 1.46, -z * 0.86, 1.25, 0.13, 0.14, amber, PLATE, 0.09);
+      B(-1.14, 1.14, -z * 0.86, 0.13, 0.58, 0.14, iron);
+    } else {
+      B(-0.626, 0.83, 0, 0.64, 0.09, D, iron, DECK);
+      for (let j of signs) B(-0.62, 0.936, j * z, 0.68, 0.19, 0.09, a, SIDING);
+    }
+  }
+  // Distinct stowage, rooflines and side profiles
+  switch (f) {
+    case 0:
+      for (let j of signs) B(0.12, 0.79, j * z, 0.94, 0.09, 0.17, l, PLATE);
+      break;
+    case 1:
+      for (let j of signs)
+        B(-x * 0.57, 0.84, j * z, 0.83, 0.26, 0.23, l, SIDING);
+      break;
+    case 2:
+      for (let j of signs) C(-x, 0.78, j * 0.43, 0.215, 0.56, b, RUBBER, angle);
+      break;
+    case 3:
+      for (let j of signs)
+        B(0, 0.58, j * (z + 0.19), L * 0.84, 0.32, 0.038, b, SIDING);
+      break;
+    case 4:
+      for (let j of signs) {
+        B(-0.12, 0.98, j * z, L * 0.68, 0.06, 0.074, l);
+        for (let i of signs) B(i * 0.62, 0.79, j * z, 0.053, 0.48, 0.06, iron);
+      }
+      break;
+    case 5:
+      for (let j of signs)
+        P(0, 0.73, j * z, L * 0.9, 0.2, 0.28, L * 0.71, 0.11, l, PLATE);
+      break;
+    case 6:
+      for (let j of signs)
+        C(-x * 0.67, 0.9, j * z, 0.148, 0.37, a, ROLL, angle);
+      break;
+    case 7:
+      for (let j of signs) B(-0.43, 0.88, j * z, 0.94, 0.27, 0.27, b, CAMO);
+      break;
+  }
+  B(-x * 0.76, 1.19, -z * 0.84, 0.014, 1.08, 0.014, black, 0, 0.12);
+  C(-x * 0.74, 0.91, -z * 0.84, 0.053, 0.3, iron);
+  if (service) {
+    if (f === 0 || f === 5) {
+      B(-0.49, 1.47, z * 0.92, 1.01, 0.14, 0.16, b, PLATE);
+      B(-0.59, 1.23, z + 0.09, 0.92, 0.11, 0.066, white);
+    }
+    if (f === 1 || f === 4) {
+      B(-0.62, 1.55, 0, 0.87, 0.13, D * 0.82, l, DECK);
+      for (let j of signs) B(-0.63, 1.66, j * 0.41, 0.75, 0.08, 0.09, team);
+    }
+    if (f === 2 || f === 3) {
+      for (let j of signs)
+        C(-1.19, 1.07, j * 0.33, 0.238, 0.61, a, ROLL, angle);
+    }
+    if (f === 6 || f === 7) {
+      B(-0.64, 1.69, 0, 1.3, 0.1, 1.38, b, CAMO);
+      for (let i of signs)
+        for (let j of signs)
+          B(-0.64 + i * 0.51, 1.41, j * 0.63, 0.05, 0.5, 0.05, iron);
+    }
+    return;
+  }
+  const { box, can, slope, add } = cap;
+  if (small) {
+    box(-0.66, 0.31, 0, 0.46, 0.31, 0.67, b, PLATE);
+    box(-0.66, 0.51, 0, 0.47, 0.12, 0.69, team);
+    if (f === 2 || f === 3 || f === 7)
+      box(-0.64, 0.53, 0, 0.69, 0.24, 0.86, b, CAMO);
+    if (f === 4 || f === 6) can(-0.62, 0.63, 0, 0.312, 0.17, iron, RUBBER);
+    return;
+  }
+  can(0, 0.047, 0, D * 0.37, 0.13, iron, ROLL);
+  if (support) {
+    if (f === 3 || f === 2) can(0, 0.116, 0, 0.69, 0.171, b, ROLL);
+    if (f === 1 || f === 5)
+      for (let j of signs)
+        box(-0.33, 0.37, j * 0.645, 1.74, 0.43, 0.124, l, SIDING, 0.22);
+    for (let j of signs) {
+      box(-0.16, 0.43, 0.32 * j, 1.86, 0.44, 0.57, a, PLATE, 0.22);
+      box(0.762, 0.625, 0.32 * j, 0.05, 0.35, 0.52, black, VENT, 0.22);
+      box(-0.48, 0.42, 0.32 * j, 0.17, 0.5, 0.6, team, 0, 0.22);
+    }
+    return;
+  }
+  const w = heavy ? 1.65 : 1.16,
+    d = heavy ? 1.35 : 0.99,
+    height = heavy ? 0.445 : 0.375;
+  if (f === 2 || f === 6)
+    add(sphere, 0, 0.17, 0, w * 0.55, height, d * 0.61, a, paint);
+  else
+    slope(
+      -0.03,
+      0.26,
+      0,
+      w,
+      height,
+      d,
+      w * [0.73, 0.92, 0.7, 0.55, 0.66, 0.75, 0.6, 0.83][f],
+      d * (f === 1 ? 0.96 : 0.72),
+      a,
+      paint,
+      -0.09,
+    );
+  for (let j of signs) {
+    box(-0.26, 0.285, j * d * 0.5, w * 0.51, 0.27, 0.147, b, PLATE);
+    box(-0.185, 0.312, j * (d * 0.5 + 0.082), w * 0.23, 0.156, 0.024, team);
+  }
+  can(-0.19, 0.494, -0.18, 0.235, 0.084, b, PLATE);
+  can(-0.19, 0.552, -0.18, 0.185, 0.042, l, PLATE);
+  box(0.14, 0.52, 0.19, 0.32, 0.15, 0.18, iron, PLATE);
+  box(0.31, 0.525, 0.19, 0.029, 0.082, 0.141, white, GLASS);
+  box(-0.62, 0.38, 0, 0.28, 0.36, 0.78, b, SIDING);
+  box(0.53, 0.308, 0, 0.52, 0.248, 0.347, b, PLATE);
+  let len = heavy ? 1.45 : 0.92;
+  add(cylGeo, 0.72 + len / 2, 0.313, 0, 0.061, len, 0.061, iron, 0, angle);
+  add(cylGeo, 0.8, 0.313, 0, 0.081, 0.36, 0.081, b, PLATE, angle);
+  add(cylGeo, 0.72 + len, 0.313, 0, 0.075, 0.21, 0.075, black, PLATE, angle);
+  can(-0.19, 0.587, -0.18, 0.139, 0.037, b, PLATE);
+  box(-0.165, 0.62, -0.189, 0.094, 0.034, 0.034, iron);
+  for (let j of signs) {
+    box(-0.278, 0.427, j * d * 0.51, 0.48, 0.053, 0.157, iron, DECK);
+    box(-0.335, 0.31, j * (d * 0.5 + 0.084), 0.135, 0.17, 0.033, alum, STENCIL);
+    box(0.29, 0.31, j * d * 0.453, 0.26, 0.252, 0.091, b, PLATE, 0, j * 0.43);
+  }
+  if (f === 1 || f === 5) {
+    for (let j of signs)
+      box(0.07, 0.55, j * 0.39, 0.161, 0.161, 0.12, l, PLATE);
+  }
+  if (f === 3 || f === 7) {
+    box(-0.41, 0.628, 0.258, 0.57, 0.24, 0.29, b, CAMO);
+  }
+  if (f === 4 || f === 6) {
+    can(-0.37, 0.688, 0.257, 0.138, 0.323, a, SIDING);
+  }
+}
+function airframe({ box: B, slope: P, can: C }, f, k, team, g, material) {
+  let [a, b, r, l] = colors[f];
+  let drone = k === 1,
+    y = drone ? 1.74 : 2.14;
+  P(
+    0,
+    y,
+    0,
+    drone ? 1.47 : 2.48,
+    0.29,
+    0.48,
+    drone ? 0.93 : 1.62,
+    0.22,
+    a,
+    PLATE,
+    -0.14,
+  );
+  B(0.36, y + 0.145, 0, 0.45, 0.094, 0.234, white, GLASS);
+  let sweep = [0.36, 0.72, 0.97, 0.24, 0.14, 0.88, 0.48, 0.55][f];
+  for (let j of signs) {
+    if (drone) {
+      for (let i of signs) {
+        let x = i * (0.55 + sweep * 0.22),
+          z = j * (0.69 + sweep * 0.24);
+        B(x * 0.52, y, z * 0.5, 0.15, 0.108, 1.07, a, PLATE, 0, j * i * 0.69);
+        C(x, y, z, 0.146, 0.22, team);
+
+        const blades = batch(material);
+        blades.box(0, 0, 0, 0.96, 0.018, 0.066, black);
+        if (f === 3 || f === 6) blades.box(0, 0, 0, 0.066, 0.018, 0.96, l);
+        let hub = blades.mesh();
+        hub.position.set(x, y + 0.14, z);
+        hub.name = "rotor";
+        hub.rotation.y = f + j * i * 0.86;
+        g.add(hub);
+        if ([1, 5].includes(f))
+          for (let m = 0; m < 12; m++) {
+            let angle = (m * Math.PI) / 6;
+            B(
+              x + 0.52 * Math.cos(angle),
+              y + 0.112,
+              z + 0.52 * Math.sin(angle),
+              0.046,
+              0.108,
+              0.289,
+              b,
+              0,
+              0,
+              -angle,
+            );
+          }
+
+        if (f === 0 || f === 4)
+          B(x * 0.84, y - 0.1, z * 0.87, 0.3, 0.15, 0.145, a, PLATE);
+      }
+    } else {
+      B(-0.16, y, 0.84 * j, 0.61, 0.112, 1.85, l, PLATE, 0, -j * sweep);
+      B(
+        -0.16 - 0.675 * sweep,
+        y,
+        j * 1.47,
+        0.63,
+        0.13,
+        0.24,
+        team,
+        0,
+        0,
+        -j * sweep,
+      );
+      B(
+        -0.97,
+        y + 0.18,
+        j * 0.27,
+        0.55,
+        0.47,
+        0.07,
+        b,
+        PLATE,
+        -0.44,
+        0,
+        j * 0.32,
+      );
+      B(-0.96, y, j * 0.43, 0.48, 0.18, 0.98, a, PLATE, 0, -0.39 * j);
+      if (f === 0 || f === 1)
+        P(-0.45, y, j * 0.33, 1.54, 0.31, 0.33, 1.21, 0.19, b, PLATE);
+      if (f === 2 || f === 5)
+        B(0.74, y, j * 0.41, 0.32, 0.071, 0.716, l, PLATE, 0, -0.37 * j);
+      if (f === 3 || f === 4) B(-0.34, y, j * 0.58, 1.96, 0.14, 0.095, b);
+      if (f === 6 || f === 7)
+        B(-0.29, y - 0.03, 0.69 * j, 0.84, 0.11, 1.16, b, CAMO, 0, -j * 0.64);
+    }
+  }
+}
+
+// The function of each facility is constant across teams. The local building
+// kit changes the envelope, roof truss, service annex and skyline.
+function facility({ box: B, slope: P, add, can: C }, f, k, team) {
+  const [paint, trim, roof, light] = colors[f],
+    hq = k === 3;
+  const D = hq ? 6.35 : 4.19,
+    H = [1.08, 1, 1.14, 0.8, 0.88, 1.1, 1.06, 0.96][f];
+  let edge = D / 2;
+  B(0, 0.084, 0, D, 0.16, D, concrete, PAVING);
+  for (let j of signs) {
+    B(-0.04, 0.185, j * (edge - 0.16), D * 0.74, 0.084, 0.12, alum, CONCRETE);
+    B(j * (edge - 0.32), 0.38, -edge + 0.36, 0.17, 0.52, 0.17, iron);
+    B(j * (edge - 0.32), 0.68, -edge + 0.36, 0.16, 0.12, 0.16, amber);
+    for (let n = 0; n < 3; n++)
+      B(
+        edge - 0.26,
+        0.187,
+        j * (edge - 0.28 - n * 0.23),
+        0.35,
+        0.034,
+        0.096,
+        amber,
+        0,
+        0,
+        j * 0.42,
+      );
+  }
+  function fan(x, y, z, size) {
+    B(x, y, z, size, 0.13, size, iron, PLATE);
+    B(x, y + 0.091, z, size * 0.9, 0.05, size * 0.9, alum, FAN);
+  }
+  function mast(x, y, z, h) {
+    B(x, y + h * 0.5, z, 0.057, h, 0.057, iron);
+    for (let i of [-1, 1]) {
+      B(
+        x + i * 0.12,
+        y + 0.38 * h,
+        z,
+        0.043,
+        h * 0.78,
+        0.04,
+        alum,
+        0,
+        i * 0.14,
+      );
+      B(x, y + h * (0.8 + i * 0.09), z, 0.45, 0.047, 0.048, alum);
+    }
+    B(x, y + h, z, 0.084, 0.073, 0.08, 0xff7d42);
+  }
+  function tank(x, z, r, h, tint) {
+    C(x, 0.24 + h * 0.5, z, r, h, tint, SIDING);
+    C(x, h + 0.26, z, r * 1.03, 0.12, iron);
+    C(x, h + 0.35, z, r * 0.9, 0.073, light, PLATE);
+    C(x, h + 0.43, z, r * 0.25, 0.13, iron);
+    for (let i of [0.12, 0.72])
+      C(x, h * i + 0.24, z, r * 1.015, 0.086, i < 0.2 ? iron : team);
+    for (let j of signs)
+      B(x + j * 0.087, 0.24 + h * 0.5, z + r, 0.03, h, 0.032, iron);
+    for (let i = 0; i < 8; i++)
+      B(x, 0.27 + (h * i) / 8, z + r, 0.22, 0.031, 0.034, iron);
+  }
+  function shed(x, y, z, w, h, d, main = false) {
+    let top = y + h;
+    P(
+      x,
+      y + h / 2,
+      z,
+      w,
+      h,
+      d,
+      w * (f === 3 ? 0.79 : 0.994),
+      d * (f === 3 ? 0.74 : 0.994),
+      f === 2 || f === 3 ? concrete : paint,
+      f === 1 || f === 4 || f === 7 ? SIDING : CONCRETE,
+    );
+    B(x, y + 0.1, z, w + 0.09, 0.2, d + 0.1, iron, CONCRETE);
+    B(x, top - 0.16, z, w + 0.09, 0.22, d + 0.09, trim);
+    B(x, top - 0.12, z, w + 0.11, 0.085, d + 0.11, team);
+    for (let j of signs) {
+      if (f !== 3) {
+        B(x, top - 0.38, z + j * d * 0.5, w * 0.83, 0.255, 0.044, white, GLASS);
+        B(x + j * 0.5 * w, top - 0.38, z, 0.044, 0.255, d * 0.78, white, GLASS);
+      }
+      for (let m of signs)
+        B(
+          x + j * w * 0.47,
+          y + h / 2,
+          z + m * d * 0.48,
+          0.134,
+          h,
+          0.14,
+          trim,
+          SIDING,
+        );
+    }
+    switch (f) {
+      case 0: // broad chamfered eaves
+        B(x, top + 0.04, z, w + 0.5, 0.132, d + 0.51, trim);
+        P(
+          x,
+          top + 0.265,
+          z,
+          w + 0.47,
+          0.351,
+          d + 0.48,
+          w * 0.79,
+          d * 0.7,
+          roof,
+          ROOF,
+        );
+        B(x, top + 0.445, z, w * 0.8, 0.085, d * 0.72, alum, PLATE);
+        for (let j of signs)
+          B(
+            x,
+            top + 0.135,
+            z + (j * (d + 0.42)) / 2,
+            w + 0.48,
+            0.076,
+            0.14,
+            team,
+          );
+        return top + 0.49;
+      case 1: // segmented arched hangar
+        for (let j = -3; j <= 3; j++) {
+          let a = j * 0.36,
+            r = d * 0.56;
+          B(
+            x,
+            top - 0.12 + r * 0.66 * Math.cos(a),
+            z + r * Math.sin(a),
+            w + 0.2,
+            0.103,
+            r * 0.39,
+            roof,
+            SIDING,
+            0,
+            0,
+            0.74 * a,
+          );
+        }
+        for (let j of signs)
+          B(
+            x + j * w * 0.42,
+            top + 0.147,
+            z,
+            0.21,
+            0.52,
+            d * 1.03,
+            trim,
+            PLATE,
+          );
+        B(x, top + 0.06, z, w, 0.46, d * 0.91, paint, SIDING);
+        return top + d * 0.365;
+      case 2: // stepped slab
+        B(x, top + 0.07, z, w + 0.24, 0.18, d + 0.18, iron, CONCRETE);
+        B(x, top + 0.2, z, w * 0.88, 0.11, d * 0.94, roof, PLATE);
+        for (let j = 0; j < 4; j++)
+          B(
+            x + w * (j * 0.235 - 0.355),
+            top + 0.29,
+            z,
+            0.13,
+            0.15,
+            d * 1.09,
+            alum,
+          );
+        return top + 0.36;
+      case 3: // earth berm and recessed top
+        P(
+          x,
+          top + 0.105,
+          z,
+          w + 0.24,
+          0.36,
+          d + 0.21,
+          w * 0.83,
+          d * 0.81,
+          trim,
+          CONCRETE,
+        );
+        B(x, top + 0.319, z, w * 0.87, 0.093, d * 0.85, roof, CAMO);
+        for (let j of signs)
+          B(x + j * w * 0.39, top + 0.4, z, 0.21, 0.22, d * 0.83, iron);
+        return top + 0.4;
+      case 4: // canvas fly and gantry
+        for (let j of signs) {
+          B(
+            x,
+            top + 0.24,
+            z + j * d * 0.295,
+            w + 0.52,
+            0.093,
+            d * 0.67,
+            roof,
+            ROLL,
+            0,
+            0,
+            j * 0.39,
+          );
+          for (let m of signs)
+            B(
+              x + j * (w * 0.5 + 0.16),
+              y + h * 0.5,
+              z + m * d * 0.55,
+              0.061,
+              h + 0.22,
+              0.06,
+              iron,
+            );
+        }
+        B(x, top + 0.43, z, w + 0.64, 0.08, 0.072, iron);
+        return top + 0.52;
+      case 5: // cantilevered photovoltaic canopy
+        B(x, top + 0.11, z, w + 0.29, 0.19, d + 0.19, light);
+        for (let j of signs)
+          B(
+            x + j * w * 0.24,
+            top + 0.36,
+            z,
+            w * 0.456,
+            0.117,
+            d * 0.94,
+            white,
+            SOLAR,
+            0.21,
+          );
+        return top + 0.54;
+      case 6: // sandstone parapets with rooftop machinery
+        B(x, top + 0.04, z, w + 0.21, 0.16, d + 0.21, roof, SIDING);
+        for (let j of signs) {
+          B(
+            x + j * w * 0.5,
+            top + 0.23,
+            z,
+            0.135,
+            0.29,
+            d + 0.22,
+            light,
+            CONCRETE,
+          );
+          for (let m of signs)
+            C(
+              x + j * w * 0.47,
+              top + 0.23,
+              z + m * d * 0.48,
+              0.15,
+              0.55,
+              roof,
+              PLATE,
+            );
+        }
+        return top + 0.22;
+      default: // steep green twin pitched roof
+        for (let j of signs) {
+          B(
+            x + j * w * 0.27,
+            top + 0.28,
+            z,
+            w * 0.65,
+            0.127,
+            d + 0.58,
+            roof,
+            SIDING,
+            -j * 0.48,
+          );
+          B(x + j * w * 0.56, top + 0.014, z, 0.08, 0.095, d + 0.64, iron);
+        }
+        B(x, top + 0.58, z, 0.13, 0.135, d + 0.62, light);
+        return top + 0.56;
+    }
+  }
+  function annex(x, z, y) {
+    switch (f) {
+      case 0:
+        mast(x, y, z, 1.62);
+        break;
+      case 1:
+        C(x, y + 0.12, z, 0.54, 0.24, iron);
+        add(sphere, x, y + 0.27, z, 0.61, 0.61, 0.61, 0xe3e2d6, PLATE);
+        break;
+      case 2:
+        for (let j of signs) {
+          C(x + j * 0.24, y + 0.57, z, 0.16, 1.22, iron, ROLL);
+          C(x + j * 0.24, y + 1.07, z, 0.18, 0.13, roof);
+        }
+        break;
+      case 3:
+        B(x, y + 0.27, z, 0.91, 0.54, 0.8, trim, CAMO);
+        B(x, y + 0.61, z, 1.06, 0.15, 0.92, iron);
+        break;
+      case 4:
+        C(x, y + 0.42, z, 0.38, 0.8, trim);
+        C(x, y + 0.91, z, 0.57, 0.43, light, SIDING);
+        C(x, y + 1.18, z, 0.61, 0.12, roof);
+        break;
+      case 5:
+        B(x, y + 0.31, z, 1.1, 0.6, 0.89, white, GLASS);
+        B(x, y + 0.69, z, 1.4, 0.13, 1.1, light);
+        break;
+      case 6:
+        C(x, y + 0.18, z, 0.51, 0.37, roof);
+        add(sphere, x, y + 0.35, z, 0.52, 0.46, 0.52, light);
+        B(x, y + 0.89, z, 0.055, 0.35, 0.055, iron);
+        break;
+      case 7:
+        B(x, y + 0.39, z, 0.79, 0.76, 0.81, paint, SIDING);
+        P(x, y + 0.93, z, 1.16, 0.37, 1.17, 0.27, 0.21, roof, ROOF);
+        break;
+    }
+  }
+  if (hq) {
+    let h = shed(-0.48, 0.16, -0.29, 4.34, 1.29 * H, 3.41, true);
+    let offset = [0, 0.35, -0.48, -0.13, 0.61, -0.52, 0.13, 0.68][f];
+    let top = shed(
+      -0.48 + offset,
+      h,
+      -0.58,
+      f === 2 ? 2.95 : 2.32,
+      1.07 * H,
+      1.71,
+      true,
+    );
+    annex(-0.48 + offset, -0.55, top);
+    let wing = shed(-1.52, 0.16, 1.82, 2.31, 0.97 * H, 1.39);
+    fan(-1.64, wing + 0.083, 1.84, 0.72);
+    B(0.26, 0.714, 1.68, 1.26, 1.08, 0.62, iron, ROLL);
+    B(0.26, 1.36, 1.91, 1.56, 0.18, 0.96, team, PLATE);
+    for (let i = 0; i < 4; i++)
+      B(
+        0.26,
+        0.192 + 0.061 * i,
+        2.69 - i * 0.167,
+        1.57,
+        0.11,
+        0.18,
+        alum,
+        CONCRETE,
+      );
+    let tx = 2.11,
+      tz = -1.42;
+    let tower = shed(tx, 0.16, tz, 1.07, 1.86 * H, 1.12);
+    mast(tx, tower, tz, 2.22);
+    B(tx + 0.42, tower + 1.74, tz, 0.89, 0.54, 0.034, team);
+    for (let j of signs)
+      B(0.28 + j * 0.602, 0.76, 2.09, 0.096, 1.16, 0.095, iron);
+    for (let j of signs) {
+      B(tx + j * 0.172, 1.3, tz + 0.644, 0.046, 2.13, 0.046, iron);
+      B(tx + j * 0.38, 1.234, tz + 0.65, 0.051, 2.04, 0.052, trim);
+    }
+    for (let i = 0; i < 11; i++)
+      B(tx, 0.319 + 0.181 * i, tz + 0.66, 0.371, 0.037, 0.047, alum);
+    for (let i = 0; i < 8; i++)
+      B(-1.83 + 0.39 * i, h + 0.168, 1.32, 0.037, 0.34, 0.033, iron);
+    for (let y of [0.18, 0.33]) B(-0.49, h + y, 1.32, 2.81, 0.029, 0.034, iron);
+    B(0.23, 1.09, 2, 0.87, 0.168, 0.075, alum, STENCIL);
+    B(-0.5 + offset, h + 0.44, 0.287, 0.67, 0.27, 0.041, trim, STENCIL);
+
+    for (let j of signs)
+      B(tx + 0.18, tower + 1.76, tz + j * 0.022, 0.13, 0.15, 0.016, 0xf9d596);
+    for (let i = 0; i < 2; i++) {
+      B(1.91, 0.56, 0.15 + i * 0.86, 1.34, 0.8, 0.74, paint, SIDING);
+      fan(1.91, 1.02, 0.15 + i * 0.86, 0.64);
+    }
+    B(1.96, 0.22, 2.42, 1.69, 0.09, 0.27, white, HAZARD);
+  } else if (k === 8) {
+    let h = shed(-1.13, 0.16, -0.2, 1.08, 1.59 * H, 2.72);
+    for (let j of signs) {
+      tank(
+        0.59,
+        j * 0.83,
+        0.707,
+        1.76 * H + (j === 1 ? 0 : 0.37),
+        j === 1 ? light : paint,
+      );
+      B(-0.53, 1.34, j * 0.8, 0.89, 0.135, 0.153, amber);
+    }
+    B(0.36, 0.49, 1.77, 2.69, 0.65, 0.21, iron, VENT);
+    for (let i = 0; i < 7; i++)
+      B(-0.76 + i * 0.381, 0.99, 1.77, 0.034, 0.44, 0.034, amber);
+    for (let j of signs) B(0.39, 1 + j * 0.14, 1.77, 2.49, 0.033, 0.033, amber);
+    if (f !== 4) fan(-1.12, h + 0.06, 0.13, 0.81);
+  } else if (k === 9 || k === 13) {
+    let y = shed(-0.21, 0.18, -0.37, 3.02, 1.62 * H, 2.46);
+    B(-0.18, 0.83, 0.89, 2.4, 1.28, 0.17, iron);
+    for (let j of signs) {
+      B(
+        -0.18 + j * 0.568,
+        0.8,
+        1.015,
+        1.02,
+        1.2,
+        0.11,
+        k === 9 ? alum : light,
+        ROLL,
+      );
+      B(-0.18 + j * 0.568, 0.28, 1.07, 1.02, 0.15, 0.07, white, HAZARD);
+      B(-0.18 + j * 0.568, 1.49, 1.1, 0.9, 0.085, 0.14, amber);
+    }
+    if (k === 13) {
+      B(-0.21, y + 0.07, -0.36, 1.52, 0.09, 1.51, alum);
+      for (let j = 0; j < 2; j++)
+        B(
+          -0.21,
+          y + 0.133,
+          -0.36,
+          j ? 0.27 : 1.14,
+          0.065,
+          j ? 1.14 : 0.27,
+          team,
+        );
+    } else {
+      for (let j of signs) fan(-0.21 + j * 0.61, y + 0.071, -0.38, 0.86);
+      for (let j of signs)
+        C(1.57, 1.36, j * 0.44 - 0.78, 0.19, 2.49, trim, ROLL);
+    }
+  } else if (k === 10) {
+    B(0.36, 0.22, 0.05, 2.8, 0.104, 3.56, iron, DECK);
+    for (let j of signs) {
+      B(0.36 + j * 0.55, 0.282, 0.05, 0.17, 0.027, 1.34, white);
+      for (let m of signs)
+        B(0.36 + j * 1.21, 0.303, m * 1.39, 0.081, 0.055, 0.41, amber);
+    }
+    B(0.36, 0.284, 0.05, 1.08, 0.033, 0.16, white);
+    C(-1.29, 1.05, -1.14, 0.48, 1.8, paint, CONCRETE);
+    let y = shed(-1.29, 1.88, -1.14, 1.02, 0.79, 1.13);
+    mast(-1.31, y, -1.11, 1.1);
+    B(-1.34, 0.59, 0.64, 0.92, 0.8, 1.58, trim, SIDING);
+  } else if (k === 11) {
+    P(0, 1.07, 0, 2.18, 1.8, 2.18, 1.04, 1.04, paint, CONCRETE);
+    let y = shed(0, 1.97, 0, 1.84, 0.89, 1.82);
+    mast(-0.5, y, -0.34, 1.16);
+    for (let j of signs)
+      for (let m of signs)
+        B(
+          j * 1.38,
+          0.48,
+          m * 1.37,
+          0.95,
+          0.64,
+          0.46,
+          trim,
+          CAMO,
+          0,
+          j * m * 0.76,
+        );
+  } else {
+    let y = shed(-0.64, 0.16, 0, 2.13, 1.25 * H, 2.78);
+    for (let j of signs) {
+      B(0.72, 0.64, 1.15 + j * 0.14, 1.64, 0.09, 0.113, alum);
+      C(1.47, 0.45, 1.15 + j * 0.14, 0.066, 0.47, alum);
+    }
+    for (let i of signs) {
+      fan(-0.67, y + 0.07, i * 0.62, 0.98);
+      let height = (i === 1 ? 2.27 : 2.89) * H;
+      C(1.08, height * 0.5 + 0.2, 0.74 * i, 0.455, height, trim, SIDING);
+      C(1.08, height + 0.193, 0.74 * i, 0.518, 0.18, iron);
+      C(1.08, height + 0.3, 0.74 * i, 0.418, 0.05, black);
+      for (let j of [0, 1])
+        C(1.08, height - j * 0.27, 0.74 * i, 0.463, 0.117, j ? alum : team);
+    }
+  }
+  // Shared identity marker on the front apron, sized for the tactical camera.
+  for (let j of signs)
+    B(j * (edge - 0.55), 0.241, edge - 0.18, 0.73, 0.19, 0.16, team);
+}
