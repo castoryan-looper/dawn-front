@@ -7,7 +7,7 @@ const src = fs
   .readFileSync("game.js", "utf8")
   .replace(
     "let last = performance.now()",
-    "window.sim={sides,players,units:()=>units, end:()=>end, bases, tick, produce, spawn, command, select, coast, starts, V, pathTo, valid, order, missing, opponents, fog, groundAt, project, focus(x,z,w){cx=x;cz=z;zoom=w;view()},render(){view();fog.update(units,t);R.render(S,C);draw()}};let last = performance.now()",
+    "window.sim={delivered,nodes,mining,multiplier,sides,players,units:()=>units, end:()=>end, bases, tick, produce, spawn, command, select, coast, starts, V, pathTo, valid, order, missing, opponents, fog, groundAt, project, focus(x,z,w){cx=x;cz=z;zoom=w;view()},render(){view();fog.update(units,t);R.render(S,C);draw()}};let last = performance.now()",
   )
   .replace(
     "terrain.png",
@@ -132,6 +132,15 @@ async function run() {
         order(18);
         step(12);
         order(18);
+        check(
+          sim.delivered[0] > 0,
+          "mining " +
+            JSON.stringify(
+              units()
+                .filter((u) => u.k === 28 && !u.s)
+                .map((u) => [u.state, u.cargo, u.pos.x, u.pos.z]),
+            ),
+        );
         check(valid(V(x, coast(x))), "dock placement");
         spawn(18, 0, x, coast(x));
         check(produce(23, 0), "boat production");

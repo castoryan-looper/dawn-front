@@ -42,13 +42,13 @@ export function battlefield(index) {
         (3 + 3 * Math.sin(0.16 * z));
       h[i] *= clamp((coast(x) - z) / 10, 1);
     }
-    // Scale down steep terrain for an orthographic view. Grade two level base pads.
+    // Scale down steep terrain for an orthographic view. Grade level base pads.
     let dist = 31;
     for (let [a, b] of spawns) dist = Math.min(dist, Math.hypot(x - a, z - b));
     let t = clamp((dist - 13) / 18, 1);
     mesh[i] =
       Math.log1p(h[i] / 65) *
-      3.15 *
+      5.24 *
       clamp((coast(x) - z) / 6, 1) *
       t *
       t *
@@ -149,7 +149,7 @@ export function setupMaps(el, lobby) {
         : "");
     el("mapCredit").textContent = map.relief
       ? "现代高程重建 · Mapzen　/　架空遭遇战"
-      : "原创地形　/　" + map.mines.length + " 座矿场";
+      : "原创地形　/　" + map.mines.length + " 片矿区";
     const ctx = el("relief").getContext("2d");
     if (field) field.chart(ctx, true);
     else {
@@ -197,8 +197,13 @@ export function setupMaps(el, lobby) {
       let x = X + (a * W) / w,
         z = Z + (b * H) / h;
       ctx.fillStyle = i === -1 ? "#14252e88" : colors[i];
-      ctx.strokeStyle = i === 0 ? "#ffe9a6" : "#101e26";
-      ctx.lineWidth = i === 0 ? 4 : 2;
+      ctx.strokeStyle =
+        i === 0
+          ? "#ffe9a6"
+          : i > 0 && seats[i].group !== -1 && seats[i].group === seats[0].group
+            ? "#adffb4"
+            : "#101e26";
+      ctx.lineWidth = i >= 0 ? 4 : 2;
       ctx.beginPath();
       ctx.arc(x, z, i < 0 ? 11 : 15, 0, 2 * Math.PI);
       ctx.fill();
@@ -220,8 +225,7 @@ export function setupMaps(el, lobby) {
     let n = records[region.selectedIndex].spawns.length - 1;
     let count = Math.min(n, Number(rivals.value) || 1);
     rivals.replaceChildren();
-    for (let i = 1; i <= n; i++)
-      rivals.add(new Option(i + " 个电脑　·　1v" + i, i));
+    for (let i = 1; i <= n; i++) rivals.add(new Option(i + " 个电脑", i));
     rivals.value = count;
     rivals.disabled = n === 1;
     preview();

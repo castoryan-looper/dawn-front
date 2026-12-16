@@ -1,5 +1,5 @@
 import * as T from "three";
-import { air, building, human } from "./rules.js";
+import { awareness } from "./perception.js";
 export function water(scene, X, Z, coast) {
   const surface = new T.PlaneGeometry(2 * X, 1, 2 * X, 1);
   const pos = surface.attributes.position;
@@ -36,7 +36,7 @@ export function water(scene, X, Z, coast) {
   return (t) => (sea.material.uniforms.time.value = t);
 }
 // Two masks: the persistent exploration record and the live sight cones.
-export function sight(X, Z) {
+export function sight(X, Z, allied) {
   const size = X > 80 ? 1280 : 640,
     center = size / 2,
     scale = X > 80 ? 2 : 4,
@@ -53,19 +53,8 @@ export function sight(X, Z) {
   let eyes = [],
     last = -1;
   function radius(k) {
-    return k === 19
-      ? 27
-      : k === 1 || k === 26
-        ? 20
-        : air(k)
-          ? 16
-          : k === 20
-            ? 4
-            : building(k)
-              ? 14
-              : human(k)
-                ? 9
-                : 12;
+    const sight = k === 3 ? 15 : k === 11 ? 14 : k === 22 ? 16 : awareness[k];
+    return sight * (X > 80 ? 1.48 : 1);
   }
   function hole(ctx, x, y, r) {
     const g = ctx.createRadialGradient(x, y, r - scale * 1.75, x, y, r + 4);
@@ -74,12 +63,14 @@ export function sight(X, Z) {
     ctx.fillStyle = g;
     ctx.fillRect(x - r - 4, y - r - 4, 2 * r + 8, 2 * r + 8);
   }
-  function visible(p) {
-    return eyes.some((u) => u.pos.distanceToSquared(p) < radius(u.k) ** 2);
+  function visible(p, extra = 0) {
+    return eyes.some(
+      (u) => u.pos.distanceToSquared(p) <= (radius(u.k) + extra) ** 2,
+    );
   }
   function update(units, t) {
-    eyes = units.filter((u) => !u.s);
-    for (let u of units) u.g.visible = !u.s || visible(u.pos);
+    eyes = units.filter((u) => u.h > 0 && allied(0, u.s));
+    for (let u of units) u.g.visible = allied(0, u.s) || visible(u.pos);
     if (t >= last && t - last < 0.066) return;
     last = t;
     memory.globalCompositeOperation = "destination-out";

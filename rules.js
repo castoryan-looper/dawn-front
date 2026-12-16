@@ -2,7 +2,7 @@
 // production, simulation and AI. The first requirement is the production site.
 export const air = (k) => [1, 4, 25, 26].includes(k);
 export const naval = (k) => [23, 24, 27].includes(k);
-export const human = (k) => k >= 14 && k <= 16;
+export const human = (k) => (k >= 14 && k <= 16) || (k >= 29 && k <= 31);
 export const building = (k) =>
   k === 3 || (k >= 8 && k <= 13) || (k >= 17 && k <= 22);
 export const height = (k) =>
@@ -24,11 +24,16 @@ export const height = (k) =>
                   ? 1
                   : 0.85;
 export const sections = {
-  troops: [14, 15, 16, 7, 0, 2, 5, 6],
-  fleet: [1, 4, 25, 26, 23, 24, 27],
+  troops: [14, 15, 16, 29, 30, 31],
+  vehicles: [7, 0, 2, 5, 6, 28],
+  fleet: [23, 24, 27],
+  flight: [1, 4, 25, 26],
   sites: [12, 8, 17, 9, 10, 18, 19, 13],
   defense: [20, 21, 11, 22],
 };
+export const lineFor = Object.fromEntries(
+  Object.entries(sections).flatMap(([id, kinds]) => kinds.map((k) => [k, id])),
+);
 export const requirements = {
   0: [9],
   1: [10],
@@ -57,6 +62,10 @@ export const requirements = {
   25: [10],
   26: [10, 19],
   27: [18],
+  28: [9, 8],
+  29: [17, 8],
+  30: [17, 13],
+  31: [17, 19],
 };
 export const duration = {
   8: 9,

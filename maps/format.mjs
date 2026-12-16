@@ -69,7 +69,12 @@ export function validate(map) {
       list(map[k], k === "mines" ? 64 : 540) &&
         map[k].every(
           (p) =>
-            point(p) &&
+            (point(p) ||
+              (k === "mines" &&
+                list(p, 3) &&
+                p.length === 3 &&
+                point(p.slice(0, 2)) &&
+                ["gold", "diamond"].includes(p[2]))) &&
             p[1] < edgeAt(map, p[0]) &&
             map.spawns.every(([x, z]) => Math.hypot(x - p[0], z - p[1]) > 10),
         ),

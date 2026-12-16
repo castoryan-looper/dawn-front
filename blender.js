@@ -1,12 +1,13 @@
+import { civil } from "./roster.js";
 import * as T from "three";
 import art from "./art/meshes.json";
 const source = {
   14: "person14",
   15: "person15",
   16: "person16",
-  25: "h125",
-  26: "otter",
-  27: "tug",
+  29: "person29",
+  30: "person30",
+  31: "person31",
 };
 const trucks = [
   "aumark",
@@ -24,6 +25,7 @@ const material = new T.MeshStandardMaterial({
   metalness: 0.13,
 });
 const pivots = {
+  noseProp: [2.283, 3.235, 0],
   rotor: [-0.093, 3.48, 0],
   tail: [-2.27, 2.916, 0.108],
 };
@@ -41,6 +43,13 @@ material.onBeforeCompile = (shader) => {
       "#include <begin_vertex>",
       "#include <begin_vertex>\nsid=surfaceID;rest=position;",
     );
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <roughnessmap_fragment>",
+    `#include <roughnessmap_fragment>
+    if(abs(sid-10.)<.4)roughnessFactor=.2;
+    if(abs(sid-9.)<.4)roughnessFactor=.95;
+    if(abs(sid-8.)<.4)roughnessFactor=.38;`,
+  );
   shader.fragmentShader =
     `varying float sid;varying vec3 rest;
  float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
@@ -56,14 +65,28 @@ material.onBeforeCompile = (shader) => {
  float d=hash(floor(rest*38.));
  diffuseColor.rgb*=mix(.87,value<.24?.39:(d<.34?1.25:.82),fade);
  }
- if(abs(sid-9.)<.4){
- diffuseColor.rgb+=vec3(.12,.18,.2)*smoothstep(.2,.6,normalize(vNormal).y);
+ if(abs(sid-10.)<.4){
+ vec3 reflected=reflect(-normalize(vViewPosition),normalize(vNormal));
+ float sky=smoothstep(-.22,.68,reflected.y);
+ diffuseColor.rgb=mix(vec3(.011,.028,.039),vec3(.19,.32,.39),sky);
+ diffuseColor.rgb+=.18*exp(-abs(reflected.y-.23)*14.);
  }
- if(abs(sid-13.)<.4){
+ if(abs(sid-9.)<.4){
+ diffuseColor.rgb*=mix(.68,1.3,grain);
+ }
+ if(abs(sid-21.)<.4){
+ diffuseColor.rgb*=.7+.52*hash(floor(rest*18.));
+ }
+ if(abs(sid-8.)<.4||abs(sid-19.)<.4||abs(sid-20.)<.4){
+ float patina=hash(floor(rest*25.))*.13+hash(floor(rest*119.))*.13;
+ diffuseColor.rgb*=.81+patina;
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.119,.084,.048),.33*(1.-smoothstep(.04,.89,rest.y)));
+ }
+ if(abs(sid-15.)<.4){
  float n=hash(floor(rest*12.))*.21+hash(floor(rest*52.))*.29;
  diffuseColor.rgb*=.72+n;
  }
- if(abs(sid-10.)<.4||abs(sid-12.)<.4){
+ if(abs(sid-11.)<.4||abs(sid-14.)<.4){
  vec3 a=abs(fract(rest*vec3(2.4,2.7,2.2))-.5);
  float seam=smoothstep(.48,.499,max(a.x,max(a.y,a.z)));
  diffuseColor.rgb*=.87-.18*seam*fade;
@@ -85,7 +108,7 @@ export function imported(name, tint, team, trim = 0x434c3d) {
       rgb = [],
       ids = [],
       pivot = pivots[key] || [0, 0, 0];
-    for (let i = 0; i < data.length; i += 7) {
+    for (let i = 0; i < data.length; i += art.stride || 7) {
       const x = data[i] / 1000,
         y = data[i + 1] / 1000,
         z = data[i + 2] / 1000;
@@ -96,6 +119,7 @@ export function imported(name, tint, team, trim = 0x434c3d) {
         ao = 0.74 + 0.26 * Math.max(0, Math.min(1, y * 1.4));
       if (name.startsWith("crag"))
         ao *= 0.84 + 0.17 * Math.sin(y * 30 + x * 7 + z * 10);
+      if (art.stride === 8) ao *= data[i + 7] / 255;
       rgb.push(col.r * ao, col.g * ao, col.b * ao);
     }
     const geo = new T.BufferGeometry();
@@ -121,13 +145,13 @@ export function imported(name, tint, team, trim = 0x434c3d) {
   return group;
 }
 export function loadAsset(f, k, paint, team, trim) {
-  let name = k === 2 ? trucks[f] : source[k];
+  let name = k === 2 ? trucks[f] : civil(f, k)?.[0] || source[k];
   return name ? imported(name, paint, team, trim) : null;
 }
 export function animate(u, time, dt) {
   let { k, shell } = u;
   let gait = time * 10 + u.pos.x * 0.08;
-  if (k >= 14 && k <= 16) {
+  if ((k >= 14 && k <= 16) || (k >= 29 && k <= 31)) {
     let stride = time - u.lastMoved < 0.105 ? 1 : 0;
     for (let s of [-1, 1]) {
       let cycle = Math.sin(gait) * s;
@@ -142,9 +166,16 @@ export function animate(u, time, dt) {
     shell.getObjectByName("tail").rotation.z += dt * 41;
     shell.getObjectByName("rotor").rotation.y += dt * 23;
   }
-  if (k === 26)
-    for (let s of [-1, 1])
-      shell.getObjectByName("prop" + s).rotation.x += dt * 35;
+  if (k === 26) {
+    for (let part of shell.children)
+      if (part.name.startsWith("prop") || part.name === "noseProp")
+        part.rotation.x += dt * 35;
+  }
+  if (k === 28) {
+    const load = shell.getObjectByName("load");
+    load.visible = !!u.cargo;
+    load.position.y = -0.41 * (1 - (u.cargo || 0) / 100);
+  }
   if (k === 19) shell.getObjectByName("array").rotation.y += dt * 0.76;
   if (k === 23 || k === 24 || k === 27) {
     shell.rotation.x = 0.042 * Math.sin(time * 2 + u.pos.x);

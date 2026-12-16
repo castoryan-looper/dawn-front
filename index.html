@@ -184,13 +184,6 @@
       padding: 10px 16px;
       border-left: 3px solid #ffad53;
     }
-    #queue {
-      line-height: 2;
-      margin-top: 10px;
-    }
-    #queue button {
-      padding: 4px;
-    }
     #box,
     #overlay {
       position: fixed;
@@ -237,9 +230,6 @@
       nav button {
         padding: 6px;
       }
-      #queue {
-        line-height: 1.5;
-      }
     }
 
     #menu {
@@ -281,16 +271,16 @@
       }
     }
 
-    #construction:not([hidden]) {
+    .buildSlot:not([hidden]) {
       display: flex;
       margin-bottom: 4px;
       gap: 3px;
     }
-    #construction button {
+    .buildSlot button {
       font-size: 12px;
       padding: 7px 4px;
     }
-    #job {
+    .buildSlot button:first-child {
       flex: 1;
       background: linear-gradient(
         90deg,
@@ -298,7 +288,7 @@
         #202b34 var(--done)
       );
     }
-    #cancelBuild {
+    .buildSlot button:last-child {
       width: 25px;
     }
     #build button {
@@ -316,9 +306,6 @@
       }
       #build button {
         padding: 2px;
-      }
-      #queue {
-        margin-top: 4px;
       }
     }
     @media (max-width: 1130px) {
@@ -494,9 +481,6 @@
       }
       nav {
         margin: 4px 0;
-      }
-      #queue {
-        margin-top: 4px;
       }
     }
     #briefing {
@@ -1194,6 +1178,272 @@
         padding: 7px 3px;
       }
     }
+    #menu main {
+      width: min(56vw, 672px);
+    }
+    #menu {
+      padding: 0 4vw;
+      gap: 3vw;
+    }
+    #menu #briefing {
+      width: min(35vw, 468px);
+    }
+    #lobby .seat {
+      grid-template-columns: 14% minmax(0, 1fr) 15% 15% 12%;
+      gap: 6px;
+    }
+    #lobby .seat[data-friend="true"] .teamChoice {
+      color: #b0eeb7;
+      border-color: #52796a;
+    }
+    #lobby .seat[data-friend="false"] .teamChoice {
+      color: #ffc7a8;
+    }
+    #lobby .seatHead span {
+      white-space: nowrap;
+    }
+    #go:disabled {
+      color: #ffe6cf;
+      background: #784638;
+      letter-spacing: 1px;
+    }
+    #squads {
+      position: fixed;
+      bottom: 86px;
+      left: 16px;
+      padding: 10px;
+      background: #0b1721f5;
+      box-shadow: 0 8px 20px #0007;
+      border: 1px solid #516575;
+      z-index: 3;
+    }
+    #squads button {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      width: 100%;
+      font-size: 13px;
+      text-align: left;
+      margin: 3px 0;
+      border-left: 3px solid #dc8354;
+    }
+    #squads .friendly {
+      border-left-color: #86d5ad;
+    }
+    #squads .flag {
+      width: 28px;
+    }
+    #squads button:disabled {
+      opacity: 0.8;
+    }
+    #squads small {
+      margin-left: auto;
+    }
+    #map {
+      cursor: grab;
+      touch-action: none;
+    }
+    @media (max-width: 1100px) {
+      #menu {
+        padding: 0 2vw;
+        gap: 2vw;
+      }
+      #menu main {
+        width: 59vw;
+      }
+      #lobby {
+        padding: 9px;
+      }
+      #lobby .seat button,
+      #lobby select {
+        padding-left: 4px;
+        padding-right: 1px;
+      }
+      #lobby .seat {
+        gap: 4px;
+      }
+      .seat .flag {
+        width: 23px;
+      }
+    }
+    @media (max-width: 900px) {
+      #menu {
+        display: block;
+      }
+      #menu main,
+      #menu #briefing {
+        width: 100%;
+        margin: 0 auto;
+        max-width: 640px;
+      }
+      #lobby {
+        overflow: auto;
+      }
+      #seatsTop,
+      .seat,
+      #lobbyFoot {
+        min-width: 482px;
+      }
+    }
+    #attributes {
+      position: absolute;
+      bottom: 56px;
+      left: 26px;
+      right: 26px;
+      background: #0a151fc9;
+      padding: 9px 14px;
+      border-left: 3px solid #d8af64;
+      line-height: 1.65;
+      color: #dce8eb;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    #skill {
+      color: #ffcf86;
+      border-color: #d9ac6a;
+    }
+    #bar {
+      gap: 7px;
+      padding: 8px 10px;
+      max-width: calc(100vw - 255px);
+      flex-wrap: wrap;
+    }
+    #bar button {
+      padding: 8px 9px;
+    }
+    #squads {
+      bottom: 84px;
+    }
+    #build button {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(#273e4c, #192932);
+      border-color: #516770;
+    }
+    #build button:after {
+      content: "";
+      height: 3px;
+      width: var(--made, 0%);
+      background: #79d9a7;
+      position: absolute;
+      left: 0;
+      bottom: 0;
+    }
+    #build .unitLabel {
+      display: block;
+      white-space: nowrap;
+      font-size: 11px;
+      letter-spacing: -0.12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #build button b {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      color: #ffdb91;
+      background: #071219cc;
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 4px;
+      line-height: 16px;
+    }
+    #build .isQueued {
+      border-color: #e5af59;
+    }
+    #build .pending {
+      position: absolute;
+      right: 2px;
+      top: 2px;
+      padding: 0 5px;
+      color: #0e161d;
+      background: #ffce67;
+      line-height: 21px;
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 2px 4px #0009;
+      border: 1px solid #ffe7ac;
+    }
+    #build img {
+      width: 100%;
+      object-fit: contain;
+      background: radial-gradient(ellipse, #39515e, #172933);
+    }
+    nav {
+      gap: 3px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    nav button {
+      position: relative;
+    }
+    nav button:after {
+      content: "";
+      display: block;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      background: #76d6a0;
+      height: 2px;
+      width: var(--line, 0%);
+    }
+    nav button.busy:before {
+      content: "";
+      display: block;
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      background: #ffcf74;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+    }
+    @media (max-height: 760px) {
+      aside nav button {
+        padding: 4px 1px;
+      }
+      aside #build img {
+        height: 33px;
+      }
+    }
+    nav button {
+      font-size: 12px;
+      flex: 1;
+      padding: 6px 1px;
+    }
+    #catalog button {
+      min-height: 29px;
+    }
+    #flagList button {
+      grid-template-columns: 44px 1fr auto;
+    }
+    #flagList .flag {
+      width: 43px;
+    }
+    #flagList button em {
+      font-size: 11px;
+    }
+    #attributes {
+      background: #0a151fd9;
+    }
+    #miners {
+      color: #efc177;
+    }
+    #build button[disabled] {
+      filter: saturate(0.56);
+    }
+    #build button:hover:not([disabled]) {
+      outline: 1px solid #ffbd69;
+      outline-offset: -1px;
+    }
+    #squads button {
+      margin: 1px 0;
+    }
+    #build .pending[hidden],
+    #skill[hidden] {
+      display: none;
+    }
   </style>
   <div id="menu">
     <main>
@@ -1202,13 +1452,13 @@
           <h1>破晓战线</h1>
           <h2>DAWN FRONT</h2>
         </div>
-        <small>遭遇战　 /　 SKIRMISH　 0.4</small>
+        <small>遭遇战　 /　 SKIRMISH　 0.5</small>
       </div>
       <select hidden id="side" aria-label="我方阵营"></select>
       <div id="lobby">
         <div id="seatsTop">
           <label
-            ><small>对手数量</small
+            ><small>电脑数量</small
             ><select id="rivals"></select
           ></label>
           <label
@@ -1220,15 +1470,25 @@
               <option value="mixed" disabled>分别设置</option>
             </select></label
           >
-          <button id="shuffle">随机敌方阵营</button>
+          <label
+            ><small>组队方式</small
+            ><select id="preset">
+              <option value="solo">单挑联军</option>
+              <option value="balanced">均分两队</option>
+              <option value="pairs">两人一组</option>
+              <option value="free">自由混战</option>
+              <option value="custom">自定义</option>
+            </select></label
+          >
+          <button id="shuffle">随机阵营</button>
         </div>
         <div class="seat seatHead">
           <span>指挥官</span><span>阵营　/　点击更换</span><span>难度</span
-          ><span>出生点</span>
+          ><span>队伍</span><span>出生点</span>
         </div>
         <div id="lobbyRows"></div>
         <div id="lobbyFoot">
-          <b id="playerBonus"></b><span>已选的阵营或出生点会互换</span>
+          <b id="playerBonus"></b><span id="groupNote"></span>
         </div>
       </div>
       <button id="go">开始遭遇战　›</button>
@@ -1239,7 +1499,11 @@
           左键框选，双击选中视野内同类，Shift 加选。右键移动或攻击。Ctrl +
           数字编队，数字调用。按 A 后右键点地面进攻移动，S 停止，F 全选，H
           回基地，M
-          切换全图与近景。方向键或贴边滚屏，滚轮缩放。占领矿场增加收入，摧毁全部敌方指挥部获胜。建筑施工完成后点击部署，施工中点击暂停，右键图标退款。
+          切换全图与近景。鼠标中键拖动画面，贴近战场边缘或方向键滚屏，滚轮缩放。左键拖动小地图可以快速定位，Tab
+          查看队伍。单选可查看感知圈，闲置时自动迎击，S 原地警戒。G
+          选中矿车并定位，右键金矿或钻石矿区采集，钻石价值翻倍，Q
+          启用技能或恢复自动采矿。六类生产可同时进行。Shift 点击单位连造 5
+          个，生产图标右键撤销一项，摧毁全部敌方指挥部获胜。建筑施工完成后点击部署，施工中点击暂停，右键图标退款。
         </details>
       </div>
     </main>
@@ -1296,7 +1560,14 @@
       <div>
         <div id="toolRow">
           <button data-mode="spawns">■ 出生点</button
-          ><button data-mode="mines">◆ 矿场</button
+          ><button data-mode="mines" data-mineral="gold" style="color: #ffcf63">
+            ◆ 金矿</button
+          ><button
+            data-mode="mines"
+            data-mineral="diamond"
+            style="color: #84edff"
+          >
+            ◆ 钻石矿</button
           ><button data-mode="groves">● 林地岩石</button
           ><button id="undoPoint">↶ 撤销</button>
         </div>
@@ -1333,6 +1604,7 @@
           <small id="modelType"></small>
           <div id="modelName"></div>
         </div>
+        <div id="attributes"></div>
         <div id="legend">
           拖动旋转　 /　 滚轮缩放　 ·　 民用型号参考与原创单位
         </div>
@@ -1349,24 +1621,30 @@
   </header>
   <aside>
     <canvas id="map" width="206" height="126"></canvas><small id="hp"></small>
-    <section id="construction" hidden>
+    <section class="buildSlot" id="construction" hidden>
       <button id="job"></button
       ><button id="cancelBuild" title="取消并全额退款">×</button>
     </section>
+    <section class="buildSlot" id="fortification" hidden>
+      <button id="fortJob"></button>
+      <button id="cancelFort" title="取消防御工程并全额退款">×</button>
+    </section>
     <nav>
-      <button id="sites">基地</button><button id="troops">陆军</button
-      ><button id="fleet">海空</button><button id="defense">防御</button>
+      <button id="sites">基地</button><button id="defense">防御</button>
+      <button id="troops">步兵</button><button id="vehicles">车辆</button>
+      <button id="fleet">舰船</button><button id="flight">飞机</button>
     </nav>
     <div id="tech"></div>
     <div id="build"></div>
-    <div id="queue"></div>
   </aside>
   <div id="tip"></div>
   <div id="bar">
-    <span id="sel"></span><button id="all">全选 F</button
+    <span id="sel"></span><button id="skill" hidden>技能 Q</button
+    ><button id="miners">矿车 G</button><button id="all">全选 F</button
     ><button id="attack">进攻 A</button><button id="stop">停止 S</button
-    ><button id="home">基地 H</button>
+    ><button id="home">基地 H</button><button id="teamToggle">队伍 Tab</button>
   </div>
+  <div id="squads" hidden></div>
   <div id="box"></div>
   <div id="msg"></div>
   <script>

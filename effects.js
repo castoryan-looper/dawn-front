@@ -1,3 +1,4 @@
+import { bodyType } from "./balance.js";
 import { height } from "./rules.js";
 import * as T from "three";
 // Instanced world-space particles with a generated smoke and flash atlas.
@@ -55,6 +56,68 @@ function particleMap() {
       ],
     );
   }
+  // Bake turbulent detail once. Six octaves give the smoke a ragged perimeter.
+  const field = h.getImageData(0, 0, 1024, 256),
+    px = field.data;
+  const hash = (x, y) => {
+    let v = Math.sin(x * 132.17 + y * 246.83) * 45692.195;
+    return v - Math.floor(v);
+  };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function noise(x, y) {
+    const a = Math.floor(x),
+      b = Math.floor(y);
+    let u = x - a,
+      v = y - b;
+    u = u * u * (3 - 2 * u);
+    v = v * v * (3 - 2 * v);
+    return lerp(
+      lerp(hash(a, b), hash(a + 1, b), u),
+      lerp(hash(a, b + 1), hash(a + 1, b + 1), u),
+      v,
+    );
+  }
+  function cloud(x, y) {
+    let amp = 0.52,
+      v = 0;
+    for (let i = 0; i < 6; i++) {
+      v += amp * noise(x, y);
+      amp *= 0.496;
+      x = x * 2.08 + 21;
+      y = y * 2.08 + 33;
+    }
+    return v;
+  }
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 256; x++) {
+      const u = x / 128 - 1,
+        v = y / 128 - 1,
+        f = cloud(x / 46, y / 46),
+        r = Math.hypot(u, v);
+      const density = Math.min(
+        1,
+        Math.max(0, (0.91 - r + (f - 0.47) * 0.85) * 2.6),
+      );
+      const value =
+        255 *
+        Math.max(0.19, Math.min(1, 0.39 + f * 0.71 - v * 0.21 - u * 0.11));
+      const i = 4 * (y * 1024 + x);
+      px[i] = px[i + 1] = px[i + 2] = value;
+      px[i + 3] = 235 * density * Math.min(1, (1 - r) * 6);
+      const j = i + 3072;
+      const heat = Math.max(
+        0,
+        1 - Math.hypot(u * 1.12, v * 0.92) + (f - 0.49) * 0.95,
+      );
+      px[j] = 255;
+      px[j + 1] = Math.min(248, heat * 198);
+      px[j + 2] = Math.max(0, heat - 0.64) * 269;
+      px[j + 3] =
+        255 *
+        Math.min(1, Math.max(0, (heat - 0.17) * 1.95)) *
+        Math.max(0, Math.min(1, (1 - r) * 8));
+    }
+  h.putImageData(field, 0, 0);
   let tex = new T.CanvasTexture(c);
   return tex;
 }
@@ -63,7 +126,14 @@ export function effects(scene, camera, audio) {
     flights = [],
     scars = [];
   const atlas = particleMap(),
-    limit = 600;
+    limit = 1300;
+  const fires = [];
+  const lights = Array.from({ length: 3 }, () => {
+    const light = new T.PointLight(0xff9335, 0, 7, 1.75);
+    scene.add(light);
+    return light;
+  });
+  let clock = 0;
   let dummy = new T.Object3D();
   function sprites(glow) {
     let geo = new T.PlaneGeometry(),
@@ -161,6 +231,83 @@ export function effects(scene, camera, audio) {
   const ground = new T.PlaneGeometry();
   let uv = ground.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.25);
+  function burn(p, scale = 1, duration = 3) {
+    if (fires.length >= 20) fires.shift();
+    fires.push({
+      p: p.clone(),
+      scale,
+      duration,
+      age: 0,
+      wait: 0,
+      seed: rnd(12),
+    });
+  }
+  function afterburn(dt) {
+    clock += dt;
+    for (const l of lights) l.intensity = 0;
+    let n = 0;
+    for (let i = fires.length - 1; i >= 0; i--) {
+      const f = fires[i];
+      f.age += dt;
+      f.wait -= dt;
+      const x = f.age / f.duration,
+        scale = f.scale,
+        energy = 1 - x;
+      if (x >= 1) {
+        fires.splice(i, 1);
+        continue;
+      }
+      const jitter = Math.sin(f.seed + clock * 19) * 0.11 + 0.88;
+      if (n < lights.length) {
+        const light = lights[n++];
+        light.position.copy(f.p);
+        light.position.y += 1.16 * scale;
+        light.intensity = (x < 0.068 ? 35 : 9) * scale * energy * jitter;
+      }
+      if (f.wait > 0) continue;
+      f.wait = 0.075 + 0.064 * x;
+      const origin = f.p
+        .clone()
+        .add(vec(rnd(0.49) * scale, 0.25, rnd(0.46) * scale));
+      if (x < 0.86) {
+        add(
+          3,
+          origin,
+          vec(0.42 + rnd(0.31), 1.52 + rnd(0.53), rnd(0.27)),
+          0.39 + rnd(0.14),
+          1.3 * scale * jitter * energy,
+          0.83 * scale,
+          1.25 * energy,
+          0xffbc53,
+          0,
+          rnd(0.36),
+        );
+        if (Math.random() < 0.32)
+          add(
+            2,
+            origin,
+            vec(0.58 + rnd(0.68), 2.2 + rnd(0.8), rnd(0.45)),
+            0.94,
+            0.15,
+            -0.06,
+            1.2,
+            0xff8e32,
+            1.33,
+          );
+      }
+      origin.y += 0.64 * scale;
+      add(
+        0,
+        origin,
+        vec(0.78 + rnd(0.21), 1.08 + rnd(0.36), 0.15 + rnd(0.24)),
+        2.45 + rnd(0.61),
+        1.09 * scale,
+        2.2 * scale,
+        0.66 * energy,
+        x < 0.45 ? 0x373630 : 0x726a60,
+      );
+    }
+  }
   function destroy(p, large) {
     let center = p.clone();
     center.y += 1;
@@ -175,9 +322,29 @@ export function effects(scene, camera, audio) {
     scene.add(mark);
     scars.push(mark);
     if (scars.length > 48) scene.remove(scars.shift());
-    flash(center, 6 * scale);
-    sparks(center, 22, 1.46 * scale);
-    for (let i = 0; i < 10; i++) {
+    burn(p, scale, large ? 6.5 : 3.8);
+    for (let i = 0; i < 11; i++) {
+      const angle = (2 * Math.PI * i) / 11;
+      const wind = vec(
+        2.45 * Math.cos(angle),
+        0.35 + rnd(0.16),
+        2.45 * Math.sin(angle),
+      );
+      const dust = p.clone().add(vec(0, 0.22, 0));
+      add(
+        0,
+        dust,
+        wind,
+        1.14 + rnd(0.24),
+        0.52 * scale,
+        1.75 * scale,
+        0.54,
+        0x9e8968,
+      );
+    }
+    flash(center, 5.1 * scale);
+    sparks(center, 16, 1.46 * scale);
+    for (let i = 0; i < 6; i++) {
       let px = center
         .clone()
         .add(vec(rnd(0.64), rnd(0.51), rnd(0.53)).multiplyScalar(scale));
@@ -186,9 +353,9 @@ export function effects(scene, camera, audio) {
         px,
         vec(rnd(1), Math.random() * 2, rnd(1)),
         0.36 + Math.random() * 0.34,
-        1.74 * scale,
-        1.83 * scale,
-        1.35,
+        1.48 * scale,
+        1.45 * scale,
+        0.94,
         0xffc46e,
       );
       add(
@@ -205,13 +372,13 @@ export function effects(scene, camera, audio) {
   }
   function aim(u) {
     let p = u.pos.clone();
-    p.y += height(u.k) + u.mount.position.y;
+    p.y += height(u.k) * u.size + u.mount.position.y;
     return p;
   }
   function launch(u, target, damage) {
     let start = aim(u),
       finish = aim(target);
-    if (u.k === 0 || u.k === 5) start.y = 1.15 + u.mount.position.y;
+    if (u.k === 0 || u.k === 5) start.y = 1.15 * u.size + u.mount.position.y;
     let dir = finish.clone().sub(start),
       heavy = u.k === 5 || u.k === 6,
       light = u.k === 7 || u.k === 1;
@@ -236,13 +403,19 @@ export function effects(scene, camera, audio) {
           0.88,
           0x62ffac,
         );
+      if (u.g.visible || target.g.visible)
+        audio.event("support", finish, camera, 0.48, u.k);
       target.h = Math.min(target.a[3], target.h - damage);
       return;
     }
-    audio.event(heavy ? "heavy" : "shot", start, camera, light ? 0.7 : 1);
-    flash(start, heavy ? 2.51 : light ? 1.04 : 1.64);
-    puff(start, heavy ? 1.19 : 0.52, 0xaaa294);
+    const visible = u.g.visible || target.g.visible;
+    if (visible) {
+      audio.event("shot", start, camera, light ? 0.7 : 1, u.k);
+      flash(start, heavy ? 2.51 : light ? 1.04 : 1.64);
+      puff(start, heavy ? 1.19 : 0.52, 0xaaa294);
+    }
     flights.push({
+      visible,
       start,
       target,
       damage,
@@ -254,6 +427,7 @@ export function effects(scene, camera, audio) {
     });
   }
   function step(dt) {
+    afterburn(dt);
     for (let i = flights.length - 1; i >= 0; i--) {
       let f = flights[i];
       f.elapsed += dt;
@@ -264,14 +438,22 @@ export function effects(scene, camera, audio) {
         flights.splice(i, 1);
         if (f.target.h <= 0) continue;
         f.target.h -= f.damage;
+        if (!f.visible && !f.target.g.visible) continue;
         p.x += rnd(0.35);
         p.z += rnd(0.35);
         flash(p, f.heavy ? 2.75 : 1.1);
         sparks(p, f.heavy ? 9 : 4, f.heavy ? 1.24 : 0.76);
         puff(p, f.heavy ? 1.91 : 0.88);
         if (f.heavy) add(3, p, vec(0, 0.75, 0), 0.29, 1.47, 1, 0.87, 0xffc483);
-        audio.event("impact", p, camera, f.heavy ? 1.4 : 0.67);
+        audio.event(
+          "impact",
+          p,
+          camera,
+          f.heavy ? 1.4 : 0.67,
+          bodyType(f.target.k),
+        );
       } else {
+        if (!f.visible) continue;
         let a = f.start.clone().project(camera),
           b = p.clone().project(camera);
         let angle = Math.atan2(
@@ -299,6 +481,11 @@ export function effects(scene, camera, audio) {
         continue;
       }
       c.age += dt;
+      if (c.tile === 0) {
+        c.v.x += (1.12 - c.v.x) * dt * 0.58;
+        c.v.z += (0.18 - c.v.z) * dt * 0.57;
+        c.v.y += dt * (0.32 - 0.42 * c.v.y);
+      }
       c.v.y -= c.gravity * dt;
       c.p.addScaledVector(c.v, dt);
       if (c.age >= c.life || c.p.y < 0) clouds.splice(i, 1);
@@ -326,7 +513,7 @@ export function effects(scene, camera, audio) {
         c.tile,
         c.alpha * (1 - age) ** (c.tile === 0 ? 1 : 1.35),
         theta + (c.tile === 0 ? age * 0.57 : 0),
-        c.tile === 2 ? 0.76 : 1,
+        c.tile === 2 ? 0.76 : c.tile === 3 ? 1.31 + age * 0.62 : 1,
       );
     }
     for (let { mesh, args } of [smoke, fire]) {
@@ -336,5 +523,5 @@ export function effects(scene, camera, audio) {
           true;
     }
   }
-  return { launch, step, destroy, draw, puff };
+  return { launch, step, destroy, draw, puff, burn };
 }

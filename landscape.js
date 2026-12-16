@@ -1,0 +1,206 @@
+import * as T from "three";
+
+// Statically batched hamlets, field boundaries and shelter belts.
+// Their collision footprints use the same game coordinates as the visible buildings.
+export function landscape({
+  config,
+  coast,
+  forest,
+  part,
+  obstacles,
+  grove,
+  V,
+  rand,
+}) {
+  const roofColors = [0x795346, 0x594f48, 0x575d5a, 0x7f644e];
+  const walls = [0xada28b, 0xafa691, 0xafa499, 0x91836f];
+  const shelters = [];
+  const roof = new T.BoxGeometry();
+  function clear(x, z, pad) {
+    return (
+      Math.abs(x) < 284 &&
+      z > -171 &&
+      z < coast(x) - 5 &&
+      !config.spawns.some(([a, b]) => Math.hypot(x - a, z - b) < pad) &&
+      !config.mines.some(([a, b]) => Math.hypot(x - a, z - b) < 6) &&
+      !obstacles.some(
+        (o) => Math.hypot(x - o.pos.x, z - o.pos.z) < o.radius + 3,
+      )
+    );
+  }
+  const wood = 0x564535,
+    glass = 0x263134;
+  function house(x, z, style) {
+    const w = 3.6 + rand() * 1.05,
+      d = 2.55,
+      h = 1.29 + 0.78 * (style % 2);
+    const put = (color, a, b, c, u, v, q) =>
+      part(forest, color, x + a, b, z + c, u, v, q);
+    put(0x605b4d, 0, 0.11, 0, w + 0.36, 0.38, d + 0.28);
+    put(walls[style], 0, h * 0.5 + 0.1, 0, w, h, d);
+    for (const s of [-1, 1]) {
+      let slab = put(
+        roofColors[style],
+        0,
+        h + 0.39,
+        0.69 * s,
+        w + 0.44,
+        0.122,
+        1.64,
+      );
+      slab.rotation.x = 0.446 * s;
+      for (let i = -1; i < 2; i++) {
+        const a = w * i * 0.314;
+        for (let row = 0; row <= style % 2; row++) {
+          const y = h - 0.31 - row * 0.85;
+          if (i === 0 && row === style % 2) {
+            put(wood, 0, 0.52, s * 1.29, 0.55, 0.91, 0.05);
+            continue;
+          }
+          put(glass, a, y, 1.29 * s, 0.503, 0.47, 0.043);
+          put(0x8e8d7e, a, y, 1.32 * s, 0.036, 0.48, 0.035);
+          put(0xc6bda8, a, y - 0.25, 1.32 * s, 0.61, 0.059, 0.101);
+        }
+      }
+      for (let i = -1; i <= 1; i++)
+        put(
+          glass,
+          (w * 0.5 + 0.01) * s,
+          h - 0.34,
+          i * 0.73,
+          0.044,
+          0.418,
+          0.335,
+        );
+      for (let i = 0; i < 6; i++)
+        put(
+          walls[style],
+          w * 0.489 * s,
+          h + 0.13 + i * 0.093,
+          0,
+          0.084,
+          0.119,
+          2.5 - 0.39 * i,
+        );
+      for (let i = -4; i <= 4; i++)
+        put(
+          0x554f47,
+          w * i * 0.121,
+          h + 0.451,
+          0.716 * s,
+          0.027,
+          0.027,
+          1.608,
+        ).rotation.x = 0.446 * s;
+      put(0x5d5c52, 0, h + 0.046, s * 1.451, w + 0.39, 0.098, 0.122);
+      put(0x68675f, w * 0.457 * s, h * 0.52, s * 1.361, 0.082, h, 0.087);
+      put(0x6b655c, 0, 0.161, s * 1.474, 0.95, 0.13, 0.422);
+      put(
+        roofColors[style],
+        0,
+        1.039,
+        s * 1.461,
+        0.962,
+        0.075,
+        0.557,
+      ).rotation.x = s * 0.175;
+      for (let j of [-1, 1]) {
+        put(wood, j * 0.373, 0.944, s * 1.432, 0.042, 0.303, 0.058).rotation.x =
+          -s * 0.913;
+        put(wood, w * j * 0.315, h - 0.32, 1.318 * s, 0.555, 0.035, 0.044);
+        for (let q of [-1, 1])
+          put(
+            wood,
+            w * j * 0.315 + q * 0.32,
+            h - 0.314,
+            1.315 * s,
+            0.096,
+            0.474,
+            0.038,
+          );
+      }
+      if (style % 2) put(wood, 0, h - 0.861, 1.285 * s, w + 0.075, 0.076, 0.08);
+    }
+    put(0x624d41, 0, h + 0.755, 0, w + 0.54, 0.113, 0.138);
+    put(0x675346, -w * 0.33, h + 0.59, 0.37, 0.341, 0.973, 0.29);
+    put(0x46413d, -w * 0.33, h + 1.08, 0.37, 0.388, 0.098, 0.349);
+    const o = { pos: V(x, z), radius: 2.46, shelter: true };
+    obstacles.push(o);
+    shelters.push(o);
+  }
+  for (const [i, [a, b]] of config.spawns.entries()) {
+    const sign = i ? -1 : 1;
+    for (const [dx, dz] of [
+      [-13, -5],
+      [-13, 2],
+      [17, 6],
+      [19, -13],
+    ]) {
+      const x = a + sign * dx,
+        z = b + dz;
+      if (clear(x, z, 12)) house(x, z, (i + 2 + Math.floor(rand() * 3)) % 4);
+    }
+    for (let [dx, dz] of [
+      [-9, -12],
+      [-10, 9],
+      [11, 10],
+      [19, -2],
+      [6, -16],
+      [-17, 2],
+    ]) {
+      const x = a + dx * sign,
+        z = b + dz;
+      if (!clear(x, z, 11)) continue;
+      grove(x, z, 2.23);
+      obstacles.push({ pos: V(x, z), radius: 2.1 });
+    }
+  }
+  for (let i = 0; i < 42; i++) {
+    const a = rand() * 536 - 268,
+      b = -148 + rand() * 168;
+    for (let j = 0; j < 6; j++) {
+      const x = a + (j % 3) * 6.7 + rand(),
+        z = b + Math.floor(j / 3) * 8.3;
+      if (clear(x, z, 26)) house(x, z, (i + j) % 4);
+    }
+  }
+  for (let i = 0; i < 116; i++) {
+    const a = rand() * 554 - 277,
+      b = -161 + rand() * 203;
+    const angle = rand() * Math.PI;
+    for (let j = 0; j < 6; j++) {
+      const x = a + 4.7 * j * Math.cos(angle) + rand(),
+        z = b + 4.7 * j * Math.sin(angle) + rand();
+      if (!clear(x, z, 22)) continue;
+      grove(x, z, 2.18);
+      obstacles.push({ pos: V(x, z), radius: 1.78 });
+    }
+  }
+  return shelters;
+}
+
+// Short-range interactions query a local cell list instead of the whole roster.
+export function neighbourhood() {
+  const grid = new Map();
+  const id = (x, z) => x + z * 256;
+  function index(units) {
+    grid.clear();
+    for (const u of units) {
+      let key = id(Math.floor(u.pos.x / 23), Math.floor(u.pos.z / 23));
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(u);
+    }
+  }
+  function around(u) {
+    const x = Math.floor(u.pos.x / 23),
+      z = Math.floor(u.pos.z / 23),
+      result = [];
+    for (let i = x - 1; i <= x + 1; i++)
+      for (let j = z - 1; j <= z + 1; j++) {
+        const bin = grid.get(id(i, j));
+        if (bin) result.push(...bin);
+      }
+    return result;
+  }
+  return { index, around };
+}

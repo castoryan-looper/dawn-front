@@ -101,14 +101,14 @@ async function main() {
         selector.dispatchEvent(new Event("change"));
         document.querySelectorAll("#catalog button").forEach((b, i) => {
           b.click();
-          (i < 15 ? names : sites).push(
+          (i < 19 ? names : sites).push(
             document.querySelector("#modelName").textContent,
           );
         });
       }
       return [names.filter(Boolean).length, sites.filter(Boolean).length];
     });
-    assert.deepEqual(totals, [120, 104]);
+    assert.deepEqual(totals, [152, 104]);
     await page.click("#exitArchive");
     assert.equal(await page.locator("#rivals option").count(), 7);
     await page.selectOption("#region", "01-forest");
@@ -132,6 +132,7 @@ async function main() {
     };
     await page.click("#troops");
     assert(!(await enabled(14)));
+    await page.click("#vehicles");
     assert(!(await enabled(0)));
     await page.click("#sites");
     assert(!(await enabled(18)));
@@ -150,11 +151,11 @@ async function main() {
     await page.click("#sites");
     await clickKind(9);
     await page.waitForFunction(() =>
-      document.querySelector("#count").textContent.includes("7/60"),
+      document.querySelector("#count").textContent.includes("8/60"),
     );
     await deploy(301, 157);
     assert(await enabled(18));
-    await page.click("#troops");
+    await page.click("#vehicles");
     assert(await enabled(0));
     assert(!(await enabled(5)));
     await page.click("#defense");

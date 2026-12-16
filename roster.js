@@ -28,6 +28,10 @@ const roles = [
   "救援直升机",
   "运输机",
   "港作拖轮",
+  "矿车",
+  "勘探员",
+  "消防救援兵",
+  "通信兵",
 ];
 const facilities = [
   [
@@ -114,10 +118,38 @@ const trucks = [
   "Tata 407g Gold",
   "Isuzu ELF",
 ];
-const civil = { 25: "Airbus H125", 26: "Twin Otter 400", 27: "Stan Tug 1606" };
+// Civil references are visual variants, not claims of ownership.
+const variants = {
+  25: [
+    ["h125", "Airbus H125"],
+    ["bell407", "Bell 407"],
+    [1, 4, 6, 7],
+  ],
+  26: [
+    ["otter", "Twin Otter 400"],
+    ["caravan", "Grand Caravan EX"],
+    [1, 4, 6, 7],
+  ],
+  27: [
+    ["tug", "Stan Tug 1606"],
+    ["asd2813", "ASD Tug 2813"],
+    [0, 2, 5, 7],
+  ],
+  28: [
+    ["cat777", "Cat 777"],
+    ["hd785", "Komatsu HD785-8"],
+    [0, 3, 6, 7],
+  ],
+};
+export function civil(f, k) {
+  const v = variants[k];
+  return v?.[v[2].includes(f) ? 1 : 0];
+}
 export const catalog = [
   ...sections.troops,
   ...sections.fleet,
+  ...sections.vehicles,
+  ...sections.flight,
   3,
   ...sections.sites,
   ...sections.defense,
@@ -144,7 +176,7 @@ export function role(f, k) {
 export function designation(f, k) {
   if (k === 2) return trucks[f];
   if (building(k) && k < 14) return facilities[f][k === 3 ? 0 : k - 7];
-  return civil[k] || role(f, k);
+  return civil(f, k)?.[1] || role(f, k);
 }
 export function label(f, k) {
   const n = designation(f, k),

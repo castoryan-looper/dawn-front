@@ -1,3 +1,4 @@
+import { cardInfo, targetClasses, bodyType } from "./balance.js";
 import { flag } from "./faction-menu.js";
 import { building, air, human, height, requirements } from "./rules.js";
 import * as T from "three";
@@ -61,10 +62,10 @@ export function gallery(teams) {
       h = stage.clientHeight,
       aspect = w / h;
     if (!w || !h) return;
-    let focus = height(kind),
+    let focus = kind === 3 ? 1.61 : height(kind) - 0.24,
       scale =
         ((kind === 3 || kind === 26 || kind === 18
-          ? 4.35
+          ? 4.84
           : kind === 20
             ? 1.69
             : building(kind)
@@ -73,9 +74,11 @@ export function gallery(teams) {
                 ? 2.92
                 : human(kind)
                   ? 1.36
-                  : kind === 23 || kind === 27
-                    ? 2.24
-                    : 1.94) *
+                  : kind === 28
+                    ? 2.88
+                    : kind === 23 || kind === 27
+                      ? 2.24
+                      : 1.94) *
           Math.max(1, 1.36 / aspect)) /
         zoom;
     Object.assign(camera, {
@@ -104,6 +107,8 @@ export function gallery(teams) {
     let f = switcher.selectedIndex;
     mesh = getModel(f, k, 0xbd3526);
     scene.add(mesh);
+    el("attributes").textContent =
+      targetClasses[bodyType(k)] + "　" + cardInfo(k, f);
     el("modelName").textContent = designation(f, k);
     el("legend").textContent =
       "拖动旋转 · 滚轮缩放　 /　" +

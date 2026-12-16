@@ -1,3 +1,4 @@
+import { calls, strikes, assist, hitSounds, foleyBank } from "./voices.js";
 // Effects are mixed locally. The samples are embedded by build.cjs.
 const library = __AUDIO__;
 export function createAudio() {
@@ -12,6 +13,7 @@ export function createAudio() {
   compressor.release.value = 0.19;
   master.connect(compressor).connect(audio.destination);
   const bank = {};
+  foleyBank(audio, bank);
   for (let [name, data] of Object.entries(library)) {
     let buffer = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     audio.decodeAudioData(buffer.buffer).then((b) => (bank[name] = b));
@@ -80,7 +82,7 @@ export function createAudio() {
   let muted = false,
     voices = 0;
   function play(name, volume, rate = 1, pan = 0, delay = 0, cutoff = 18000) {
-    if (!bank[name] || muted || audio.state !== "running" || voices > 50)
+    if (!bank[name] || muted || audio.state !== "running" || voices >= 48)
       return;
     let src = audio.createBufferSource(),
       vol = audio.createGain(),
@@ -97,8 +99,55 @@ export function createAudio() {
     src.onended = () => voices--;
     src.start(audio.currentTime + delay);
   }
+  const next = new Map();
+  function admit(key, period) {
+    if ((next.get(key) || 0) > audio.currentTime) return false;
+    next.set(key, audio.currentTime + period);
+    return true;
+  }
   return {
-    engine(level) {
+    call(k, action) {
+      const [start, end, pitch] = calls[k] || ["radio", "click", 1];
+      const r = pitch * (0.97 + Math.random() * 0.06);
+      if (action === "pay") {
+        play("gravel", 0.27, 1.28);
+        play("chime", 0.29, 0.76, 0, 0.09);
+        play("chime", 0.19, 1.15, 0, 0.144);
+        return;
+      }
+      play(
+        action === "order" ? end : start,
+        0.49,
+        action === "order" ? r * 0.85 : r,
+      );
+      play(
+        action === "order" ? start : end,
+        0.33,
+        r * 1.07,
+        0,
+        action === "order" ? 0.048 : 0.081,
+      );
+      if (action === "skill") play("chime", 0.32, 1.4 * r, 0, 0.14);
+    },
+    engine(level, motion) {
+      for (const [key, amount] of Object.entries(motion)) {
+        if (
+          amount > 0.05 &&
+          voices < 28 &&
+          admit(
+            key,
+            { cloth: 0.27, rotor: 0.45, foam: 0.54, whirr: 0.43, clamp: 0.31 }[
+              key
+            ],
+          )
+        ) {
+          play(
+            key,
+            amount * (key === "cloth" ? 0.16 : 0.18),
+            key === "clamp" ? 0.61 : 0.93 + Math.random() * 0.13,
+          );
+        }
+      }
       if (
         (Math.abs(level - previous) < 0.015 && level !== 0) ||
         level === previous
@@ -124,12 +173,21 @@ export function createAudio() {
       play("click", 0.29, 0.5 + pitch / 1150);
       if (pitch > 750) play("click", 0.15, 1.5, 0, 0.074);
     },
-    event(type, position, camera, scale = 1) {
+    event(type, position, camera, scale = 1, k = 0) {
       let screen = position.clone().project(camera),
         pan = Math.min(0.93, Math.max(-0.93, screen.x * 0.76));
       let distance = Math.hypot(screen.x, screen.y * 0.65);
       let volume = scale * Math.min(1, 1.25 / (1 + distance * distance));
-      if (volume < 0.038) return;
+      if (volume < 0.038 || muted || voices >= (type === "destroy" ? 42 : 35))
+        return;
+      const delay = {
+        shot: 0.062,
+        impact: 0.075,
+        destroy: 0.11,
+        support: 0.66,
+        load: 0.54,
+      }[type];
+      if (!admit(type + "-" + k + "-" + Math.round(pan), delay)) return;
       let rate = 0.91 + Math.random() * 0.16,
         cutoff = 17000 / (1 + 2 * distance * distance);
       const snd = (id, g, r, d = 0) =>
@@ -139,16 +197,21 @@ export function createAudio() {
         snd("b1", 0.77, 0.48);
         snd("impact", 0.58, 0.67, 0.15);
       }
-      if (type === "impact") snd("impact", 0.41, 1.27);
-      if (type === "shot" || type === "heavy") {
-        let heavy = type === "heavy";
-        snd(
-          (heavy ? "b" : "a") + Math.floor(Math.random() * 3),
-          heavy ? 0.83 : 0.58,
-          heavy ? 0.67 : 1.04,
-        );
-        snd("tail", heavy ? 0.55 : 0.29, heavy ? 0.84 : 1.22, 0.036);
-        if (heavy) snd("impact", 0.51, 0.74);
+      if (type === "impact") {
+        snd("impact", 0.29, k === 2 ? 0.79 : 1.31);
+        snd(hitSounds[k], 0.37, 0.92, 0.018);
+      }
+      if (type === "support") snd(assist[k], 0.41, 0.97);
+      if (type === "load") {
+        snd("gravel", 0.63, 0.73);
+        snd(k === 2 ? "chime" : "metal", 0.27, 1.56, 0.12);
+      }
+      if (type === "shot") {
+        const [family, pitch, body, bodyRate, accent, g] = strikes[k];
+        snd(family + Math.floor(Math.random() * 3), g * 0.87, pitch);
+        snd(body, g * 0.63, bodyRate, 0.008);
+        snd(accent, g * 0.35, 1.1, k === 6 ? 0.166 : 0.047);
+        if (g > 0.72) snd("tail", 0.47, 0.89, 0.03);
       }
     },
   };

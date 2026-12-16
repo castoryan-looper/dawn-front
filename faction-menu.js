@@ -1,3 +1,4 @@
+import { preset, teamLabel, alliesOf, summary } from "./teams.js";
 // Local vector badges. Coalition insignia are game artwork.
 function star(x, y, r, c, angle = 0) {
   let p = [];
@@ -85,7 +86,12 @@ export const colors = [
 
 // Keep a permutation for all eight slots, including those temporarily disabled.
 export function createLobby(el, factions) {
-  const slots = factions.map((_, i) => ({ side: i, start: i, difficulty: 1 }));
+  const slots = factions.map((_, i) => ({
+    side: i,
+    start: i,
+    difficulty: 1,
+    group: i ? 1 : 0,
+  }));
   const chooser = el("chooseSide"),
     options = el("flagList");
   const current = () => slots.slice(0, 1 + Number(el("rivals").value));
@@ -150,6 +156,7 @@ export function createLobby(el, factions) {
     }
     refresh();
   };
+  el("preset").onchange = () => refresh();
   function render(config, preview) {
     if (map !== config) {
       map = config;
@@ -157,12 +164,20 @@ export function createLobby(el, factions) {
     }
     refresh = preview;
     const list = current();
+    preset(slots, list.length, el("preset").value);
+    const friends = alliesOf(list);
+    const valid = list.some((p, i) => !friends(i, 0));
+    el("go").disabled = !valid;
+    el("go").textContent = valid ? "开始遭遇战　›" : "请至少设置一个对手";
     const difficulties = new Set(list.slice(1).map((r) => r.difficulty));
     el("level").value =
       difficulties.size === 1 ? String(slots[1].difficulty) : "mixed";
     el("side").selectedIndex = slots[0].side;
     el("matchInfo").textContent =
-      "1v" + (list.length - 1) + (list.length === 2 ? "　单挑" : "　电脑结盟");
+      summary(list) + "　" + teamLabel(list[0].group);
+    el("groupNote").textContent = valid
+      ? "友军共享视野，可相互救援。"
+      : "所有席位都在同一队，请调整。";
     el("lobbyRows").replaceChildren();
     for (let [i, s] of list.entries()) {
       const row = document.createElement("div");
@@ -204,7 +219,20 @@ export function createLobby(el, factions) {
         swap(i, "start", +start.value);
         el("lobbyRows").children[i].querySelector(".startAt").focus();
       };
-      row.append(who, b, level, start);
+      const group = document.createElement("select");
+      group.className = "teamChoice";
+      group.setAttribute("aria-label", title + "队伍");
+      for (let j = -1; j < 8; j++)
+        group.add(new Option(teamLabel(j), String(j)));
+      group.value = String(s.group);
+      group.onchange = () => {
+        el("preset").value = "custom";
+        s.group = +group.value;
+        refresh();
+        el("lobbyRows").children[i].querySelector(".teamChoice").focus();
+      };
+      row.dataset.friend = String(friends(i, 0));
+      row.append(who, b, level, group, start);
       el("lobbyRows").append(row);
     }
     el("playerBonus").textContent = factions[slots[0].side][4];

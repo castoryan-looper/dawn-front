@@ -9,6 +9,7 @@ export function layoutEditor(el, source, add) {
   const { width: W, height: H } = canvas;
   let draft,
     mode = "spawns",
+    mineral = "gold",
     history = [],
     drag;
   let w, h;
@@ -52,7 +53,7 @@ export function layoutEditor(el, source, add) {
           ctx.strokeStyle = "#acbf8888";
           ctx.arc(x, y, Math.max(4, (2.5 * W) / w), 0, Math.PI * 2);
         } else if (k === "mines") {
-          ctx.fillStyle = "#f2ca57";
+          ctx.fillStyle = v[2] === "diamond" ? "#7cecff" : "#f2ca57";
           ctx.strokeStyle = "#4b3b24";
           ctx.moveTo(x, y - 8);
           ctx.lineTo(x + 8, y);
@@ -78,20 +79,25 @@ export function layoutEditor(el, source, add) {
       draft.spawns.length +
       " 个基地　" +
       draft.mines.length +
-      " 座矿场　" +
+      " 片矿区　" +
       draft.groves.length +
       " 片障碍区";
     el("undoPoint").disabled = !history.length;
     for (let b of tools.querySelectorAll("[data-mode]"))
-      b.classList.toggle("active", b.dataset.mode === mode);
+      b.classList.toggle(
+        "active",
+        b.dataset.mode === mode &&
+          (mode !== "mines" || b.dataset.mineral === mineral),
+      );
   }
   function remember() {
     if (history.length > 79) history.shift();
-    history.push([mode, structuredClone(draft[mode])]);
+    history.push([mode, structuredClone(draft[mode]), mineral]);
   }
   function undo() {
     if (!history.length) return;
-    const [k, prev] = history.pop();
+    const [k, prev, oldType] = history.pop();
+    mineral = oldType;
     draft[k] = prev;
     mode = k;
     message.textContent = "";
@@ -123,6 +129,7 @@ export function layoutEditor(el, source, add) {
   tools.onclick = (e) => {
     if (!e.target.dataset.mode) return;
     mode = e.target.dataset.mode;
+    mineral = e.target.dataset.mineral || "gold";
     draw();
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -148,14 +155,14 @@ export function layoutEditor(el, source, add) {
     remember();
     drag = { i: i < 0 ? draft[mode].length : i, id: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
-    draft[mode][drag.i] = p;
+    draft[mode][drag.i] = mode === "mines" ? [...p, mineral] : p;
     draw();
   };
   canvas.onpointermove = (e) => {
     let [x, z] = locate(e);
     el("coords").textContent = "X " + x + "　Z " + z;
     if (!drag || drag.id !== e.pointerId) return;
-    draft[mode][drag.i] = [x, z];
+    draft[mode][drag.i] = mode === "mines" ? [x, z, mineral] : [x, z];
     draw();
   };
   canvas.onpointerup = (e) => {

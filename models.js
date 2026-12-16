@@ -298,6 +298,40 @@ export function makeModels() {
     metalness: 0.13,
     roughness: 0.72,
   });
+  material.onBeforeCompile = (s) => {
+    s.vertexShader =
+      "varying vec3 artPos;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nartPos=position;",
+      );
+    s.fragmentShader =
+      "varying vec3 artPos;\n" +
+      s.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+    vec3 p=fract(floor(artPos*146.)*vec3(.103,.116,.123));
+    p+=dot(p,p.yzx+33.33);
+    float grit=fract((p.x+p.y)*p.z);
+    float nearFade=1.-smoothstep(.005,.039,length(fwidth(artPos)));
+    diffuseColor.rgb*=1.+.21*(grit-.5)*nearFade;
+    float weather=(1.-smoothstep(.12,.68,artPos.y))*.195;
+    // Rain runs vertically down panels. Break up the concrete and roof colours
+    // at a lower frequency than the tiny paint grain.
+    float across=artPos.x+artPos.z;
+    float streak=sin(across*67.+1.7*sin(across*19.))+sin(across*103.);
+    float mottled=sin(artPos.x*5.+artPos.y*9.)*sin(artPos.z*7.+artPos.x*8.);
+    float stains=smoothstep(.55,1.7,streak)*(.57+.43*cos(artPos.y*5.+across));
+    diffuseColor.rgb*=.953+.083*mottled-stains*(.11+.13*nearFade);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.128,.075,.045),stains*.056);
+
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.145,.103,.072),weather*(.6+grit*.5));
+    if(floor(vMapUv.x*4.)==0.&&floor(vMapUv.y*4.)==2.){
+      vec3 sky=reflect(-normalize(vViewPosition),normalize(vNormal));
+      diffuseColor.rgb+=vec3(.072,.116,.152)*smoothstep(-.16,.8,sky.y);
+    }`,
+      );
+  };
   const cache = new Map();
   return function model(f, k, team) {
     let key = [f, k, team].join("/");
@@ -364,6 +398,20 @@ function vehicle({ box: B, can: C, slope: P }, cap, f, k, team) {
       for (let i = 0; i < n; i++) {
         let X = (i / (n - 1) - 0.5) * (L - 0.65);
         C(X, r, j * (z - 0.01), r, 0.245, black, RUBBER, angle);
+        for (let q = 0; q < 14; q++) {
+          const a = (q * Math.PI) / 7;
+          B(
+            X + r * 0.98 * Math.cos(a),
+            r + r * 0.98 * Math.sin(a),
+            j * z,
+            0.033,
+            0.061,
+            0.232,
+            0x212323,
+            RUBBER,
+            a,
+          );
+        }
         C(X, r, j * (z + 0.118), r * 0.7, 0.025, 0x393934, PLATE, angle);
         C(X, r, j * (z + 0.14), r * 0.49, 0.039, a, PLATE, angle);
         C(X, r, j * (z + 0.163), r * 0.225, 0.036, iron, 0, angle);
@@ -701,6 +749,9 @@ function airframe({ box: B, slope: P, can: C }, f, k, team, g, material) {
 function facility({ box: B, slope: P, add, can: C }, f, k, team) {
   const [paint, trim, roof, light] = colors[f],
     hq = k === 3;
+  const stripe = new T.Color(team).lerp(new T.Color(0x564d3e), 0.37);
+  const galvanized = 0x868982,
+    rust = 0x785543;
   const D = hq ? 6.35 : 4.19,
     H = [1.08, 1, 1.14, 0.8, 0.88, 1.1, 1.06, 0.96][f];
   let edge = D / 2;
@@ -723,9 +774,37 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
         j * 0.42,
       );
   }
+  // Expansion joints, inset trench drains, curb blocks and service covers.
+  for (const side of signs) {
+    B(side * (edge - 0.14), 0.168, 0, 0.14, 0.012, D - 0.98, iron, VENT);
+    for (let i = 0; i < 9; i++) {
+      const t = ((i - 4) * (D - 0.85)) / 9;
+      B(side * (edge - 0.14), 0.182, t, 0.149, 0.025, 0.028, galvanized);
+      B(t, 0.169, side * (edge - 0.05), 0.016, 0.013, 0.118, iron);
+    }
+    for (let i = 0; i < 3; i++) {
+      B(
+        side * (edge - 0.26),
+        0.24,
+        edge - 0.76 - i * 0.48,
+        0.21,
+        0.127,
+        0.426,
+        i === 1 ? rust : concrete,
+        CONCRETE,
+      );
+    }
+    C(side * (edge - 0.55), 0.169, edge - 0.48, 0.184, 0.025, iron, VENT);
+  }
   function fan(x, y, z, size) {
     B(x, y, z, size, 0.13, size, iron, PLATE);
     B(x, y + 0.091, z, size * 0.9, 0.05, size * 0.9, alum, FAN);
+    for (const j of signs) {
+      B(x + j * size * 0.46, y + 0.082, z, 0.04, 0.084, size, galvanized);
+      B(x, y, z + j * size * 0.5, size * 0.92, 0.08, 0.028, alum, VENT);
+    }
+    for (let i = -2; i <= 2; i++)
+      B(x + size * i * 0.14, y + 0.132, z, 0.012, 0.016, size * 0.68, iron);
   }
   function mast(x, y, z, h) {
     B(x, y + h * 0.5, z, 0.057, h, 0.057, iron);
@@ -750,8 +829,50 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
     C(x, h + 0.26, z, r * 1.03, 0.12, iron);
     C(x, h + 0.35, z, r * 0.9, 0.073, light, PLATE);
     C(x, h + 0.43, z, r * 0.25, 0.13, iron);
+    // Curved catwalk, vertical stays, access hatch and return pipe.
+    const rim = r * 0.928;
+    for (let i = 0; i < 14; i++) {
+      const a = (i * Math.PI) / 7;
+      const dx = Math.sin(a) * rim,
+        dz = Math.cos(a) * rim;
+      B(x + dx, h + 0.512, z + dz, 0.024, 0.355, 0.024, iron);
+      for (let height of [0.513, 0.677]) {
+        const mid = a + Math.PI / 14;
+        B(
+          x + Math.sin(mid) * rim * 0.976,
+          h + height,
+          z + Math.cos(mid) * rim * 0.976,
+          rim * 0.456,
+          0.022,
+          0.021,
+          height > 0.6 ? galvanized : iron,
+          0,
+          0,
+          mid,
+        );
+      }
+    }
+    C(x + r * 0.5, h + 0.45, z, r * 0.14, 0.16, galvanized);
+    C(x + r * 0.5, h + 0.545, z, r * 0.16, 0.035, rust);
+    C(x + r + 0.105, h * 0.49 + 0.23, z, 0.057, h * 0.97, galvanized);
+    for (let i = 0; i < 5; i++) {
+      C(x + r + 0.105, 0.36 + h * 0.2 * i, z, 0.075, 0.044, rust);
+      B(x + r, 0.36 + h * 0.2 * i, z, 0.244, 0.023, 0.071, iron);
+    }
+    add(
+      cylGeo,
+      x + r * 0.79,
+      h + 0.183,
+      z,
+      0.055,
+      r * 0.86,
+      0.055,
+      galvanized,
+      0,
+      Math.PI / 2,
+    );
     for (let i of [0.12, 0.72])
-      C(x, h * i + 0.24, z, r * 1.015, 0.086, i < 0.2 ? iron : team);
+      C(x, h * i + 0.24, z, r * 1.015, 0.086, i < 0.2 ? iron : stripe);
     for (let j of signs)
       B(x + j * 0.087, 0.24 + h * 0.5, z + r, 0.03, h, 0.032, iron);
     for (let i = 0; i < 8; i++)
@@ -759,6 +880,85 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
   }
   function shed(x, y, z, w, h, d, main = false) {
     let top = y + h;
+    if (f !== 3) {
+      const inset = w * 0.435,
+        steps = Math.max(3, Math.ceil(w / 0.4));
+      for (const side of signs) {
+        const front = z + side * (d * 0.5 + 0.044);
+        // Cills, mullions, roof flashing, drains and clamped downspouts.
+        for (const dy of [0.238, 0.522])
+          B(
+            x,
+            top - dy,
+            front,
+            0.855 * w,
+            0.037,
+            0.095,
+            dy > 0.4 ? galvanized : iron,
+          );
+        for (let i = 0; i <= steps; i++) {
+          const a = x + w * 0.824 * (i / steps - 0.5);
+          B(a, top - 0.38, front, 0.032, 0.267, 0.046, trim);
+          if (h > 1.18 && i % 2 === 0)
+            B(a, y + (h - 0.36) * 0.5, front, 0.036, h - 0.53, 0.044, iron);
+        }
+        const end = x + side * (w * 0.5 + 0.038);
+        for (let i = 0; i <= 5; i++)
+          B(
+            end,
+            top - 0.38,
+            z + d * 0.77 * (i / 5 - 0.5),
+            0.055,
+            0.265,
+            0.025,
+            trim,
+          );
+        B(end, top - 0.54, z, 0.107, 0.039, d * 0.8, galvanized);
+        B(end, top - 0.034, z, 0.115, 0.075, d + 0.275, iron);
+        B(x, top - 0.034, front, w + 0.167, 0.086, 0.111, galvanized);
+        for (const j of signs) {
+          const px = x + j * inset;
+          C(px, y + h * 0.5, front + side * 0.044, 0.036, h, galvanized);
+          for (const a of [0.17, 0.71, 0.91])
+            C(px, y + h * a, front + side * 0.044, 0.049, 0.035, rust);
+          B(px, y + 0.115, front + side * 0.094, 0.09, 0.105, 0.189, iron);
+        }
+        if (h > 0.95 && d > 1.69) {
+          B(end, y + 0.42, z - 0.21, 0.268, 0.397, 0.621, galvanized, PLATE);
+          B(
+            end + side * 0.14,
+            y + 0.431,
+            z - 0.21,
+            0.029,
+            0.31,
+            0.529,
+            iron,
+            VENT,
+          );
+          for (const dy of [0.18, 0.24]) {
+            B(
+              end + side * 0.041,
+              y + dy,
+              z,
+              0.042,
+              0.035,
+              d * 0.83,
+              galvanized,
+            );
+            for (let i = -2; i <= 2; i++)
+              B(
+                end + side * 0.041,
+                y + dy,
+                z + d * i * 0.175,
+                0.065,
+                0.07,
+                0.027,
+                iron,
+              );
+          }
+        }
+      }
+    }
     P(
       x,
       y + h / 2,
@@ -773,7 +973,7 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
     );
     B(x, y + 0.1, z, w + 0.09, 0.2, d + 0.1, iron, CONCRETE);
     B(x, top - 0.16, z, w + 0.09, 0.22, d + 0.09, trim);
-    B(x, top - 0.12, z, w + 0.11, 0.085, d + 0.11, team);
+    B(x, top - 0.12, z, w + 0.11, 0.049, d + 0.11, stripe);
     for (let j of signs) {
       if (f !== 3) {
         B(x, top - 0.38, z + j * d * 0.5, w * 0.83, 0.255, 0.044, white, GLASS);
@@ -813,9 +1013,9 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
             top + 0.135,
             z + (j * (d + 0.42)) / 2,
             w + 0.48,
-            0.076,
-            0.14,
-            team,
+            0.05,
+            0.118,
+            stripe,
           );
         return top + 0.49;
       case 1: // segmented arched hangar
@@ -1019,10 +1219,67 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
       true,
     );
     annex(-0.48 + offset, -0.55, top);
+    // Roof service deck. The upper floor is set back behind the railing.
+    B(-0.46, h + 0.054, 0.889, 3.58, 0.122, 0.859, galvanized, DECK);
+    for (let i = 0; i < 8; i++) {
+      const a = -1.92 + i * 0.417;
+      B(a, h + 0.115, 0.89, 0.032, 0.04, 0.83, iron);
+      B(a, h - 0.065, 1.215, 0.056, 0.354, 0.28, trim, 0, 0, 0, -0.62);
+    }
+    for (let j of signs) {
+      const end = -0.46 + j * 1.7;
+      for (let a = 0; a < 4; a++)
+        B(end, h + 0.238, 0.484 + a * 0.268, 0.024, 0.355, 0.022, iron);
+      B(end, h + 0.402, 0.892, 0.031, 0.034, 0.874, galvanized);
+      B(
+        0.26 + j * 0.776,
+        0.712,
+        2.43,
+        0.031,
+        0.033,
+        0.78,
+        galvanized,
+        0,
+        0,
+        0,
+        0.34,
+      );
+      for (let i = 0; i < 3; i++)
+        B(
+          0.26 + j * 0.776,
+          0.45 + 0.074 * i,
+          2.68 - i * 0.226,
+          0.036,
+          0.422,
+          0.037,
+          iron,
+        );
+      B(0.27 + j * 0.49, 1.238, 2.388, 0.201, 0.053, 0.072, 0xffde93);
+      B(0.27 + j * 0.49, 1.282, 2.389, 0.243, 0.048, 0.103, iron);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = -0.8 + i * 0.49 + offset;
+      B(a, h + 0.282, 0.37, 0.428, 0.377, 0.184, galvanized, PLATE);
+      B(a, h + 0.299, 0.477, 0.306, 0.215, 0.051, iron, VENT);
+    }
+    B(-0.47 + offset, top + 0.035, -1.033, 1.627, 0.117, 0.196, iron, PLATE);
+    for (let j of signs) {
+      B(
+        -0.47 + offset + j * 0.7,
+        top + 0.148,
+        -1.017,
+        0.252,
+        0.217,
+        0.428,
+        galvanized,
+        VENT,
+      );
+      C(-0.47 + offset + j * 0.7, top + 0.286, -1, 0.098, 0.059, iron);
+    }
     let wing = shed(-1.52, 0.16, 1.82, 2.31, 0.97 * H, 1.39);
     fan(-1.64, wing + 0.083, 1.84, 0.72);
     B(0.26, 0.714, 1.68, 1.26, 1.08, 0.62, iron, ROLL);
-    B(0.26, 1.36, 1.91, 1.56, 0.18, 0.96, team, PLATE);
+    B(0.26, 1.36, 1.91, 1.56, 0.147, 0.96, stripe, PLATE);
     for (let i = 0; i < 4; i++)
       B(
         0.26,
@@ -1071,6 +1328,34 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
         j === 1 ? light : paint,
       );
       B(-0.53, 1.34, j * 0.8, 0.89, 0.135, 0.153, amber);
+    }
+    for (let j = 0; j < 3; j++) {
+      const x = 1.496 + j * 0.144;
+      add(
+        cylGeo,
+        x,
+        0.4 + j * 0.145,
+        0,
+        0.061,
+        2.78,
+        0.061,
+        j === 1 ? rust : galvanized,
+        0,
+        0,
+        0,
+        Math.PI / 2,
+      );
+      for (let i = -2; i <= 2; i++)
+        B(x, 0.4 + j * 0.145, i * 0.585, 0.156, 0.149, 0.052, iron);
+      for (const side of signs)
+        C(
+          x,
+          0.282 + j * 0.067,
+          side * 1.389,
+          0.061,
+          0.29 + j * 0.144,
+          galvanized,
+        );
     }
     B(0.36, 0.49, 1.77, 2.69, 0.65, 0.21, iron, VENT);
     for (let i = 0; i < 7; i++)
@@ -1162,29 +1447,102 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
     B(j * (edge - 0.55), 0.241, edge - 0.18, 0.73, 0.19, 0.16, team);
 }
 
-function vessel({ box: B, can: C, slope: P }, f, k, team) {
+function vessel({ box: B, can: C, slope: P, add }, f, k, team) {
   const [a, b, roof, l] = colors[f],
     large = k === 24,
-    L = large ? 5.48 : 3.83,
+    L = (large ? 5.48 : 3.83) * [1, 0.98, 1.05, 0.91, 0.97, 1.07, 1, 0.94][f],
     d = large ? 1.49 : 1.18;
-  P(-0.18, 0.28, 0, L * 0.79, 0.64, d * 0.71, L * 0.91, d, iron, PLATE, 0.12);
-  P(L * 0.408, 0.44, 0, 0.47, 0.48, d * 0.74, 0.65, d * 0.64, a, PLATE, 0.17);
+  // Continuous hull with a tapered bow and a narrow painted waterline.
+  const contours = [
+    [-0.49, 0.32],
+    [-0.465, 0.43],
+    [-0.33, 0.49],
+    [0.15, 0.5],
+    [0.31, 0.437],
+    [0.416, 0.286],
+    [0.509, 0.038],
+  ];
+  const hullColor = [
+    0x4f6669, 0x526775, 0x555f5d, 0x4f5a56, 0x575f64, 0x536571, 0x53656b,
+    0x566363,
+  ][f];
+  for (let i = 0; i < contours.length - 1; i++) {
+    const [x0, w0] = contours[i],
+      [x1, w1] = contours[i + 1];
+    for (let [y0, y1, bot, top, c, tex] of [
+      [-0.055, 0.124, 0.74, 0.91, 0x804534, PLATE],
+      [0.124, 0.528, 0.91, 1, hullColor, PLATE],
+      [0.528, 0.567, 1, 1, b, PLATE],
+      [0.567, 0.61, 1, 1, iron, DECK],
+    ]) {
+      const g = boxGeo.clone(),
+        p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const left = p.getX(j) < 0,
+          low = p.getY(j) < 0;
+        p.setXYZ(
+          j,
+          (left ? x0 : x1) * L,
+          low ? y0 : y1,
+          Math.sign(p.getZ(j)) * (left ? w0 : w1) * d * (low ? bot : top),
+        );
+      }
+      g.computeVertexNormals();
+      add(g, 0, 0, 0, 1, 1, 1, c, tex);
+    }
+    const len = Math.hypot(L * (x1 - x0), d * (w1 - w0));
+    for (const side of signs) {
+      const rot = -side * Math.atan2(d * (w1 - w0), L * (x1 - x0));
+      for (let y of [0.703, 0.832])
+        B(
+          (x0 + x1) * L * 0.5,
+          y,
+          side * d * (w0 + w1) * 0.49,
+          len,
+          0.016,
+          0.018,
+          alum,
+          0,
+          0,
+          rot,
+        );
+      let steps = Math.ceil(len / 0.34);
+      for (let j = 0; j < steps; j++) {
+        const t = j / steps;
+        B(
+          L * (x0 + (x1 - x0) * t),
+          0.72,
+          side * d * (w0 + (w1 - w0) * t) * 0.98,
+          0.019,
+          0.231,
+          0.019,
+          alum,
+        );
+      }
+    }
+  }
   for (let s of signs) {
-    B(
-      L * 0.433,
-      0.536,
-      s * d * 0.246,
-      1.27,
-      0.36,
-      0.076,
-      iron,
-      PLATE,
-      0,
-      s * 0.59,
-    );
-    for (let i = 0; i < 9; i++)
-      B((i - 4) * L * 0.091, 0.712, s * d * 0.456, 0.024, 0.32, 0.027, alum);
-    B(0, 0.87, s * d * 0.454, L * 0.81, 0.034, 0.032, alum);
+    for (let i = 0; i < 5; i++) {
+      B((i - 2) * L * 0.061, 1.31, s * d * 0.379, 0.021, 0.306, 0.021, l);
+    }
+    for (let i = 0; i < 6; i++) {
+      B(
+        (i - 2.5) * L * 0.051 - 0.16,
+        0.928,
+        s * d * 0.385,
+        0.086,
+        0.079,
+        0.047,
+        black,
+      );
+    }
+    for (let i = 0; i < 4; i++)
+      B(-0.92 + i * 0.146, 0.619, s * d * 0.363, 0.114, 0.023, 0.037, white);
+    for (let i = 0; i < 4; i++)
+      B(-0.398 + i * 0.182, 1.522, d * s * 0.42, 0.119, 0.06, 0.034, alum);
+    for (let x of [-0.29, 0.31])
+      C(x * L, 0.683, s * d * 0.326, 0.045, 0.14, iron);
+    B(-0.067, 1.588, s * d * 0.231, 0.119, 0.062, 0.122, alum);
     B(-L * 0.19, 0.71, s * d * 0.312, 0.45, 0.28, 0.18, amber, PLATE);
   }
   P(-0.17, 0.96, 0, L * 0.38, 0.76, d * 0.79, L * 0.26, d * 0.66, a, PLATE);
@@ -1222,6 +1580,31 @@ function outpost({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
       B(s * 2, 2.04, 0.34, 0.271, 2.67, 0.38, amber, PLATE);
       B(s * 2, 3.46, 0.34, 0.39, 0.33, 0.438, team);
     }
+    for (let i = 0; i < 12; i++) {
+      const x = -2.07 + i * 0.374;
+      B(x, 3.461, 0.515, 0.042, 0.376, 0.044, iron);
+      if (i < 11)
+        B(
+          x + 0.186,
+          3.427,
+          0.518,
+          0.041,
+          0.506,
+          0.042,
+          alum,
+          0,
+          (i % 2 ? 1 : -1) * 0.812,
+        );
+    }
+    B(0, 3.638, 0.514, 4.253, 0.039, 0.045, iron);
+    for (const s of signs) {
+      for (let i = 0; i < 5; i++) {
+        C(s * 1.716, 0.96, 0.16 + i * 0.539, 0.074, 0.23, black);
+        C(s * 1.716, 1.09, 0.16 + i * 0.539, 0.107, 0.05, alum);
+      }
+      for (let i = 0; i < 14; i++)
+        B(s * 2.009, 0.99 + i * 0.151, 0.556, 0.32, 0.028, 0.061, iron);
+    }
     B(0, 3.28, 0.34, 4.52, 0.339, 0.325, amber, SIDING);
     B(0.52, 3, 0.34, 0.66, 0.334, 0.446, iron);
     C(0.52, 2.48, 0.34, 0.032, 0.94, black);
@@ -1252,6 +1635,28 @@ function outpost({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
       B(1.271, 0.69, z, 0.078, 1.15, 0.672, iron, ROLL);
       B(1.316, 1.235, z, 0.113, 0.14, 1.276, team);
       B(-0.14, 0.95, z + s * 0.7, 2.33, 0.342, 0.087, white, GLASS);
+      for (let i = -4; i <= 4; i++) {
+        B(-0.14 + i * 0.287, 0.945, z + s * 0.75, 0.04, 0.35, 0.048, b);
+        B(
+          -0.14 + i * 0.319,
+          1.549,
+          z + s * 0.393,
+          0.034,
+          0.027,
+          0.931,
+          iron,
+          0,
+          0,
+          0,
+          s * 0.45,
+        );
+      }
+      B(-0.14, 1.286, z + s * 0.824, 3.024, 0.077, 0.088, iron);
+      for (let j of signs)
+        C(-0.14 + j * 1.313, 0.747, z + s * 0.796, 0.047, 1.121, alum);
+      B(-0.14, 0.748, z + s * 0.733, 2.45, 0.046, 0.137, alum);
+      B(-0.912, 0.419, z + s * 0.775, 0.6, 0.406, 0.172, b, VENT);
+      B(1.53, 0.242, z, 0.454, 0.15, 0.919, concrete, CONCRETE);
     }
     C(1.71, 1.51, -1.56, 0.044, 2.96, iron);
     B(1.39, 2.66, -1.56, 0.631, 0.46, 0.047, team);
