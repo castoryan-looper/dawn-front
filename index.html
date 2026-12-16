@@ -1,9 +1,345 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><title>破晓战线 · DAWN FRONT</title>
-<style>
-*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#152024;color:white;font:14px "Microsoft Yahei",sans-serif;user-select:none}canvas{display:block}header,footer,#status{position:absolute;background:#101c21f5;display:flex;align-items:center;gap:22px;padding:14px 24px;box-shadow:0 6px 24px #16202a44}header{top:0;width:100%;border-bottom:2px solid #ff6048}strong{font-size:23px;letter-spacing:4px}small{display:block;color:#a6bbc0;font:11px monospace;letter-spacing:2px;margin-top:5px}b{color:#ffce77}i{color:#ff624b;font-style:normal}button{font:inherit;color:white;border:1px solid #506168;background:#26373c;cursor:pointer;padding:10px 14px;text-align:left}button:hover{background:#42565b;border-color:#ffcc69}button:disabled{opacity:.45}footer{bottom:16px;left:50%;transform:translateX(-50%);white-space:nowrap;gap:10px;border-left:4px solid #ff6048}#status{top:84px;right:16px;display:block;line-height:1.8;padding:12px 18px}#box{position:absolute;background:#ffffff22;border:1px solid white;pointer-events:none}#msg{position:absolute;top:40%;left:50%;transform:translateX(-50%);background:#142126ed;padding:28px;text-align:center;font-size:24px}#msg:empty{display:none}#map{border:1px solid #637478;cursor:pointer}@media(max-width:950px){footer,header,#status{zoom:.78}}
-</style>
-<header><strong><i>◢◢</i> 破晓战线</strong><span>中国 · 昆仑联合部队<small>CN / DAWN FRONT</small></span><span style="flex:1"></span><b id="cash"></b><span id="count"></span><span id="time"></span><button id="pause">暂停 P</button><button onclick="location.reload()">重开</button></header>
-<div id="status">01　赤砂走廊<br><b>摧毁蓝方中枢</b> · 守住己方基地<br>占领金色节点可增加收入<small id="hp"></small></div>
-<footer><canvas width="144" height="84" id="map"></canvas><div><span id="sel"></span><small>左键框选 · 右键进攻</small><small>滚轮缩放 · WASD 移动</small></div><button id="all">全选 F</button><span id="build" style="display:flex;gap:6px"></span></footer>
-<div id="box"></div><div id="msg"></div><script>/*GAME*/</script></html>
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>破晓战线 · DAWN FRONT</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      color: #edf4f6;
+      background: #0b1720;
+      font:
+        14px "Microsoft YaHei",
+        sans-serif;
+      user-select: none;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      background: #1c303c;
+      border: 1px solid #425662;
+      padding: 9px 12px;
+      cursor: pointer;
+    }
+    button:hover,
+    button.active {
+      background: #394b52;
+      border-color: #ffbc71;
+      color: #ffce88;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    b {
+      color: #ffbe64;
+    }
+    small {
+      color: #97b0bd;
+      font: 12px monospace;
+      letter-spacing: 1px;
+    }
+    canvas {
+      display: block;
+    }
+    #menu {
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(90deg, #04142099, transparent 68%),
+        url(cover.png) center/cover;
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      padding-left: 8vw;
+    }
+    main {
+      width: min(410px, 43vw);
+    }
+    h1 {
+      font-size: min(6.4vw, 9vh);
+      letter-spacing: 0.1em;
+      margin: 0;
+      font-style: italic;
+    }
+    h2 {
+      font: 700 15px monospace;
+      letter-spacing: 0.75em;
+      color: #ffb362;
+      margin: 4px 0 6vh;
+    }
+    main label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #7189995e;
+      padding: 9px 0;
+      font-weight: bold;
+    }
+    select {
+      width: 65%;
+      background: #0b1c28de;
+    }
+    #go {
+      width: 100%;
+      font-size: 18px;
+      font-weight: bold;
+      letter-spacing: 5px;
+      color: #181c22;
+      background: #ffad53;
+      margin: 16px 0;
+      padding: 15px;
+      clip-path: polygon(0 0, 100% 0, 100% 75%, 96% 100%, 0 100%);
+    }
+    #go:hover {
+      background: #ffe0a2;
+    }
+    details {
+      line-height: 2;
+      color: #d2e1ea;
+      background: #071622aa;
+      padding: 5px 10px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    header,
+    aside,
+    #bar,
+    #msg {
+      position: fixed;
+      background: linear-gradient(110deg, #111e27fa, #101b24f5);
+      box-shadow: 0 3px 18px #0005;
+    }
+    header,
+    #bar,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header {
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      padding: 0 16px;
+      border-bottom: 2px solid #d57741;
+    }
+    header strong {
+      font-size: 19px;
+      letter-spacing: 3px;
+    }
+    header span:first-of-type {
+      flex: 1;
+    }
+    aside {
+      right: 0;
+      top: 54px;
+      bottom: 0;
+      width: 226px;
+      padding: 10px;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    #map {
+      width: 100%;
+      border: 1px solid #5b7380;
+      cursor: crosshair;
+    }
+    nav {
+      gap: 4px;
+      margin: 9px 0;
+    }
+    nav button {
+      flex: 1;
+    }
+    #build {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    #build button {
+      padding: 3px;
+      font-size: 13px;
+      background: linear-gradient(#324956, #13222c);
+      position: relative;
+    }
+    #build img {
+      display: block;
+      margin: auto;
+      height: clamp(32px, 6.6vh, 77px);
+    }
+    #build small {
+      display: block;
+      font-size: 11px;
+      margin: 3px;
+    }
+    #bar {
+      bottom: 14px;
+      left: 15px;
+      padding: 10px 16px;
+      border-left: 3px solid #ffad53;
+    }
+    #queue {
+      line-height: 2;
+      margin-top: 10px;
+    }
+    #queue button {
+      padding: 4px;
+    }
+    #box,
+    #overlay {
+      position: fixed;
+      pointer-events: none;
+      top: 0;
+      left: 0;
+    }
+    #box {
+      background: #ffffff22;
+      border: 1px solid white;
+      display: none;
+    }
+    #msg {
+      top: 42%;
+      left: 38%;
+      transform: translateX(-50%);
+      font-size: 22px;
+      padding: 24px;
+    }
+    #msg:empty {
+      display: none;
+    }
+    #tip {
+      position: fixed;
+      top: 70px;
+      left: 16px;
+      background: #0a1a23cf;
+      padding: 9px 15px;
+      pointer-events: none;
+    }
+    #hp {
+      line-height: 2.3;
+    }
+    @media (max-height: 720px) {
+      aside {
+        padding: 6px;
+      }
+      #map {
+        height: 105px;
+      }
+      #build img {
+        height: 36px;
+      }
+      nav button {
+        padding: 6px;
+      }
+      #queue {
+        line-height: 1.5;
+      }
+    }
 
+    #menu {
+      overflow: auto;
+    }
+    main {
+      margin: auto 0;
+      padding: 24px 0;
+    }
+    #bonus {
+      color: #edc88e;
+      font-size: 13px;
+      padding: 0 0 9px;
+    }
+    #build button {
+      font-size: 12px;
+    }
+    #build small {
+      letter-spacing: 0;
+    }
+    @media (max-height: 800px) {
+      main label {
+        padding: 4px 0;
+      }
+      h2 {
+        margin-bottom: 12px;
+      }
+      select {
+        padding: 6px;
+      }
+      #go {
+        margin: 8px 0;
+        padding: 10px;
+      }
+    }
+    @media (max-height: 590px) {
+      #menu {
+        align-items: start;
+      }
+    }
+  </style>
+  <div id="menu">
+    <main>
+      <small>遭遇战　 /　SKIRMISH　　　V 0.2</small>
+      <h1>破晓战线</h1>
+      <h2>DAWN FRONT</h2>
+      <label>我方阵营<select id="side"></select></label>
+      <div id="bonus"></div>
+      <label>对手阵营<select id="foe"></select></label>
+      <label
+        >战区<select id="region">
+          <option>松岭前线　 /　林地</option>
+          <option>霜原哨站　 /　冻土</option>
+          <option>赤砂走廊　 /　戈壁</option>
+        </select></label
+      >
+      <label
+        >电脑难度<select id="level">
+          <option>新兵</option>
+          <option selected>标准</option>
+          <option>精锐</option>
+        </select></label
+      >
+      <label
+        >指令方式<select id="mode">
+          <option>经典　 /　左键下令</option>
+          <option>现代　 /　右键下令</option>
+        </select></label
+      >
+      <button id="go">开始遭遇战　›</button>
+      <details>
+        <summary>操作指南</summary>
+        左键框选，双击选中视野内同类，Shift 加选。经典模式右键取消。Ctrl +
+        数字编队，数字调用。按 A 后点地面进攻移动，S 停止，F 全选，H
+        回基地。方向键或贴边滚屏，滚轮缩放。占领金矿增加收入，摧毁敌方指挥部获胜。
+      </details>
+    </main>
+  </div>
+  <canvas id="overlay"></canvas>
+  <header>
+    <strong><b>◢◢</b> 破晓战线</strong><span id="name"></span><b id="cash"></b
+    ><span id="count"></span><span id="time"></span
+    ><button id="pause">暂停 P</button
+    ><button onclick="location.reload()">主菜单</button>
+  </header>
+  <aside>
+    <canvas id="map" width="206" height="126"></canvas><small id="hp"></small>
+    <nav><button id="troops">部队</button><button id="sites">建筑</button></nav>
+    <div id="build"></div>
+    <div id="queue"></div>
+  </aside>
+  <div id="tip"></div>
+  <div id="bar">
+    <span id="sel"></span><button id="all">全选 F</button
+    ><button id="attack">进攻 A</button><button id="stop">停止 S</button
+    ><button id="home">基地 H</button>
+  </div>
+  <div id="box"></div>
+  <div id="msg"></div>
+  <script>
+    /*GAME*/
+  </script>
+</html>
