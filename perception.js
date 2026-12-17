@@ -4,9 +4,9 @@ import { building, compatible, air, naval } from "./rules.js";
 // pulling units from the other side of the map. Distances are in game cells.
 export const awareness = [
   11, 18, 9, 9, 15, 10, 16, 13, 9, 10, 13, 9, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4,
-  8, 13, 15, 19, 12, 17, 10, 8, 14, 9.5, 16,
+  8, 13, 15, 19, 12, 17, 10, 8, 14, 9.5, 16, 17,
 ];
-export function decide(u, nearby, allied, objective, now, coast) {
+export function decide(u, nearby, allied, objective, now, coast, waterways) {
   const repair = u.a[6] < 0,
     reach = u.a[5],
     limit = awareness[u.k];
@@ -40,9 +40,13 @@ export function decide(u, nearby, allied, objective, now, coast) {
         // Do not chase a contact that would force the unit off its terrain.
         if (
           !air(u.k) &&
-          (naval(u.k)
-            ? coast(v.pos.x) + 2 - v.pos.z
-            : v.pos.z - coast(v.pos.x) + 1) >
+          (waterways
+            ? naval(u.k)
+              ? waterways.depth(v.pos.x, v.pos.z) + 1
+              : -waterways.depth(v.pos.x, v.pos.z)
+            : naval(u.k)
+              ? coast(v.pos.x) + 2 - v.pos.z
+              : v.pos.z - coast(v.pos.x) + 1) >
             reach + margin(v)
         )
           continue;

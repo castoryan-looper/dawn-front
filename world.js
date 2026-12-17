@@ -37,9 +37,9 @@ export function water(scene, X, Z, coast) {
 }
 // Two masks: the persistent exploration record and the live sight cones.
 export function sight(X, Z, allied) {
-  const size = X > 80 ? 1280 : 640,
+  const size = X > 300 ? 2048 : X > 80 ? 1280 : 640,
     center = size / 2,
-    scale = X > 80 ? 2 : 4,
+    scale = X > 300 ? 0.44 : X > 80 ? 2 : 4,
     span = size / scale;
   const layer = () => {
     const c = document.createElement("canvas");
@@ -54,10 +54,17 @@ export function sight(X, Z, allied) {
     last = -1;
   function radius(k) {
     const sight = k === 3 ? 15 : k === 11 ? 14 : k === 22 ? 16 : awareness[k];
-    return sight * (X > 80 ? 1.48 : 1);
+    return sight * (X > 300 ? 2.35 : X > 80 ? 1.48 : 1);
   }
   function hole(ctx, x, y, r) {
-    const g = ctx.createRadialGradient(x, y, r - scale * 1.75, x, y, r + 4);
+    const g = ctx.createRadialGradient(
+      x,
+      y,
+      Math.max(0, r - scale * 1.75),
+      x,
+      y,
+      r + (X > 300 ? 1.6 : 4),
+    );
     g.addColorStop(0, "#000");
     g.addColorStop(1, "#0000");
     ctx.fillStyle = g;
@@ -101,6 +108,7 @@ export function sight(X, Z, allied) {
       [c, d] = project(new T.Vector3(0, 0, 1));
     ctx.save();
     ctx.setTransform(a - x, b - y, c - x, d - y, x, y);
+    if (X > 300 && Math.hypot(a - x, b - y) < 2) ctx.globalAlpha = 0.55;
     ctx.drawImage(mask.canvas, -span / 2, -span / 2, span, span);
     ctx.fillStyle = "#050b11";
     ctx.beginPath();
@@ -108,6 +116,8 @@ export function sight(X, Z, allied) {
     ctx.rect(-X, -Z, X * 2, Z * 2);
     ctx.fill("evenodd");
     ctx.restore();
+    mc.save();
+    if (X > 300) mc.globalAlpha = 0.48;
     mc.drawImage(
       mask.canvas,
       center - X * scale,
@@ -119,6 +129,7 @@ export function sight(X, Z, allied) {
       206,
       126,
     );
+    mc.restore();
   }
   return { visible, update, draw };
 }

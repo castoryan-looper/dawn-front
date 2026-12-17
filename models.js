@@ -346,8 +346,9 @@ export function makeModels() {
       }
       if (k >= 17 && k <= 22) outpost(base, f, k, team, g, material);
       else if (k === 23 || k === 24) vessel(base, f, k, team);
-      else if (k === 3 || k >= 8) facility(base, f, k, team);
+      else if (k === 3 || (k >= 8 && k <= 13)) facility(base, f, k, team);
       else if (k === 1 || k === 4) airframe(base, f, k, team, g, material);
+      else if (k === 32) constructionRig(base, f, team);
       else vehicle(base, cap, f, k, team);
       g.add(base.mesh());
       if ([0, 5, 6, 7].includes(k)) {
@@ -1691,4 +1692,37 @@ function outpost({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
     C(0, 1.43, 0, 0.274, 0.941, iron);
     add(sphere, 0, 1.99, 0, 0.46, 0.35, 0.46, alum);
   }
+}
+
+function constructionRig({ box: B, can: C, slope: P }, f, team) {
+  const [paint, trim, roof, light] = colors[f];
+  B(-0.1, 0.59, 0, 4.5, 0.28, 1.79, iron, PLATE);
+  B(-0.69, 1.22, 0, 3.03, 1.07, 1.71, paint, SIDING);
+  B(-0.69, 1.8, 0, 3.09, 0.13, 1.78, trim, PLATE);
+  B(1.59, 1.16, 0, 1.35, 1.11, 1.75, paint, PLATE);
+  P(1.52, 1.73, 0, 1.39, 0.65, 1.78, 1.03, 1.65, white, GLASS, -0.14);
+  B(1.39, 2.087, 0, 1.19, 0.127, 1.819, roof, PLATE);
+  B(2.285, 1.04, 0, 0.082, 0.432, 1.46, iron, VENT);
+  B(2.34, 0.694, 0, 0.15, 0.175, 1.92, alum, HAZARD);
+  B(-0.87, 1.95, 0, 2.69, 0.227, 1.24, paint, DECK);
+  for (let j of signs) {
+    for (let x of [-1.81, -0.99, 0.55, 1.74]) {
+      C(x, 0.416, j * 0.887, 0.412, 0.311, black, RUBBER, Math.PI / 2);
+      C(x, 0.416, j * 1.051, 0.236, 0.048, iron, PLATE, Math.PI / 2);
+      C(x, 0.416, j * 1.083, 0.097, 0.074, alum, PLATE, Math.PI / 2);
+    }
+    B(-0.68, 1.432, j * 0.87, 3, 0.143, 0.067, team);
+    B(-0.764, 1.007, j * 0.89, 1.46, 0.37, 0.088, trim, VENT);
+    for (let x of [-2.13, -1.51, -0.113, 0.739])
+      B(x, 1.273, j * 0.906, 0.084, 1.055, 0.063, alum);
+    B(1.19, 2.22, j * 0.603, 0.298, 0.146, 0.18, amber);
+    B(2.334, 0.914, j * 0.694, 0.08, 0.146, 0.217, 0xffedbb);
+    B(-0.99, 2.17, j * 0.387, 2.44, 0.206, 0.231, amber, PLATE);
+    B(-1.241, 2.309, j * 0.387, 1.883, 0.088, 0.118, alum);
+    C(0.93, 1.6, j * 0.987, 0.078, 1.42, iron);
+    C(-2.12, 0.774, j * 0.704, 0.124, 0.91, alum);
+    B(-2.12, 0.324, j * 0.722, 0.339, 0.116, 0.32, iron, HAZARD);
+  }
+  B(-0.92, 2.26, 0, 0.513, 0.142, 0.912, team, PLATE);
+  B(-0.92, 2.34, 0, 0.414, 0.026, 0.73, white, STENCIL);
 }

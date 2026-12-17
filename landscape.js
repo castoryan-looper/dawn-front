@@ -4,6 +4,7 @@ import * as T from "three";
 // Their collision footprints use the same game coordinates as the visible buildings.
 export function landscape({
   config,
+  waterways,
   coast,
   forest,
   part,
@@ -18,9 +19,17 @@ export function landscape({
   const roof = new T.BoxGeometry();
   function clear(x, z, pad) {
     return (
-      Math.abs(x) < 284 &&
-      z > -171 &&
-      z < coast(x) - 5 &&
+      (waterways
+        ? waterways.depth(x, z) > 6 &&
+          !waterways.bridges.some(
+            (b) =>
+              Math.abs(x - b.x) < (b.vertical ? 7 : b.half + 54) &&
+              Math.abs(z - b.z) < (b.vertical ? b.half + 54 : 7),
+          )
+        : Math.abs(x) < 284 && z > -171 && z < coast(x) - 5) &&
+      !(config.facilities || []).some(
+        ([, a, b]) => Math.hypot(x - a, z - b) < 7,
+      ) &&
       !config.spawns.some(([a, b]) => Math.hypot(x - a, z - b) < pad) &&
       !config.mines.some(([a, b]) => Math.hypot(x - a, z - b) < 6) &&
       !obstacles.some(
@@ -154,6 +163,24 @@ export function landscape({
       grove(x, z, 2.23);
       obstacles.push({ pos: V(x, z), radius: 2.1 });
     }
+  }
+  if (waterways) {
+    for (const { x, z, vertical, half } of waterways.bridges) {
+      for (const side of [-1, 1])
+        for (let i = 0; i < 13; i++) {
+          const d = (half + 9 + rand() * 26) * side,
+            off = (rand() < 0.5 ? -1 : 1) * (10 + rand() * 26);
+          const a = x + (vertical ? off : d),
+            b = z + (vertical ? d : off);
+          if (!clear(a, b, 20)) continue;
+          if (i < 3) house(a, b, Math.floor(rand() * 4));
+          else {
+            grove(a, b, 2.07);
+            obstacles.push({ pos: V(a, b), radius: 1.92 });
+          }
+        }
+    }
+    return shelters;
   }
   for (let i = 0; i < 42; i++) {
     const a = rand() * 536 - 268,

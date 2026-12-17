@@ -93,7 +93,15 @@ function depositGeometry(diamond) {
   g.computeVertexNormals();
   return g;
 }
-export function oreFields({ scene, config, coast, elev, obstacles, V }) {
+export function oreFields({
+  scene,
+  config,
+  coast,
+  waterways,
+  elev,
+  obstacles,
+  V,
+}) {
   const big = config.size[0] > 108,
     used = new Set(),
     shapes = [false, true].map(depositGeometry);
@@ -131,7 +139,20 @@ export function oreFields({ scene, config, coast, elev, obstacles, V }) {
         if (
           Math.abs(a) >= config.size[0] / 2 - 1 ||
           Math.abs(b) >= config.size[1] / 2 - 1 ||
-          b > coast(a) - 1.6 ||
+          (waterways
+            ? waterways.depth(a, b) < 1.6 ||
+              waterways.bridges.some((h) => {
+                const side = Math.abs(h.vertical ? a - h.x : b - h.z),
+                  along = Math.abs(h.vertical ? b - h.z : a - h.x) - h.half;
+                return (
+                  along < 28 &&
+                  side <
+                    h.width *
+                      (0.5 - 0.25 * Math.min(1, Math.max(0, along) / 16)) +
+                      0.75
+                );
+              })
+            : b > coast(a) - 1.6) ||
           obstacles.some((o) => o.pos.distanceTo(p) < o.radius + 0.78) ||
           config.spawns.some(
             ([sx, sz]) =>
@@ -194,7 +215,8 @@ export function oreFields({ scene, config, coast, elev, obstacles, V }) {
       update() {
         for (let i = 0; i < cells.length; i++) {
           const c = cells[i],
-            level = c.stock < 0.001 ? 0 : Math.min(1, Math.ceil(c.stock / 10) / 5);
+            level =
+              c.stock < 0.001 ? 0 : Math.min(1, Math.ceil(c.stock / 10) / 5);
           if (level === c.last) continue;
           c.last = level;
           dummy.position.set(c.pos.x - x, c.y, c.pos.z - z);

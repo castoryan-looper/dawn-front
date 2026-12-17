@@ -7,7 +7,7 @@ const src = fs
   .readFileSync("game.js", "utf8")
   .replace(
     "let last = performance.now()",
-    "window.sim={delivered,nodes,mining,multiplier,sides,players,units:()=>units, end:()=>end, bases, tick, produce, spawn, command, select, coast, starts, V, pathTo, valid, order, missing, opponents, fog, groundAt, project, focus(x,z,w){cx=x;cz=z;zoom=w;view()},render(){view();fog.update(units,t);R.render(S,C);draw()}};let last = performance.now()",
+    "window.sim={expand,deploy,delivered,nodes,mining,multiplier,sides,players,units:()=>units, end:()=>end, bases, tick, produce, spawn, command, select, coast, starts, V, pathTo, valid, order, missing, opponents, fog, groundAt, project, focus(x,z,w){cx=x;cz=z;zoom=w;view()},render(){view();fog.update(units,t);R.render(S,C);draw()}};let last = performance.now()",
   )
   .replace(
     "terrain.png",
@@ -103,6 +103,14 @@ async function run() {
         );
         check(!bases[1].g.visible && !fog.visible(V(0, 0)), "fog");
         let [x, z] = starts[0];
+        check(
+          bases.every((u) => u.k === 32),
+          "MCV opening",
+        );
+        check(sim.expand(bases[0]), "MCV expansion");
+        sim.deploy(12, 0, x, z + 8);
+        sim.deploy(8, 0, x, z - 8);
+
         const step = (n) => {
           for (let i = 0; i < n * 20 && !sim.end(); i++) tick(0.05);
         };
@@ -130,7 +138,7 @@ async function run() {
         pair.forEach((u) => (u.holdUntil = 500));
         spawn(9, 0, x - 6, z + 2);
         order(18);
-        step(12);
+        step(18);
         order(18);
         check(
           sim.delivered[0] > 0,
@@ -152,7 +160,7 @@ async function run() {
           opponents.every((b) => b.base.h > 0),
           "premature elimination",
         );
-        step(33);
+        step(60);
         check(
           units().some((u) => u.s === 1 && u.k === 18),
           "AI dock",
@@ -161,7 +169,7 @@ async function run() {
           units().some((u) => u.s === 1 && u.k === 23),
           "AI boat",
         );
-        step(42);
+        step(21);
         const built = opponents.map(
           (b) => units().filter((u) => u.s === b.s && u.k === 9).length,
         );

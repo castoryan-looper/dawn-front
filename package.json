@@ -1,12 +1,14 @@
 {
   "name": "dawn",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
     "test": "node smoke.cjs",
     "test:maps": "node map-test.cjs",
-    "test:teams": "node team-test.cjs"
+    "test:islands": "node island-test.cjs",
+    "test:teams": "node team-test.cjs",
+    "test:radio": "node radio-test.cjs"
   },
   "keywords": [],
   "author": "",

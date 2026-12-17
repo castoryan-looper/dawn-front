@@ -1,3 +1,5 @@
+import replies from "./audio/replies.json";
+import offsets from "./audio/offsets.json";
 import { calls, strikes, assist, hitSounds, foleyBank } from "./voices.js";
 // Effects are mixed locally. The samples are embedded by build.cjs.
 const library = __AUDIO__;
@@ -14,9 +16,13 @@ export function createAudio() {
   master.connect(compressor).connect(audio.destination);
   const bank = {};
   foleyBank(audio, bank);
+  let speechReady,
+    request = 0;
   for (let [name, data] of Object.entries(library)) {
     let buffer = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    audio.decodeAudioData(buffer.buffer).then((b) => (bank[name] = b));
+    const decoded = audio.decodeAudioData(buffer.buffer);
+    if (name === "radio") speechReady = decoded.catch(() => null);
+    else decoded.then((b) => (bank[name] = b));
   }
   // Short metal rattles, low impacts, UI relays and a diffuse outdoor tail.
   function texture(name, length, kind) {
@@ -99,6 +105,9 @@ export function createAudio() {
     src.onended = () => voices--;
     src.start(audio.currentTime + delay);
   }
+  let transmission = null,
+    turn = 0;
+  const previousLine = new Map();
   const next = new Map();
   function admit(key, period) {
     if ((next.get(key) || 0) > audio.currentTime) return false;
@@ -106,6 +115,42 @@ export function createAudio() {
     return true;
   }
   return {
+    acknowledge(group) {
+      const kinds = [...new Set(group.map((u) => u.k))].filter(
+        (k) => replies[k],
+      );
+      if (!kinds.length) return;
+      // Formation order changes as units move. Keep the speaker rotation stable.
+      kinds.sort((a, b) => a - b);
+      const kind = kinds.length === 1 ? kinds[0] : kinds[turn++ % kinds.length];
+      const row = replies[kind],
+        index = ((previousLine.get(kind) ?? -1) + 1) % 3;
+      previousLine.set(kind, index);
+      const serial = ++request;
+      if (!muted && speechReady)
+        speechReady.then((clip) => {
+          // A quick order at startup can arrive before decoding has finished.
+          if (!clip || muted || serial !== request) return;
+          const [offset, seconds] = offsets[kind][index];
+          const now = audio.currentTime;
+          if (transmission) {
+            transmission.level.gain.setTargetAtTime(0, now, 0.006);
+            transmission.source.stop(now + 0.03);
+          }
+          const source = audio.createBufferSource(),
+            level = audio.createGain();
+          source.buffer = clip;
+          source.playbackRate.value = row[1] * 1.16;
+          level.gain.value = 0.91;
+          source.connect(level).connect(master);
+          source.start(now + 0.04, offset, seconds);
+          transmission = { source, level };
+          source.onended = () => {
+            if (transmission?.source === source) transmission = null;
+          };
+        });
+      return [kind, row[2 + index]];
+    },
     call(k, action) {
       const [start, end, pitch] = calls[k] || ["radio", "click", 1];
       const r = pitch * (0.97 + Math.random() * 0.06);
@@ -166,6 +211,11 @@ export function createAudio() {
     },
     toggle() {
       muted = !muted;
+      if (muted) {
+        request++;
+        transmission?.source.stop();
+        transmission = null;
+      }
       master.gain.setTargetAtTime(muted ? 0 : 0.67, audio.currentTime, 0.014);
       return muted;
     },

@@ -1444,6 +1444,40 @@
     #skill[hidden] {
       display: none;
     }
+    #expand {
+      font-weight: bold;
+      background: #e9b257;
+      color: #14212a;
+      border: 1px solid #ffd798;
+    }
+    #orderHint,
+    #reply {
+      position: fixed;
+      pointer-events: none;
+      z-index: 18;
+      max-width: calc(100vw - 290px);
+      background: #081822ed;
+      padding: 9px 14px;
+      font-size: 13px;
+      color: #ffdd91;
+      letter-spacing: 0.3px;
+    }
+    #orderHint {
+      top: 111px;
+      left: 16px;
+      border-left: 3px solid #efb252;
+    }
+    #reply {
+      bottom: 81px;
+      left: 16px;
+      border-left: 3px solid #88d6b8;
+      color: #d3fbe9;
+    }
+    #expand[hidden],
+    #orderHint[hidden],
+    #reply[hidden] {
+      display: none;
+    }
   </style>
   <div id="menu">
     <main>
@@ -1452,7 +1486,7 @@
           <h1>破晓战线</h1>
           <h2>DAWN FRONT</h2>
         </div>
-        <small>遭遇战　 /　 SKIRMISH　 0.5</small>
+        <small>遭遇战　 /　 SKIRMISH　 0.6</small>
       </div>
       <select hidden id="side" aria-label="我方阵营"></select>
       <div id="lobby">
@@ -1496,14 +1530,16 @@
         <button id="inspect">装备与建筑图鉴　↗</button>
         <details>
           <summary>操作指南</summary>
-          左键框选，双击选中视野内同类，Shift 加选。右键移动或攻击。Ctrl +
-          数字编队，数字调用。按 A 后右键点地面进攻移动，S 停止，F 全选，H
-          回基地，M
-          切换全图与近景。鼠标中键拖动画面，贴近战场边缘或方向键滚屏，滚轮缩放。左键拖动小地图可以快速定位，Tab
+          基地车右键移动，D
+          展开。点击生产建筑后左键设置集结点。步兵在公共建筑附近停留 5
+          秒可占领。左键框选，双击选中视野内同类，Shift
+          加选。右键移动或攻击。Ctrl + 数字编队，数字调用。按 A
+          后右键点地面进攻移动，S 停止，F 全选，H 回基地，M
+          切换全图与近景，全图左键定位。鼠标中键拖动画面，贴近战场边缘或方向键滚屏，滚轮缩放。左键拖动小地图可以快速定位，Tab
           查看队伍。单选可查看感知圈，闲置时自动迎击，S 原地警戒。G
           选中矿车并定位，右键金矿或钻石矿区采集，钻石价值翻倍，Q
           启用技能或恢复自动采矿。六类生产可同时进行。Shift 点击单位连造 5
-          个，生产图标右键撤销一项，摧毁全部敌方指挥部获胜。建筑施工完成后点击部署，施工中点击暂停，右键图标退款。
+          个，生产图标右键撤销一项，摧毁所有敌方指挥部或尚未展开的基地车获胜。建筑施工完成后点击部署，施工中点击暂停，右键图标退款。
         </details>
       </div>
     </main>
@@ -1568,7 +1604,27 @@
             style="color: #84edff"
           >
             ◆ 钻石矿</button
-          ><button data-mode="groves">● 林地岩石</button
+          ><button data-mode="groves">● 林地岩石</button>
+          <button
+            data-mode="facilities"
+            data-mineral="hospital"
+            style="color: #a0db9a"
+          >
+            ✚ 医院
+          </button>
+          <button
+            data-mode="facilities"
+            data-mineral="airfield"
+            style="color: #67c6fd"
+          >
+            ✈ 空降机场
+          </button>
+          <button
+            data-mode="facilities"
+            data-mineral="refinery"
+            style="color: #f2bb59"
+          >
+            ◆ 精炼站</button
           ><button id="undoPoint">↶ 撤销</button>
         </div>
         <span id="counts"></span>
@@ -1638,11 +1694,16 @@
     <div id="build"></div>
   </aside>
   <div id="tip"></div>
+  <div id="reply" hidden role="status"></div>
+  <div id="orderHint" hidden></div>
   <div id="bar">
-    <span id="sel"></span><button id="skill" hidden>技能 Q</button
-    ><button id="miners">矿车 G</button><button id="all">全选 F</button
-    ><button id="attack">进攻 A</button><button id="stop">停止 S</button
-    ><button id="home">基地 H</button><button id="teamToggle">队伍 Tab</button>
+    <span id="sel"></span
+    ><button id="expand" title="基地车在当前位置展开，展开后不能再移动">
+      展开基地 D</button
+    ><button id="skill" hidden>技能 Q</button><button id="miners">矿车 G</button
+    ><button id="all">全选 F</button><button id="attack">进攻 A</button
+    ><button id="stop">停止 S</button><button id="home">基地 H</button
+    ><button id="teamToggle">队伍 Tab</button>
   </div>
   <div id="squads" hidden></div>
   <div id="box"></div>

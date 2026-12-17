@@ -155,6 +155,7 @@ export const catalog = [
   ...sections.defense,
 ];
 export function role(f, k) {
+  if (k === 32) return "基地车";
   if (k === 0)
     return [
       "轮式步兵战车",

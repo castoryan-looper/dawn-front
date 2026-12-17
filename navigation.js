@@ -2,7 +2,71 @@ import * as T from "three";
 import { air, naval } from "./rules.js";
 
 // Reuse the grid across requests. Search stamps avoid clearing 203,681 cells on each order.
-export function navigatorFor(X, Z, coast, blocked, stride) {
+export function navigatorFor(X, Z, coast, blocked, stride, waterways) {
+  if (!waterways) return grid(X, Z, coast, blocked, stride);
+  const width = X * 2 + 1,
+    mask = new Uint8Array(width * (Z * 2 + 1));
+  function pass(x, z, boat) {
+    if (Math.abs(x) >= X || Math.abs(z) >= Z || blocked.has(x + stride * z))
+      return false;
+    const i = x + X + (z + Z) * width;
+    if (!mask[i]) {
+      const d = waterways.depth(x, z);
+      mask[i] =
+        4 | (d >= 0.8 || waterways.deck(x, z) ? 1 : 0) | (d <= -1.6 ? 2 : 0);
+    }
+    return !!(mask[i] & (boat ? 2 : 1));
+  }
+  let ox = 0,
+    oz = 0;
+  const local = grid(104, 104, null, null, 0, (x, z, b) =>
+    pass(x + ox, z + oz, b),
+  );
+  const coarse = grid(
+    X / 4,
+    Z / 4,
+    null,
+    null,
+    0,
+    (x, z, b) => pass(x * 4, z * 4, b),
+    (x, z, dx, dz, b) => {
+      for (let i = 1; i <= 3; i++)
+        if (!pass(x * 4 + i * dx, z * 4 + i * dz, b)) return false;
+      return true;
+    },
+  );
+  const point = (x, z) => new T.Vector3(x, 0, z);
+  function fine(k, from, to) {
+    ox = Math.round(from.x);
+    oz = Math.round(from.z);
+    const origin = point(ox, oz);
+    return local(
+      { k, pos: from.clone().sub(origin) },
+      to.clone().sub(origin),
+    ).map((p) => p.add(origin));
+  }
+  return (u, v) => {
+    if (air(u.k)) return [v.clone()];
+    const start = u.pos,
+      k = u.k;
+    if (start.distanceTo(v) < 79) {
+      const route = fine(k, start, v);
+      if ((route.at(-1) || start).distanceTo(v) < 5) return route;
+    }
+    const goal = v.clone().multiplyScalar(0.25);
+    const coarseStart = start.clone().multiplyScalar(0.25);
+    const route = coarse({ k, pos: coarseStart }, goal).map((p) =>
+      p.multiplyScalar(4),
+    );
+    if (!route.length) return [];
+    const first = fine(k, start, route[0]);
+    if ((first.at(-1) || start).distanceTo(route[0]) > 1.5) return first;
+    const last = route.at(-1);
+    const end = last.distanceTo(v) < 20 ? fine(k, last, v) : [];
+    return first.concat(route.slice(1), end);
+  };
+}
+function grid(X, Z, coast, blocked, stride, pass, segment) {
   const w = 2 * X + 1,
     size = w * (2 * Z + 1);
   const prev = new Int32Array(size),
@@ -42,8 +106,10 @@ export function navigatorFor(X, Z, coast, blocked, stride) {
     const open = (x, z) =>
       Math.abs(x) < X &&
       Math.abs(z) < Z &&
-      (boat ? z >= coast(x) + 1.99 : z <= coast(x) - 0.99) &&
-      !blocked.has(x + z * stride);
+      (pass
+        ? pass(x, z, boat)
+        : (boat ? z >= coast(x) + 1.99 : z <= coast(x) - 0.99) &&
+          !blocked.has(x + z * stride));
     let gx = Math.round(v.x),
       gz = Math.round(v.z);
     // Orders on a building, rough shore or an occupied tile use a nearby passable destination.
@@ -74,7 +140,7 @@ export function navigatorFor(X, Z, coast, blocked, stride) {
     push(start, 0);
     seen[start] = stamp;
     cost[start] = 0;
-    for (let n = 0; heap.length && n < 32000; n++) {
+    for (let n = 0; heap.length && n < (segment ? 650000 : 32000); n++) {
       const i = pop();
       if (seen[i] === -stamp) continue;
       seen[i] = -stamp;
@@ -95,6 +161,7 @@ export function navigatorFor(X, Z, coast, blocked, stride) {
           if (dx && dz && !open(a, z) && !open(x, b)) continue;
           let g = cost[i] + (dx && dz ? Math.SQRT2 : 1);
           if (seen[j] === stamp && cost[j] <= g) continue;
+          if (segment && !segment(x, z, dx, dz, boat)) continue;
           seen[j] = stamp;
           prev[j] = i;
           cost[j] = g;

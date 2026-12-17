@@ -1,3 +1,6 @@
+import { islandScene, wildlands } from "./archipelago.js";
+import { publicSites } from "./civic.js";
+import { rallyOrders } from "./rally.js";
 import { awareness, decide } from "./perception.js";
 import { landscape, neighbourhood } from "./landscape.js";
 import { oreFields } from "./ore-fields.js";
@@ -73,12 +76,30 @@ function run(region, players, terrain, sound) {
     zone = config.theme;
   const [X, Z] = config.size.map((n) => n / 2),
     stride = X * 2 + 5;
-  const homeZoom = field ? 54 : 31,
+  const waterways = field?.waterways;
+  const homeZoom = waterways ? 72 : field ? 63 : 37,
     population = field ? 144 : 60,
     maxQueue = field ? 36 : 18;
   const nearbyUnits = neighbourhood();
   const coast = field?.coast || ((x) => edgeAt(config, x));
   const elev = field?.elevation || (() => 0);
+  const distanceToCoast = (x, z) =>
+    waterways ? waterways.depth(x, z) : coast(x) - z;
+  const dry = (x, z, r = 0.85) => distanceToCoast(x, z) >= r;
+  const canTravel = (x, z, k) =>
+    air(k) ||
+    (naval(k)
+      ? waterways
+        ? waterways.sea(x, z)
+        : z >= coast(x) + 1.99
+      : waterways
+        ? waterways.land(x, z)
+        : z <= coast(x) - 0.99);
+  function shorePoint(x, z) {
+    return waterways
+      ? waterways.shore(x, z)
+      : { x, z: coast(x), angle: 0, distance: Math.abs(coast(x) - z) };
+  }
   const above = (p) => p.clone().setY(elev(p.x, p.z));
   const px = field ? 3.2 : 16;
   const sides = players.map((p) => p.side),
@@ -89,15 +110,15 @@ function run(region, players, terrain, sound) {
   const $ = (id) => document.getElementById(id),
     R = new T.WebGLRenderer({ antialias: true }),
     S = new T.Scene(),
-    C = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 6000);
+    C = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, waterways ? 40000 : 6000);
   document.body.append(R.domElement);
   R.shadowMap.enabled = true;
   R.shadowMap.type = T.PCFSoftShadowMap;
-  S.background = new T.Color(0xe7bc89);
+  S.background = new T.Color(waterways ? 0x050b11 : 0xe7bc89);
   S.add(new T.HemisphereLight(0xeaf2ff, 0xc6bba5, 1.81));
   const allied = alliesOf(players),
     fog = sight(X, Z, allied),
-    waves = water(S, X, Z, coast);
+    waves = waterways ? () => {} : water(S, X, Z, coast);
   const sun = new T.DirectionalLight(0xffefd6, 2.52);
   sun.position.set(-58, 89, 46);
   sun.castShadow = true;
@@ -166,117 +187,125 @@ function run(region, players, terrain, sound) {
   const ground = document.createElement("canvas");
   ground.width = ground.height = 2048;
   let gc = ground.getContext("2d");
-  if (field) paintField(gc, field, rand);
-  else {
-    gc.fillStyle = ["#647958", "#c5d3db", "#bc8d61"][zone];
-    gc.fillRect(0, 0, 2048, 2048);
-    for (let scale of [128, 48, 16, 6, 2]) {
-      let tex = document.createElement("canvas");
-      tex.width = tex.height = Math.floor(2048 / scale);
-      let ctx = tex.getContext("2d");
-      for (let i = 0; i < tex.width; i++)
-        for (let j = 0; j < tex.width; j++) {
-          ctx.fillStyle = rand() > 0.5 ? "#fff" : "#000";
-          ctx.globalAlpha = rand();
-          ctx.fillRect(i, j, 1, 1);
+  let refreshIslands;
+  if (waterways) {
+    ground.width = 1152;
+    ground.height = 704;
+    field.chart(gc);
+    refreshIslands = islandScene(S, field, terrain, ground);
+  } else {
+    if (field) paintField(gc, field, rand);
+    else {
+      gc.fillStyle = ["#647958", "#c5d3db", "#bc8d61"][zone];
+      gc.fillRect(0, 0, 2048, 2048);
+      for (let scale of [128, 48, 16, 6, 2]) {
+        let tex = document.createElement("canvas");
+        tex.width = tex.height = Math.floor(2048 / scale);
+        let ctx = tex.getContext("2d");
+        for (let i = 0; i < tex.width; i++)
+          for (let j = 0; j < tex.width; j++) {
+            ctx.fillStyle = rand() > 0.5 ? "#fff" : "#000";
+            ctx.globalAlpha = rand();
+            ctx.fillRect(i, j, 1, 1);
+          }
+        gc.globalAlpha = 0.088;
+        gc.drawImage(tex, 0, 0, 2048, 2048);
+      }
+      gc.globalAlpha = 1;
+      gc.save();
+      gc.globalAlpha = [0.93, 0.33, 0.51][zone];
+      gc.filter = [
+        "brightness(1.06)",
+        "grayscale(1) brightness(1.95)",
+        "sepia(1) brightness(1.3)",
+      ][zone];
+      gc.drawImage(terrain, 0, 0, 2048, 2048);
+      gc.restore();
+      gc.translate(1024, 1024);
+      gc.scale(16, 16);
+      const roads = config.roads;
+      for (let path of roads) {
+        gc.beginPath();
+        path.forEach(([x, z], i) => (i ? gc.lineTo(x, z) : gc.moveTo(x, z)));
+        for (let [w, c] of [
+          [4.9, "#302c2533"],
+          [4.2, "#766f60af"],
+          [3.9, "#535859"],
+          [3.58, "#c4be9e92"],
+          [3.49, "#444744"],
+          [2.93, "#28271e28"],
+          [2.31, "#65696536"],
+          [1.45, "#1212152d"],
+          [0.91, "#98938331"],
+          [0.07, "#f8cf73"],
+        ]) {
+          gc.strokeStyle = c;
+          gc.lineWidth = w;
+          gc.setLineDash(w < 0.4 ? [1, 0.7] : []);
+          gc.stroke();
         }
-      gc.globalAlpha = 0.088;
-      gc.drawImage(tex, 0, 0, 2048, 2048);
-    }
-    gc.globalAlpha = 1;
-    gc.save();
-    gc.globalAlpha = [0.93, 0.33, 0.51][zone];
-    gc.filter = [
-      "brightness(1.06)",
-      "grayscale(1) brightness(1.95)",
-      "sepia(1) brightness(1.3)",
-    ][zone];
-    gc.drawImage(terrain, 0, 0, 2048, 2048);
-    gc.restore();
-    gc.translate(1024, 1024);
-    gc.scale(16, 16);
-    const roads = config.roads;
-    for (let path of roads) {
-      gc.beginPath();
-      path.forEach(([x, z], i) => (i ? gc.lineTo(x, z) : gc.moveTo(x, z)));
-      for (let [w, c] of [
-        [4.9, "#302c2533"],
-        [4.2, "#766f60af"],
-        [3.9, "#535859"],
-        [3.58, "#c4be9e92"],
-        [3.49, "#444744"],
-        [2.93, "#28271e28"],
-        [2.31, "#65696536"],
-        [1.45, "#1212152d"],
-        [0.91, "#98938331"],
-        [0.07, "#f8cf73"],
-      ]) {
-        gc.strokeStyle = c;
-        gc.lineWidth = w;
-        gc.setLineDash(w < 0.4 ? [1, 0.7] : []);
-        gc.stroke();
+      }
+      for (let i = 0; i < 112000; i++) {
+        gc.fillStyle = i % 2 ? "#100c042a" : "#fff2cd30";
+        gc.fillRect(
+          rand() * 92 - 46,
+          rand() * 60 - 30,
+          rand() * 0.12,
+          rand() * 0.13,
+        );
       }
     }
-    for (let i = 0; i < 112000; i++) {
-      gc.fillStyle = i % 2 ? "#100c042a" : "#fff2cd30";
-      gc.fillRect(
-        rand() * 92 - 46,
-        rand() * 60 - 30,
-        rand() * 0.12,
-        rand() * 0.13,
-      );
-    }
-  }
-  // Shared concrete access roads break up the pristine ground around each base.
-  for (let [a, b] of starts) {
-    gc.save();
-    gc.translate(a, b);
-    for (let i = 0; i < 680; i++) {
-      gc.fillStyle = "rgba(80,73,58," + rand() * 0.18 + ")";
-      gc.beginPath();
-      gc.arc(rand() * 9 - 4.5, rand() * 19 - 9.5, rand() * 0.92, 0, 7);
-      gc.fill();
-    }
-    for (let i = -2; i < 2; i++)
-      for (let z = -5; z < 5; z++) {
-        gc.fillStyle = "rgba(138,137,125," + (0.54 + rand() * 0.27) + ")";
-        gc.fillRect(i * 2, z * 2, 1.965, 1.968);
-        gc.fillStyle = "#1e211f32";
-        gc.fillRect(i * 2, z * 2, 0.047, 2);
+    // Shared concrete access roads break up the pristine ground around each base.
+    for (let [a, b] of starts) {
+      gc.save();
+      gc.translate(a, b);
+      for (let i = 0; i < 680; i++) {
+        gc.fillStyle = "rgba(80,73,58," + rand() * 0.18 + ")";
+        gc.beginPath();
+        gc.arc(rand() * 9 - 4.5, rand() * 19 - 9.5, rand() * 0.92, 0, 7);
+        gc.fill();
       }
-    for (let i of [-1, 1]) {
-      gc.fillStyle = "#d1b66f";
-      gc.fillRect(i * 3.77, -9.5, 0.052, 19);
+      for (let i = -2; i < 2; i++)
+        for (let z = -5; z < 5; z++) {
+          gc.fillStyle = "rgba(138,137,125," + (0.54 + rand() * 0.27) + ")";
+          gc.fillRect(i * 2, z * 2, 1.965, 1.968);
+          gc.fillStyle = "#1e211f32";
+          gc.fillRect(i * 2, z * 2, 0.047, 2);
+        }
+      for (let i of [-1, 1]) {
+        gc.fillStyle = "#d1b66f";
+        gc.fillRect(i * 3.77, -9.5, 0.052, 19);
+      }
+      gc.restore();
     }
-    gc.restore();
-  }
-  if (!field) {
-    gc.save();
-    gc.setTransform(1, 0, 0, 1, 0, 0);
-    gc.globalAlpha = 0.19;
-    gc.globalCompositeOperation = "multiply";
-    gc.drawImage(terrain, 0, 0, 2048, 2048);
-    gc.restore();
-    for (let i = 0; i < 8500; i++) {
-      let x = rand() * 116 - 58,
-        z = coast(x) - 1 + rand() * 3 + Math.sin(x * 0.93) * 0.35;
-      gc.fillStyle = i % 2 ? "#a69978b5" : "#765f4188";
-      gc.fillRect(x, z, rand() * 0.65, 0.38);
+    if (!field) {
+      gc.save();
+      gc.setTransform(1, 0, 0, 1, 0, 0);
+      gc.globalAlpha = 0.19;
+      gc.globalCompositeOperation = "multiply";
+      gc.drawImage(terrain, 0, 0, 2048, 2048);
+      gc.restore();
+      for (let i = 0; i < 8500; i++) {
+        let x = rand() * 116 - 58,
+          z = coast(x) - 1 + rand() * 3 + Math.sin(x * 0.93) * 0.35;
+        gc.fillStyle = i % 2 ? "#a69978b5" : "#765f4188";
+        gc.fillRect(x, z, rand() * 0.65, 0.38);
+      }
     }
+    let mapTex = new T.CanvasTexture(ground);
+    mapTex.colorSpace = T.SRGBColorSpace;
+    mapTex.anisotropy = 8;
+    const landMat = new T.MeshStandardMaterial({ map: mapTex });
+    const floor = new T.Mesh(
+      field
+        ? terrainMesh(field, landMat, terrain)
+        : new T.PlaneGeometry(128, 128),
+      landMat,
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    S.add(floor);
   }
-  let mapTex = new T.CanvasTexture(ground);
-  mapTex.colorSpace = T.SRGBColorSpace;
-  mapTex.anisotropy = 8;
-  const landMat = new T.MeshStandardMaterial({ map: mapTex });
-  const floor = new T.Mesh(
-    field
-      ? terrainMesh(field, landMat, terrain)
-      : new T.PlaneGeometry(128, 128),
-    landMat,
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  S.add(floor);
   // Each pine uses intersecting cutout boughs, replacing hundreds of solid blocks.
   const treeCanvas = document.createElement("canvas");
   treeCanvas.width = 256;
@@ -359,6 +388,7 @@ function run(region, players, terrain, sound) {
         }
     }
   }
+  const scatter = waterways && wildlands(S, field, treeMat, plane, cliffs);
   const pine = new T.ConeGeometry(1, 1, 7);
   if (!field) {
     for (let i = -57; i <= 57; i += 5) grove(i, -35, 2);
@@ -370,7 +400,17 @@ function run(region, players, terrain, sound) {
     grove(x, z, 1.62);
   }
   const shelters = field
-    ? landscape({ config, coast, forest, part, obstacles, grove, V, rand })
+    ? landscape({
+        config,
+        waterways,
+        coast,
+        forest,
+        part,
+        obstacles,
+        grove,
+        V,
+        rand,
+      })
     : [];
   // Batch static scenery by geometry and material.
 
@@ -387,7 +427,7 @@ function run(region, players, terrain, sound) {
         z = (2 * rand() - 1) * Z;
       }
       if (
-        z > coast(x) - 2 ||
+        !dry(x, z, 2) ||
         starts.some(([a, b]) => Math.abs(a - x) < 5 && Math.abs(b - z) < 11)
       )
         continue;
@@ -428,6 +468,8 @@ function run(region, players, terrain, sound) {
         rock,
       );
   }
+  const scenery = new T.Group();
+  S.add(scenery);
   let batches = new Map();
   for (let obj of forest.children) {
     let key = obj.geometry.id + "-" + obj.material.id;
@@ -452,7 +494,7 @@ function run(region, players, terrain, sound) {
       m.setMatrixAt(i, o.matrix);
     });
     m.castShadow = m.receiveShadow = true;
-    S.add(m);
+    scenery.add(m);
   }
   forest.clear();
 
@@ -489,9 +531,14 @@ function run(region, players, terrain, sound) {
     ["勘探员", "矿脉勘探", 85, 74, 3.9, 0, 0, 1],
     ["消防救援兵", "应急抢修", 115, 107, 3.6, 0, 0, 1],
     ["通信兵", "集体急行", 105, 80, 3.65, 0, 0, 1],
+    ["基地车", "移动后按 D 展开", 0, 925, 2.85, 0, 0, 1],
   ];
   const unitName = (k) => designation(sides[0], k);
-  const sitePoint = (k, p) => (k === 18 ? V(p.x, coast(p.x)) : p);
+  const sitePoint = (k, p) => {
+    if (k !== 18) return p;
+    const a = shorePoint(p.x, p.z);
+    return V(a.x, a.z);
+  };
   let units = [],
     money = field ? 2450 : 1550,
     t = 0,
@@ -534,6 +581,10 @@ function run(region, players, terrain, sound) {
       p = sitePoint(plan, raw);
     ghost.visible = mouse[0] < W && mouse[1] > 54;
     ghost.position.copy(above(p));
+    if (plan === 18) {
+      ghost.rotation.y = shorePoint(p.x, p.z).angle;
+      ghost.position.y = 0;
+    }
     let mat = ghostMaterials[+valid(raw)];
     ghost.traverse((o) => {
       if (o.isMesh) {
@@ -547,7 +598,7 @@ function run(region, players, terrain, sound) {
       c = team[s],
       a = [...stats[k]];
     a[0] = label(sides[s], k);
-    if (!building(k)) {
+    if (!building(k) && k !== 32) {
       if (sides[s] === 0 && !air(k) && !naval(k) && !human(k))
         a[3] = Math.round(a[3] * 1.15);
       if (sides[s] === 1 && air(k)) a[4] *= 1.2;
@@ -562,7 +613,7 @@ function run(region, players, terrain, sound) {
     mount.position.y = elev(x, z);
     S.add(mount);
     g.position.set(x, 0, z);
-    g.rotation.y = s && k !== 18 ? Math.PI : 0;
+    g.rotation.y = k === 18 ? shorePoint(x, z).angle : s ? Math.PI : 0;
     const shell = getModel(sides[s], k, c);
     g.add(shell);
     const upper = shell.getObjectByName("upper");
@@ -592,18 +643,24 @@ function run(region, players, terrain, sound) {
     g.add(ring);
     ring.visible = false;
     ring.scale.setScalar(human(k) ? 0.79 : naval(k) ? 1.61 : 1);
-    const size = human(k)
-      ? field
-        ? 0.38
-        : 0.49
-      : field && !building(k)
-        ? naval(k)
-          ? 0.86
-          : k === 28
-            ? 0.81
-            : 0.77
-        : 1;
+    const size =
+      k === 32
+        ? 0.89
+        : human(k)
+          ? field
+            ? 0.305
+            : 0.39
+          : field && !building(k)
+            ? naval(k)
+              ? 0.69
+              : k === 28
+                ? 0.65
+                : 0.61
+            : building(k)
+              ? 1
+              : 0.79;
     g.scale.setScalar(size);
+    if (!building(k)) a[4] *= 0.71;
     let u = {
       size,
       k,
@@ -637,7 +694,7 @@ function run(region, players, terrain, sound) {
         r = 3.85 + i * 0.064;
       const x = pos.x + (s ? -1 : 1) * (i ? r * Math.cos(a) : 5);
       const z = pos.z + (i ? r * Math.sin(a) : -1);
-      if (Math.abs(x) > X - 1 || z < 1 - Z || z > coast(x) - 1.3) continue;
+      if (Math.abs(x) > X - 1 || z < 1 - Z || !dry(x, z, 1.3)) continue;
       const p = V(x, z);
       if (
         obstacles.some((o) => o.pos.distanceTo(p) < o.radius + 1) ||
@@ -657,15 +714,14 @@ function run(region, players, terrain, sound) {
     if (k === 8) supplyTruck(b);
     return b;
   }
-  let bases = starts.map(([x, z], s) => spawn(3, s, x, z));
+  let bases = starts.map(([x, z], s) => spawn(32, s, x, z));
   for (let [s, [x, z]] of starts.entries()) {
     let sign = s ? -1 : 1;
-    deploy(8, s, x, z - 7);
-    spawn(12, s, x, z + 7);
+
     for (let [i, k] of [0, 14, 2, 15, 7, 14].entries()) {
       const a = x + sign * (i === 2 ? 5 : 8);
-      const u = spawn(k, s, a, Math.min(coast(a) - 1, z + (i - 2.5) * 2.06));
-      if (s && starts.length > 2) u.holdUntil = 24 + 8 * s;
+      const u = spawn(k, s, a, Math.min(coast(a) - 1, z + (i - 2.5) * 1.79));
+      if (s) u.holdUntil = starts.length > 2 ? 24 + 8 * s : 38;
     }
     if (field) {
       const column = [14, 14, 16, 14, 14, 14, 15, 14, 14, 7, 0, 7];
@@ -685,10 +741,12 @@ function run(region, players, terrain, sound) {
     const side = s ? -1 : 1;
     const x = field ? a + side * 19 : side * -[19, 23, 30][zone],
       z = coast(x) - 1.1;
-    const props = [
-      [lighthouse, x, z, 2.17],
-      [freight, a + side * 10, b - 12, 2.41],
-    ];
+    const props = waterways
+      ? []
+      : [
+          [lighthouse, x, z, 2.17],
+          [freight, a + side * 10, b - 12, 2.41],
+        ];
     for (let [model, x, z, r] of props) {
       if (
         Math.abs(x) > X - 2 ||
@@ -696,6 +754,9 @@ function run(region, players, terrain, sound) {
         z > coast(x) ||
         starts.some(([a, b]) => Math.hypot(a - x, b - z) < 10) ||
         obstacles.some((o) => o.pos.distanceTo(V(x, z)) < r + o.radius) ||
+        (config.facilities || []).some(
+          ([, a, b]) => Math.hypot(a - x, b - z) < 6,
+        ) ||
         config.mines.some(([a, b]) => Math.hypot(a - x, b - z) < 6)
       )
         continue;
@@ -706,12 +767,44 @@ function run(region, players, terrain, sound) {
       obstacles.push({ pos: V(x, z), radius: r });
     }
   }
-  const nodes = oreFields({ scene: S, config, coast, elev, obstacles, V });
+  function free(p, k = 14) {
+    return (
+      Math.abs(p.x) < X - 1 &&
+      Math.abs(p.z) < Z - 1 &&
+      canTravel(p.x, p.z, k) &&
+      (air(k) || !blocked.has(Math.round(p.x) + Math.round(p.z) * stride))
+    );
+  }
+  const civic = publicSites({
+    scene: S,
+    config,
+    obstacles,
+    V,
+    elev,
+    getModel,
+    team,
+    allied,
+    tip,
+    spawn,
+    units: () => units,
+    population,
+    free,
+    credit: (s, v) => (delivered[s] += v),
+  });
+  const nodes = oreFields({
+    scene: S,
+    config,
+    coast,
+    waterways,
+    elev,
+    obstacles,
+    V,
+  });
   const army = () => units.filter((u) => !u.s && !building(u.k)),
     selected = () => army().filter((u) => u.ring.visible),
     dist = (a, b) => a.pos.distanceTo(b.pos),
     count = (k) => units.filter((u) => !u.s && u.k === k).length;
-  const income = () => (spectator ? 0 : 5 + count(26) * 4);
+  const income = () => (spectator ? 0 : 5 + count(26) * 4 + civic.income(0));
   const delivered = players.map(() => 0);
   let receipt = null;
   const mining = economy({
@@ -801,16 +894,18 @@ function run(region, players, terrain, sound) {
         job.hold = !job.hold;
         return;
       }
+      rally.cancel();
       plan = k;
       attack = false;
       if (k === 18) {
-        let nearest = units
+        const choices = units
           .filter((u) => !u.s && building(u.k) && u.k !== 20)
-          .sort(
-            (a, b) => coast(a.pos.x) - a.pos.z - (coast(b.pos.x) - b.pos.z),
-          )[0];
-        cx = nearest?.pos.x ?? homeX;
-        cz = coast(cx);
+          .map((u) => shorePoint(u.pos.x, u.pos.z))
+          .sort((a, b) => a.distance - b.distance);
+        if (choices[0] && choices[0].distance < 60) {
+          cx = choices[0].x;
+          cz = choices[0].z;
+        }
         zoom = 31;
         overview = null;
         view();
@@ -827,6 +922,7 @@ function run(region, players, terrain, sound) {
       let total = duration[k];
       money -= stats[k][2];
       jobs[line] = { k, left: total, total, hold: false };
+      renderJob(line);
       beep(610);
       tip(unitName(k) + " 施工中 · 完成后点击部署");
       return;
@@ -863,7 +959,10 @@ function run(region, players, terrain, sound) {
     const job = jobs[line],
       [row, id] = slots[line];
     $(row).hidden = !job;
-    if (!job) return;
+    if (!job) {
+      $(id).textContent = "";
+      return;
+    }
     let text =
       job.left > 0
         ? (job.hold ? "继续" : "施工中") +
@@ -881,7 +980,7 @@ function run(region, players, terrain, sound) {
   function panel(type) {
     tab = type;
     $("tech").textContent = {
-      sites: "先建兵营或车辆厂 · 船厂靠岸",
+      sites: "先展开基地 · 再建发电站",
       troops: "兵营训练 · Q 施放技能",
       fleet: "造船厂建造 · 沿海部署",
       flight: "机场生产 · 悬停查看前置",
@@ -966,7 +1065,7 @@ function run(region, players, terrain, sound) {
     for (let u of units) u.path = null;
   }
   rebuild();
-  const pathTo = navigatorFor(X, Z, coast, blocked, stride);
+  const pathTo = navigatorFor(X, Z, coast, blocked, stride, waterways);
   function move(u, v, dt) {
     if (u.retry > t && !u.path) return;
 
@@ -1001,36 +1100,103 @@ function run(region, players, terrain, sound) {
   }
   // Both sides use the same facility gate and the same terrain checks.
   function produce(k, s) {
-    let site = units.find((u) => u.s === s && u.k === requirements[k][0]);
+    let site =
+      (!s && rally.site(requirements[k][0])) ||
+      units.find((u) => u.h > 0 && u.s === s && u.k === requirements[k][0]);
     if (!site || missing(k, s).length) return false;
     for (let i = 0; i < 90; i++) {
       let a = i * 2.4,
         r = 4 + i * 0.09;
       let x = Math.round(site.pos.x + (s ? -1 : 1) * r * Math.cos(a)),
         z = Math.round(site.pos.z + (naval(k) ? 4 + (i % 4) : r * Math.sin(a)));
+      if (naval(k) && waterways) {
+        x = Math.round(
+          site.pos.x + r * Math.sin(site.g.rotation.y + ((i % 7) - 3) * 0.23),
+        );
+        z = Math.round(
+          site.pos.z + r * Math.cos(site.g.rotation.y + ((i % 7) - 3) * 0.23),
+        );
+      }
       let p = V(x, z);
       if (
         Math.abs(x) >= X ||
         Math.abs(z) >= Z ||
-        (!air(k) && (naval(k) ? z < coast(x) + 2 : z >= coast(x))) ||
+        !canTravel(x, z, k) ||
         blocked.has(x + z * stride) ||
         units.some((u) => u.pos.distanceTo(p) < 1.75)
       )
         continue;
       let u = spawn(k, s, x, z);
-
+      rally.send(site, u);
       return true;
     }
     return false;
   }
+  function canExpand(u) {
+    const p = u.pos;
+    return (
+      u.k === 32 &&
+      u.h > 0 &&
+      Math.abs(p.x) < X - 4 &&
+      Math.abs(p.z) < Z - 4 &&
+      dry(p.x, p.z, 4) &&
+      !waterways?.deck(p.x, p.z) &&
+      nodes.every((n) => n.distance(p) > 4.1) &&
+      obstacles.every((o) => o.pos.distanceTo(p) > o.radius + 3.55) &&
+      units.every(
+        (v) => v === u || air(v.k) || v.pos.distanceTo(p) > radius(v.k) + 3.5,
+      )
+    );
+  }
+  function expand(u) {
+    if (!canExpand(u)) {
+      if (!u.s) tip("展开空间不足 · 请移至开阔陆地，避开部队和矿区");
+      return false;
+    }
+    const oldHealth = u.h / u.a[3],
+      next = spawn(3, u.s, u.pos.x, u.pos.z);
+    units.pop();
+    S.remove(u.mount);
+    u.ring.material.dispose();
+    u.ring.geometry.dispose();
+    Object.assign(u, next, {
+      h: Math.ceil(next.h * oldHealth),
+      path: null,
+      anchor: null,
+    });
+    rebuild();
+    if (!u.s) {
+      clear();
+      panel("sites");
+      beep(820);
+      tip("基地已展开 · 先建发电站，再建精炼厂获得矿车");
+    }
+    return true;
+  }
+  const rally = rallyOrders({
+    units: () => units,
+    free,
+    tip,
+    beep,
+    project,
+    config,
+    V,
+    fog,
+    marker: (p) => {
+      pulse = { p, time: t, color: "#86fcb4" };
+    },
+  });
+  let replyUntil = 0;
   const schedule = [
-    [6, 17, 6, -6],
-    [14, 9, 6, 2],
-    [24, 10, 0, -14],
-    [33, 18, 0, 0],
-    [44, 19, 6, -13],
-    [55, 21, -7, 6],
-    [68, 22, -6, -8],
+    [9, 12, 0, 9],
+    [17, 8, 0, -9],
+    [23, 17, 8, -7],
+    [31, 9, 9, 2],
+    [41, 10, 0, -17],
+    [50, 18, 0, 0],
+    [59, 19, 8, -15],
+    [67, 21, -8, 7],
+    [75, 22, -8, -8],
   ];
   const opponents = bases.slice(1).map((base, i) => ({
     s: i + 1,
@@ -1047,8 +1213,15 @@ function run(region, players, terrain, sound) {
   function objective(u) {
     const dest = destinations[u.s];
     if (!dest) return null;
-    if (naval(u.k))
+    if (naval(u.k)) {
+      if (waterways) {
+        const p = shorePoint(dest.pos.x, dest.pos.z);
+        return p.distance < 90
+          ? V(p.x + 5 * Math.sin(p.angle), p.z + 5 * Math.cos(p.angle))
+          : null;
+      }
       return V(dest.pos.x, Math.min(Z - 1, coast(dest.pos.x) + 4));
+    }
     return dest.pos;
   }
   const allianceCap = field
@@ -1057,6 +1230,10 @@ function run(region, players, terrain, sound) {
   function manage(bot) {
     const { base, s, difficulty } = bot;
     if (base.h <= 0) return;
+    if (base.k === 32) {
+      if (t >= 2 + s * 0.55) expand(base);
+      return;
+    }
     if (!destinations[s] || destinations[s].h <= 0) {
       let best = Infinity;
       destinations[s] = null;
@@ -1070,20 +1247,43 @@ function run(region, players, terrain, sound) {
     if (event && t > event[0] + (s - 1) * 2) {
       const [, kind, dx, dz] = event;
       bot.step++;
-      const x = base.pos.x + dx,
-        z = kind === 18 ? coast(x) : base.pos.z + dz;
-      if (
-        !missing(kind, s).length &&
-        z > -Z + 2 &&
-        z < Z - 3 &&
-        (kind === 18 || z < coast(x) - 2) &&
-        (kind !== 18 || Math.abs(z - base.pos.z) < 19) &&
-        !obstacles.some(
-          (o) => o.pos.distanceTo(V(x, z)) < o.radius + radius(kind),
-        )
-      ) {
-        deploy(kind, s, x, z);
-        rebuild();
+      if (!missing(kind, s).length) {
+        for (let i = 0; i < 130; i++) {
+          let x = base.pos.x + dx,
+            z = base.pos.z + dz;
+          if (i) {
+            x = base.pos.x + Math.cos(i * 2.4) * (7 + i * 0.086);
+            z = base.pos.z + Math.sin(i * 2.4) * (7 + i * 0.086);
+          }
+          if (kind === 18) {
+            const shore = shorePoint(x, z);
+            if (shore.distance > 20) continue;
+            x = shore.x;
+            z = shore.z;
+          }
+          const p = V(x, z);
+          if (
+            Math.abs(x) > X - 3 ||
+            Math.abs(z) > Z - 3 ||
+            (kind !== 18 && !dry(x, z, 3)) ||
+            waterways?.deck(x, z) ||
+            obstacles.some(
+              (o) => o.pos.distanceTo(p) < o.radius + radius(kind),
+            ) ||
+            nodes.some((n) => n.distance(p) < radius(kind) + 0.6) ||
+            units.some(
+              (v) =>
+                !air(v.k) &&
+                v.pos.distanceTo(p) <
+                  radius(kind) + radius(v.k) + (building(v.k) ? 1 : 0),
+            )
+          )
+            continue;
+          deploy(kind, s, x, z);
+          rebuild();
+          if (kind === 18) produce(23, s);
+          break;
+        }
       }
     }
     if (t < bot.next) return;
@@ -1111,11 +1311,11 @@ function run(region, players, terrain, sound) {
       if (type !== undefined && produce(type, s)) size++;
     }
     if (
-      bot.wave++ % 2 === 0 &&
+      (bot.wave++ % 2 === 0 || !units.some((u) => u.s === s && naval(u.k))) &&
       size < allianceCap &&
       units.filter((u) => u.s === s && naval(u.k)).length < 3
     )
-      produce(bot.wave > 1 ? 24 : 23, s);
+      produce(bot.wave > 1 && !missing(24, s).length ? 24 : 23, s);
   }
   function tick(dt) {
     t += dt;
@@ -1157,9 +1357,15 @@ function run(region, players, terrain, sound) {
     }
     money += income() * dt;
     fog.update(units, t);
+    civic.step(dt, t, fog, bases);
     nearbyUnits.index(units);
     for (let u of units) {
       if (u.h <= 0) continue;
+      if (u.descending) continue;
+      if (u.k === 32) {
+        if (u.goal) move(u, u.goal, dt);
+        continue;
+      }
       if (u.pendingTruck && t >= u.retryAt) supplyTruck(u);
       u.dust -= dt;
       if (u.g.visible && !human(u.k) && u.h < u.a[3] * 0.38 && u.dust <= 0) {
@@ -1179,6 +1385,10 @@ function run(region, players, terrain, sound) {
       }
       animate(u, t, dt);
       if (u.k === 28) {
+        if (u.toRally && !u.goal) {
+          u.toRally = false;
+          u.auto = true;
+        }
         const old = u.cargo;
         mining.step(u, dt);
         if (u.g.visible && u.cargo > old && (!u.grinding || u.grinding < t)) {
@@ -1204,7 +1414,7 @@ function run(region, players, terrain, sound) {
               .clone()
               .sub(V(4.4 * Math.cos(u.phase), 4.4 * Math.sin(u.phase)));
           }
-          u.phase += dt * 1.04;
+          u.phase += dt * 0.74;
           const a = u.phase;
           u.pos.set(
             clamp(u.orbit.x + 4.4 * Math.cos(a), X - 1),
@@ -1232,6 +1442,7 @@ function run(region, players, terrain, sound) {
         objective,
         t,
         coast,
+        waterways,
       );
       if (dest && !building(u.k)) move(u, dest, dt);
       if (u.upper) {
@@ -1301,7 +1512,7 @@ function run(region, players, terrain, sound) {
     units = units.filter((u) => u.h > 0);
     if (changed) rebuild();
     for (let u of units)
-      if (!building(u.k)) {
+      if (!building(u.k) && !u.descending) {
         for (let v of nearbyUnits.around(u))
           if (
             u !== v &&
@@ -1317,14 +1528,23 @@ function run(region, players, terrain, sound) {
               let p = u.pos
                 .clone()
                 .addScaledVector(dir.normalize(), (gap - d) * 0.26);
-              if (
-                air(u.k) ||
-                !blocked.has(Math.round(p.x) + stride * Math.round(p.z))
-              )
-                u.pos.copy(p);
+              if (air(u.k) || free(p, u.k)) u.pos.copy(p);
             }
           }
         u.pos.x = clamp(u.pos.x, X - 1);
+        if (waterways) {
+          u.pos.z = clamp(u.pos.z, Z - 1);
+          if (canTravel(u.pos.x, u.pos.z, u.k))
+            (u.safePosition ??= u.pos.clone()).copy(u.pos);
+          else if (
+            u.safePosition &&
+            distanceToCoast(u.pos.x, u.pos.z) * (naval(u.k) ? -1 : 1) < -0.15
+          ) {
+            u.pos.copy(u.safePosition);
+            u.path = null;
+          }
+          continue;
+        }
         if (naval(u.k) && coast(u.pos.x) > Z - 3) {
           const prev = u.waterPosition;
           if (prev) u.pos.copy(prev);
@@ -1368,6 +1588,12 @@ function run(region, players, terrain, sound) {
     C.lookAt(cx, 0, cz);
     C.updateProjectionMatrix();
     C.updateMatrixWorld();
+    if (waterways) {
+      const extent = Math.max(zoom, ((zoom * H) / W) * 1.4);
+      scenery.visible = extent < 390;
+      refreshIslands(cx, cz, extent, t);
+      scatter(cx, cz, extent);
+    }
   }
   window.onresize = () => {
     W = innerWidth - 226;
@@ -1407,7 +1633,7 @@ function run(region, players, terrain, sound) {
     v.project(C);
     return [((1 + v.x) * W) / 2, 54 + ((1 - v.y) * H) / 2];
   }
-  const screen = (u) => project(u.pos, height(u.k) * u.size);
+  const screen = (u) => project(u.pos, height(u.k) * u.size, naval(u.k));
   function pick(x, y) {
     let closest = Infinity,
       result;
@@ -1431,11 +1657,13 @@ function run(region, players, terrain, sound) {
     return result;
   }
   function select(list) {
+    rally.cancel();
     for (let u of army()) u.ring.visible = list.includes(u);
     if (list.length) sound.call(list[0].k, "select");
     else beep(540);
   }
   function clear() {
+    rally.cancel();
     attack = false;
     plan = null;
     start = null;
@@ -1451,6 +1679,7 @@ function run(region, players, terrain, sound) {
       u.path = null;
       u.retry = 0;
       if (u.k === 28) {
+        u.toRally = false;
         mining.issue(u, p);
         return;
       }
@@ -1463,18 +1692,18 @@ function run(region, players, terrain, sound) {
         ? null
         : V(
             clamp(
-              p.x + (field ? 1.55 : 2) * ((i % cols) - (cols - 1) / 2),
+              p.x + (field ? 1.36 : 1.72) * ((i % cols) - (cols - 1) / 2),
               X - 1,
             ),
             clamp(
               p.z +
-                (field ? 1.55 : 2) *
+                (field ? 1.36 : 1.72) *
                   (Math.floor(i / cols) -
                     (Math.ceil(group.length / cols) - 1) / 2),
               Z - 1,
             ),
           );
-      if (u.goal && !air(u.k))
+      if (u.goal && !air(u.k) && !waterways)
         u.goal.z = naval(u.k)
           ? Math.min(Z - 1, Math.max(u.goal.z, coast(u.goal.x) + 2))
           : Math.min(u.goal.z, coast(u.goal.x) - 1);
@@ -1482,12 +1711,17 @@ function run(region, players, terrain, sound) {
     pulse = { p, time: t, color: enemy ? "#ff835e" : "#aaff7e" };
     attack = false;
     sound.call(group[0].k, "order");
+    const voice = sound.acknowledge(group);
+    if (voice) {
+      $("reply").textContent = "◖ " + unitName(voice[0]) + "　" + voice[1];
+      replyUntil = performance.now() + 1900;
+    }
   }
   function valid(raw) {
     if (
       !plan ||
       missing(plan).length ||
-      (plan === 18 && Math.abs(raw.z - coast(raw.x)) > 3.3)
+      (plan === 18 && shorePoint(raw.x, raw.z).distance > 3.3)
     )
       return false;
     const p = sitePoint(plan, raw);
@@ -1495,20 +1729,23 @@ function run(region, players, terrain, sound) {
       Math.abs(p.x) > X - 2.5 ||
       p.z < -Z + 2.5 ||
       p.z > Z - 3 ||
-      (plan !== 18 && p.z > coast(p.x) - radius(plan)) ||
+      (plan !== 18 && !dry(p.x, p.z, radius(plan))) ||
+      !!waterways?.deck(p.x, p.z) ||
       !fog.visible(p)
     )
       return false;
     return (
       units.some(
-        (u) => building(u.k) && u.k !== 20 && !u.s && u.pos.distanceTo(p) < 12,
+        (u) => building(u.k) && u.k !== 20 && !u.s && u.pos.distanceTo(p) < 17,
       ) &&
       nodes.every((n) => n.distance(p) > radius(plan) + 0.68) &&
       [...obstacles, ...units].every(
         (u) =>
           air(u.k) ||
           u.pos.distanceTo(p) >
-            (u.radius || radius(u.k)) + radius(plan) - (plan === 20 ? 0.28 : 0),
+            (u.radius || radius(u.k)) +
+              radius(plan) +
+              (plan === 20 ? -0.28 : building(u.k) && u.k !== 20 ? 1.1 : 0),
       )
     );
   }
@@ -1520,7 +1757,10 @@ function run(region, players, terrain, sound) {
     let old = groundAt(e.clientX, e.clientY);
     zoom = Math.max(
       10,
-      Math.min(field ? 920 : 156, zoom * Math.exp(e.deltaY * 0.001)),
+      Math.min(
+        waterways ? 8500 : field ? 920 : 156,
+        zoom * Math.exp(e.deltaY * 0.001),
+      ),
     );
     view();
     let d = old.sub(groundAt(e.clientX, e.clientY));
@@ -1532,7 +1772,7 @@ function run(region, players, terrain, sound) {
     if (paused || end || spectator || camera.dragging()) return;
     if (e.button !== 0 && e.button !== 2) return;
     if (e.button === 2) {
-      if (plan) {
+      if (plan || rally.active()) {
         clear();
         return;
       }
@@ -1606,12 +1846,41 @@ function run(region, players, terrain, sound) {
       );
       return;
     }
+    if (overview && !rally.active() && !plan && !attack) {
+      zoom = overview[2];
+      overview = null;
+      cx = p.x;
+      cz = p.z;
+      view();
+      return;
+    }
+    if (rally.active()) {
+      if (v && !v.s && [9, 10, 17, 18].includes(v.k)) {
+        rally.choose(v);
+        panel(lineFor[{ 9: 0, 10: 1, 17: 14, 18: 23 }[v.k]]);
+        return;
+      }
+      rally.set(p);
+      return;
+    }
+    const publicSite = civic.all.find(
+      (a) => a.known && a.pos.distanceTo(p) < 3.6,
+    );
+    if (publicSite && !v) {
+      if (publicSite.type === "airfield" && publicSite.s === 0) {
+        select([]);
+        rally.choose(publicSite);
+      } else
+        tip(publicSite.name + " · " + publicSite.text + " · 步兵靠近 5 秒接管");
+      return;
+    }
     if (!attack && v && !v.s && !building(v.k)) {
       if (e.shiftKey) v.ring.visible = !v.ring.visible;
       else select([v]);
       return;
     }
     if (!attack && v && !v.s && building(v.k)) {
+      select([]);
       panel(
         {
           8: "vehicles",
@@ -1634,6 +1903,7 @@ function run(region, players, terrain, sound) {
           awareness[v.k] +
           " 格",
       );
+      rally.choose(v);
       return;
     }
     if (!attack) select([]);
@@ -1641,6 +1911,10 @@ function run(region, players, terrain, sound) {
   canvas.ondblclick = (e) => {
     let v = pick(e.clientX, e.clientY);
     if (!v || v.s || building(v.k)) return;
+    if (v.k === 32) {
+      expand(v);
+      return;
+    }
     select(
       army().filter((u) => {
         let [x, y] = screen(u);
@@ -1653,7 +1927,11 @@ function run(region, players, terrain, sound) {
     clear();
     $("pause").textContent = paused ? "继续 P" : "暂停 P";
   };
-  $("all").onclick = () => select(army().filter((u) => u.k !== 28));
+  $("expand").onclick = () => {
+    if (!paused && !end && !spectator && bases[0].k === 32) expand(bases[0]);
+  };
+  $("all").onclick = () =>
+    select(army().filter((u) => u.k !== 28 && u.k !== 32));
   $("miners").onclick = () => {
     const a = army().filter((u) => u.k === 28);
     select(a);
@@ -1676,6 +1954,7 @@ function run(region, players, terrain, sound) {
     }
   };
   $("attack").onclick = () => {
+    rally.cancel();
     plan = null;
     attack = true;
     tip("进攻移动 · 右键指定地点");
@@ -1685,12 +1964,15 @@ function run(region, players, terrain, sound) {
     for (let u of selected()) {
       u.stationary = true;
       u.anchor = u.goal = u.target = u.path = null;
-      if (u.k === 28) u.auto = false;
+      if (u.k === 28) {
+        u.toRally = false;
+        u.auto = false;
+      }
     }
   };
   $("home").onclick = () => {
-    cx = homeX + 5;
-    cz = homeZ;
+    cx = bases[0].pos.x + 5;
+    cz = bases[0].pos.z;
     zoom = homeZoom;
     overview = null;
   };
@@ -1705,6 +1987,7 @@ function run(region, players, terrain, sound) {
     if (e.repeat) return;
     let key = e.code.replace("Key", ""),
       action = {
+        D: "expand",
         Q: "skill",
         G: "miners",
         F: "all",
@@ -1785,6 +2068,10 @@ function run(region, players, terrain, sound) {
   });
   map.oncontextmenu = (e) => {
     e.preventDefault();
+    if (rally.active()) {
+      rally.cancel();
+      return;
+    }
     if (!paused && !end && !plan) command(locate(e), null);
   };
   $("name").textContent =
@@ -1799,30 +2086,34 @@ function run(region, players, terrain, sound) {
   tip(
     field
       ? "中键拖动 · 贴边滚屏 · M 全图 · H 基地"
-      : "左键框选 · 右键下令 · 先建兵营或车辆厂",
+      : "右键移动 · D 展开基地 · 先建发电站",
   );
   fog.update(units, 0);
+  bases[0].ring.visible = true;
   function draw() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    mc.drawImage(
-      ground,
-      1024 - X * px,
-      1024 - Z * px,
-      X * 2 * px,
-      Z * 2 * px,
-      0,
-      0,
-      206,
-      126,
-    );
-    mc.fillStyle = "#12607b";
-    mc.beginPath();
-    mc.moveTo(0, 126);
-    for (let x = 0; x <= 206; x += 2)
-      mc.lineTo(x, 63 + (coast(((x - 103) * X) / 103) * 63) / Z);
-    mc.lineTo(206, 126);
-    mc.fill();
-    for (let u of [...nodes, ...units, ...obstacles]) {
+    if (waterways) mc.drawImage(ground, 0, 0, 206, 126);
+    else {
+      mc.drawImage(
+        ground,
+        1024 - X * px,
+        1024 - Z * px,
+        X * 2 * px,
+        Z * 2 * px,
+        0,
+        0,
+        206,
+        126,
+      );
+      mc.fillStyle = "#12607b";
+      mc.beginPath();
+      mc.moveTo(0, 126);
+      for (let x = 0; x <= 206; x += 2)
+        mc.lineTo(x, 63 + (coast(((x - 103) * X) / 103) * 63) / Z);
+      mc.lineTo(206, 126);
+      mc.fill();
+    }
+    for (let u of [...nodes, ...units, ...(waterways ? [] : obstacles)]) {
       if ((u.resource && !u.known) || (u.g && !u.g.visible)) continue;
       let w = field
         ? u.radius
@@ -1867,6 +2158,31 @@ function run(region, players, terrain, sound) {
     mc.closePath();
     mc.strokeStyle = "white";
     mc.stroke();
+    civic.draw(ctx, mc, project, fog, zoom, mouse, t);
+    rally.draw(
+      ctx,
+      mc,
+      mouse[0] > 0 && mouse[0] < W && mouse[1] > 54 ? groundAt(...mouse) : null,
+      zoom,
+    );
+    if (waterways && zoom >= 155) {
+      for (let u of units)
+        if (
+          u.g.visible &&
+          u.h > 0 &&
+          (zoom < 900 || u === bases[u.s] || u.ring.visible)
+        ) {
+          const [x, y] = project(u.pos, 0, true);
+          const r = u === bases[u.s] ? 6 : u.ring.visible ? 3.7 : 2.2;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = colors[u.s];
+          ctx.fill();
+          ctx.strokeStyle = !u.s ? "#ffe8ab" : "#071924";
+          ctx.lineWidth = u.s ? 1 : 2;
+          ctx.stroke();
+        }
+    }
     const selection = selected();
     if (selection.length === 1 && zoom < 115) {
       const u = selection[0];
@@ -1921,6 +2237,7 @@ function run(region, players, terrain, sound) {
       }
     for (let u of units) {
       if (!u.g.visible) continue;
+      if (waterways && zoom > 360) continue;
       if (u.k === 28 && zoom < 83) {
         const [x, y] = project(u.pos, 2.66);
         ctx.fillStyle = "#151d22de";
@@ -1974,7 +2291,7 @@ function run(region, players, terrain, sound) {
     }
     canvas.style.cursor =
       camera.cursor() ||
-      (plan || attack || !allied(0, pick(...mouse)?.s ?? 0)
+      (rally.active() || plan || attack || !allied(0, pick(...mouse)?.s ?? 0)
         ? "crosshair"
         : pick(...mouse)
           ? "pointer"
@@ -2009,7 +2326,7 @@ function run(region, players, terrain, sound) {
           : selected()[0].a[0]
         : "已选 " + selected().length;
     $("hp").textContent =
-      "指挥部　我 " +
+      (bases[0].k === 32 ? "基地车　我 " : "指挥部　我 ") +
       Math.ceil(Math.max(0, bases[0].h)) +
       (opponents.length === 1
         ? "　敌 " +
@@ -2047,6 +2364,61 @@ function run(region, players, terrain, sound) {
           : u.stationary && u.a[6]
             ? "　原地警戒"
             : "");
+    }
+    if (tab === "sites")
+      $("tech").textContent =
+        bases[0].k === 32
+          ? "先展开基地 · 再建发电站"
+          : !count(12)
+            ? "先建发电站 · 解锁精炼厂"
+            : !count(8)
+              ? "建精炼厂 · 获赠矿车"
+              : "建筑独立施工 · 船厂靠岸";
+    const mcv = bases[0].k === 32 && bases[0].h > 0 && !spectator;
+    const target = rally.active();
+    $("reply").hidden = performance.now() > replyUntil;
+    $("expand").hidden = !mcv;
+    $("expand").disabled = paused || !!end;
+    $("orderHint").hidden = (!mcv && !target) || !!end;
+    if (target)
+      $("orderHint").textContent =
+        (target.name || target.a[0]) +
+        "　·　左键设" +
+        (target.type ? "空降点" : "集结点") +
+        "　右键取消";
+    else if (mcv)
+      $("orderHint").textContent = canExpand(bases[0])
+        ? "基地车就绪　·　右键移动　/　D 展开基地"
+        : "基地车　·　请移至开阔陆地再展开";
+    if (mcv && zoom < 125) {
+      const b = bases[0],
+        color = canExpand(b) ? "#ffcd74" : "#ff9377";
+      const [x, y] = project(b.pos, 2.97);
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.font = "bold 12px Microsoft YaHei";
+      ctx.fillStyle = "#07151eee";
+      ctx.fillRect(x - 38, y - 15, 76, 22);
+      ctx.fillStyle = color;
+      ctx.fillText("基地车 D", x, y);
+      ctx.strokeStyle = color;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      for (const [i, j] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+      ])
+        ctx.lineTo(...project(b.pos.clone().add(V(i * 3.26, j * 3.26)), 0.09));
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (overview && !target) {
+      $("orderHint").hidden = false;
+      $("orderHint").textContent =
+        "战区全图　·　左键跳转　/　M 返回　/　H 基地";
     }
     if (lastRosterSize !== units.length) {
       updateRoster();
@@ -2155,12 +2527,21 @@ function run(region, players, terrain, sound) {
     waves(t);
     fog.update(units, t);
     for (let u of units) {
-      u.mount.position.y = elev(u.pos.x, u.pos.z);
+      u.mount.position.y =
+        naval(u.k) || u.k === 18 ? 0 : elev(u.pos.x, u.pos.z);
       u.mount.visible =
+        (!waterways || zoom < 390) &&
         u.g.visible &&
         Math.hypot(u.pos.x - cx, u.pos.z - cz) <
           Math.max(zoom, (zoom * H) / W) * 1.42 + 12;
     }
+    if (waterways)
+      for (const a of civic.all) a.group.visible = a.known && zoom < 340;
+    for (const n of nodes)
+      n.mesh.visible =
+        n.known &&
+        zoom < 340 &&
+        Math.hypot(n.pos.x - cx, n.pos.z - cz) < zoom * 1.7 + 18;
     displayGhost();
     fx.draw();
     R.render(S, C);

@@ -1,3 +1,4 @@
+import { basin } from "./waterways.mjs";
 // Shared by the game, the menu and offline validation. A map contains no scripts or URLs.
 export const edgeAt = (map, x) => {
   const coast = map.coast;
@@ -33,9 +34,9 @@ export function validate(map) {
   check(
     Array.isArray(map.size) &&
       map.size.length === 2 &&
-      ["108,66", "576,352"].includes(map.size.join(",")) &&
+      ["108,66", "576,352", "4608,2816"].includes(map.size.join(",")) &&
       map.size.every(Number.isInteger),
-    "尺寸支持 108×66 或 576×352",
+    "尺寸支持 108×66、576×352 或 4608×2816",
   );
   const [X, Z] = map.size.map((n) => n / 2);
   const list = (a, limit) => Array.isArray(a) && a.length <= limit;
@@ -45,16 +46,68 @@ export function validate(map) {
     p.every(Number.isFinite) &&
     Math.abs(p[0]) <= X + border &&
     Math.abs(p[1]) <= Z + border;
-  check(
-    list(map.coast, 2 * X + 1) &&
-      map.coast.length >= 2 &&
-      map.coast.every((v) => Number.isFinite(v) && v >= -Z + 12 && v <= Z),
-    "岸线数据无效",
-  );
+  const mega = X === 2304;
+  if (mega) {
+    check(
+      list(map.channels, 10) &&
+        map.channels.length > 0 &&
+        map.channels.every(
+          (c) =>
+            list(c, 6) &&
+            c.length === 6 &&
+            ["x", "z"].includes(c[0]) &&
+            c.slice(1).every(Number.isFinite) &&
+            Math.abs(c[1]) <= (c[0] === "x" ? X : Z) &&
+            c[2] >= 9 &&
+            c[2] <= 100 &&
+            c[3] >= 0 &&
+            c[3] <= 250 &&
+            c[4] >= 75 &&
+            c[4] <= 600 &&
+            Math.abs(c[5]) < 1000,
+        ),
+      "水道参数无效",
+    );
+    check(
+      list(map.bridges, 96) &&
+        map.bridges.every(
+          (b) =>
+            list(b, 3) &&
+            b.length === 3 &&
+            b.every(Number.isFinite) &&
+            Number.isInteger(b[0]) &&
+            map.channels[b[0]] &&
+            Math.abs(b[1]) < (map.channels[b[0]][0] === "x" ? Z : X) &&
+            b[2] >= 8 &&
+            b[2] <= 18,
+        ),
+      "桥梁参数无效",
+    );
+    check(
+      list(map.bays || [], 24) &&
+        (map.bays || []).every(
+          (b) =>
+            list(b, 3) &&
+            b.length === 3 &&
+            point(b.slice(0, 2)) &&
+            Number.isFinite(b[2]) &&
+            b[2] > 0 &&
+            b[2] < 500,
+        ),
+      "海湾参数无效",
+    );
+  } else
+    check(
+      list(map.coast, 2 * X + 1) &&
+        map.coast.length >= 2 &&
+        map.coast.every((v) => Number.isFinite(v) && v >= -Z + 12 && v <= Z),
+      "岸线数据无效",
+    );
+  const distance = mega ? basin(map).depth : (x, z) => edgeAt(map, x) - z;
   check(list(map.spawns, 8) && map.spawns.length >= 2, "需要 2 至 8 个出生点");
   for (let [i, p] of map.spawns.entries()) {
     check(
-      point(p, -12) && p[1] <= edgeAt(map, p[0]) - 12,
+      point(p, -12) && distance(...p) >= 12,
       "出生点 " + (i + 1) + " 太靠近地图边缘或水域",
     );
     check(
@@ -64,6 +117,19 @@ export function validate(map) {
       "出生点过近",
     );
   }
+  check(
+    list(map.facilities || [], 96) &&
+      (map.facilities || []).every(
+        (v) =>
+          list(v, 3) &&
+          v.length === 3 &&
+          ["hospital", "refinery", "airfield"].includes(v[0]) &&
+          point(v.slice(1), -3) &&
+          distance(v[1], v[2]) > 3 &&
+          map.spawns.every(([x, z]) => Math.hypot(x - v[1], z - v[2]) > 9),
+      ),
+    "请检查公共建筑类别和位置",
+  );
   for (let k of ["mines", "groves"]) {
     check(
       list(map[k], k === "mines" ? 64 : 540) &&
@@ -75,7 +141,7 @@ export function validate(map) {
                 p.length === 3 &&
                 point(p.slice(0, 2)) &&
                 ["gold", "diamond"].includes(p[2]))) &&
-            p[1] < edgeAt(map, p[0]) &&
+            distance(p[0], p[1]) > 0 &&
             map.spawns.every(([x, z]) => Math.hypot(x - p[0], z - p[1]) > 10),
         ),
       "请检查 " + k + " 的数量、位置或与出生点的距离",

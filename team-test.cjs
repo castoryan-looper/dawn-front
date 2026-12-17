@@ -42,6 +42,7 @@ async function run() {
       require("node:url").pathToFileURL(process.cwd() + "/index.html").href,
     );
     await page.setContent(template);
+    await page.selectOption("#region", "04-omaha");
     await page.selectOption("#rivals", "7");
     await page.selectOption("#preset", "balanced");
     assert.match(await page.innerText("#matchInfo"), /4v4/);
@@ -59,6 +60,7 @@ async function run() {
     if (process.env.CAPTURE) await page.screenshot({ path: "teams.png" });
     await page.click("#go");
     await page.waitForFunction(() => window.sim);
+    await page.keyboard.press("d");
     await page.mouse.move(560, 355);
     await page.keyboard.press("f");
     await page.keyboard.press("h");
@@ -127,7 +129,10 @@ async function run() {
       );
       const { x, z } = bases[0].pos;
       const carriers = () => units().filter((u) => !u.s && u.k === 28);
-      check(carriers().length === 1, "one opening hauler");
+      check(carriers().length === 0 && bases[0].k === 3, "mobile start");
+      deploy(12, 0, x, z + 8);
+      deploy(8, 0, x, z - 8);
+      check(carriers().length === 1, "first refinery gift");
       order(8);
       order(8);
       refund("sites");
@@ -188,7 +193,7 @@ async function run() {
         "game modifiers",
       );
       check(
-        awareness.length === 32 && awareness.every((r) => r > 0),
+        awareness.length === 33 && awareness.every((r) => r > 0),
         "all have awareness",
       );
       const watch = spawn(14, 0, -101, -99),

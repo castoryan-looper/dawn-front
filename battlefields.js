@@ -1,3 +1,4 @@
+import { archipelago } from "./archipelago.js";
 import { layoutEditor } from "./maps/editor.js";
 import { colors } from "./faction-menu.js";
 import * as T from "three";
@@ -17,6 +18,7 @@ export function battlefield(index) {
   const map = records[index];
   if (map.size[0] === 108) return null;
   if (cache?.map === map) return cache;
+  if (map.size[0] === 4608) return (cache = archipelago(map));
   const { theme: id, relief, meters, spawns, mines: nodes } = map;
   const edge = Array.from({ length: W }, (_, i) => edgeAt(map, i - X));
   const bytes = relief ? atob(relief) : null,
@@ -115,12 +117,18 @@ export function setupMaps(el, lobby) {
   const append = (m) =>
     region.add(
       new Option(
-        m.name + "　/　" + (m.size[0] === 108 ? "小型" : "巨型"),
+        m.name +
+          "　/　" +
+          (m.size[0] === 108
+            ? "小型"
+            : m.size[0] === 4608
+              ? "群岛 · 64×"
+              : "巨型"),
         m.id,
       ),
     );
   records.forEach(append);
-  region.value = "04-omaha";
+  region.value = "10-tide";
   function preview() {
     const map = records[region.selectedIndex],
       field = battlefield(region.selectedIndex);
@@ -147,9 +155,15 @@ export function setupMaps(el, lobby) {
           ((h * meters) / 1000).toFixed(2) +
           " km"
         : "");
-    el("mapCredit").textContent = map.relief
-      ? "现代高程重建 · Mapzen　/　架空遭遇战"
-      : "原创地形　/　" + map.mines.length + " 片矿区";
+    el("mapCredit").textContent = field?.waterways
+      ? "群岛 · " +
+        map.bridges.length +
+        " 座桥 · " +
+        (map.facilities || []).length +
+        " 处公共设施"
+      : map.relief
+        ? "现代高程重建 · Mapzen　/　架空遭遇战"
+        : "原创地形　/　" + map.mines.length + " 片矿区";
     const ctx = el("relief").getContext("2d");
     if (field) field.chart(ctx, true);
     else {
@@ -192,10 +206,32 @@ export function setupMaps(el, lobby) {
     }
     ctx.stroke();
     const seats = lobby.render(map, preview);
-    for (let [n, [a, b]] of map.spawns.entries()) {
+    // Place crowded labels above/below their pins without changing spawn coordinates.
+    const pins = map.spawns.map(([a, b]) => [X + (a * W) / w, Z + (b * H) / h]);
+    const labels = pins.map(([x, z], n) => {
+      const near = pins.findIndex(
+        ([u, v], i) => i !== n && Math.hypot(x - u, z - v) < 36,
+      );
+      if (near < 0) return [x, z];
+      const above = z < pins[near][1] || (z === pins[near][1] && n < near);
+      const y = z + (above ? -25 : 25);
+      ctx.strokeStyle = "#0e1e27";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, z);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.strokeStyle = "#f6f2d7";
+      ctx.lineWidth = 1.75;
+      ctx.stroke();
+      ctx.fillStyle = "#f6f2d7";
+      ctx.beginPath();
+      ctx.arc(x, z, 3, 0, Math.PI * 2);
+      ctx.fill();
+      return [x, Math.max(17, Math.min(H - 17, y))];
+    });
+    for (const [n, [x, z]] of labels.entries()) {
       const i = seats.findIndex((p) => p.start === n);
-      let x = X + (a * W) / w,
-        z = Z + (b * H) / h;
       ctx.fillStyle = i === -1 ? "#14252e88" : colors[i];
       ctx.strokeStyle =
         i === 0

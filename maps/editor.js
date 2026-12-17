@@ -13,7 +13,10 @@ export function layoutEditor(el, source, add) {
     history = [],
     drag;
   let w, h;
-  const project = ([x, z]) => [(x / w + 0.5) * W, (z / h + 0.5) * H];
+  const project = (v) => {
+    const [x, z] = typeof v[0] === "string" ? v.slice(1) : v;
+    return [(x / w + 0.5) * W, (z / h + 0.5) * H];
+  };
   function locate(e) {
     const box = canvas.getBoundingClientRect();
     return [
@@ -23,7 +26,7 @@ export function layoutEditor(el, source, add) {
   }
   function nearest(p) {
     const [x, y] = project(p);
-    let best = 19,
+    let best = w > 576 ? 8 : 19,
       i = -1;
     draft[mode].forEach((v, j) => {
       let [a, b] = project(v),
@@ -44,11 +47,19 @@ export function layoutEditor(el, source, add) {
       for (const p of road) ctx.lineTo(...project(p));
       ctx.stroke();
     }
-    for (let k of ["groves", "mines", "spawns"]) {
+    for (let k of ["groves", "mines", "facilities", "spawns"]) {
       for (let [i, v] of draft[k].entries()) {
         const [x, y] = project(v);
         ctx.beginPath();
-        if (k === "groves") {
+        if (k === "facilities") {
+          ctx.fillStyle = {
+            refinery: "#f2bb59",
+            hospital: "#a0db9a",
+            airfield: "#67c6fd",
+          }[v[0]];
+          ctx.strokeStyle = "#0e2730";
+          ctx.rect(x - 7, y - 7, 14, 14);
+        } else if (k === "groves") {
           ctx.fillStyle = "#233e27";
           ctx.strokeStyle = "#acbf8888";
           ctx.arc(x, y, Math.max(4, (2.5 * W) / w), 0, Math.PI * 2);
@@ -63,15 +74,26 @@ export function layoutEditor(el, source, add) {
         } else {
           ctx.fillStyle = i ? "#a1dcf6" : "#ffb954";
           ctx.strokeStyle = "#0b1721";
-          ctx.rect(x - 15, y - 15, 30, 30);
+          const r = w > 576 ? 11 : 15;
+          ctx.rect(x - r, y - r, 2 * r, 2 * r);
         }
         ctx.fill();
         ctx.stroke();
+        if (k === "facilities") {
+          ctx.textAlign = "center";
+          ctx.font = "bold 13px Arial";
+          ctx.fillStyle = "#0e1b21";
+          ctx.fillText(
+            { refinery: "$", hospital: "+", airfield: "✈" }[v[0]],
+            x,
+            y + 4,
+          );
+        }
         if (k === "spawns") {
           ctx.textAlign = "center";
-          ctx.font = "bold 20px sans-serif";
+          ctx.font = w > 576 ? "bold 16px sans-serif" : "bold 20px sans-serif";
           ctx.fillStyle = "#132027";
-          ctx.fillText(i + 1, x, y + 7);
+          ctx.fillText(i + 1, x, y + (w > 576 ? 5 : 7));
         }
       }
     }
@@ -81,13 +103,15 @@ export function layoutEditor(el, source, add) {
       draft.mines.length +
       " 片矿区　" +
       draft.groves.length +
-      " 片障碍区";
+      " 片障碍区　" +
+      draft.facilities.length +
+      " 处公共建筑";
     el("undoPoint").disabled = !history.length;
     for (let b of tools.querySelectorAll("[data-mode]"))
       b.classList.toggle(
         "active",
         b.dataset.mode === mode &&
-          (mode !== "mines" || b.dataset.mineral === mineral),
+          (!b.dataset.mineral || b.dataset.mineral === mineral),
       );
   }
   function remember() {
@@ -115,6 +139,7 @@ export function layoutEditor(el, source, add) {
   }
   el("editMap").onclick = () => {
     draft = structuredClone(source());
+    draft.facilities ??= [];
     [w, h] = draft.size;
     draft.id = "custom-" + Date.now().toString(36);
     draft.name = draft.name.slice(0, 21) + " · 副本";
@@ -147,7 +172,8 @@ export function layoutEditor(el, source, add) {
     }
     if (
       i < 0 &&
-      draft[mode].length >= { spawns: 8, mines: 64, groves: 540 }[mode]
+      draft[mode].length >=
+        { spawns: 8, mines: 64, groves: 540, facilities: 96 }[mode]
     ) {
       message.textContent = "该类别已达上限，可拖动标记或右键删除。";
       return;
@@ -155,23 +181,37 @@ export function layoutEditor(el, source, add) {
     remember();
     drag = { i: i < 0 ? draft[mode].length : i, id: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
-    draft[mode][drag.i] = mode === "mines" ? [...p, mineral] : p;
+    draft[mode][drag.i] =
+      mode === "facilities"
+        ? [mineral, ...p]
+        : mode === "mines"
+          ? [...p, mineral]
+          : p;
     draw();
   };
   canvas.onpointermove = (e) => {
     let [x, z] = locate(e);
     el("coords").textContent = "X " + x + "　Z " + z;
     if (!drag || drag.id !== e.pointerId) return;
-    draft[mode][drag.i] = mode === "mines" ? [x, z, mineral] : [x, z];
+    draft[mode][drag.i] =
+      mode === "facilities"
+        ? [mineral, x, z]
+        : mode === "mines"
+          ? [x, z, mineral]
+          : [x, z];
     draw();
   };
   canvas.onpointerup = (e) => {
     if (drag?.id !== e.pointerId) return;
     const [x, z] = draft[mode][drag.i];
     drag = null;
-    if (check() && mode === "spawns" && edgeAt(draft, x) - z > 18)
-      message.textContent =
-        "这个基地离海岸较远，玩家需向海岸扩建。电脑不会在此建船厂。";
+    if (
+      check() &&
+      mode === "spawns" &&
+      draft.coast &&
+      edgeAt(draft, x) - z > 18
+    )
+      message.textContent = "这里离海岸较远，建议先移动基地车或向海边扩建。";
   };
   canvas.onpointercancel = () => {
     if (drag) {

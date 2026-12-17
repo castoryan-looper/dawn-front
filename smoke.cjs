@@ -41,6 +41,7 @@ async function main() {
       const play = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
         if (clips.has(this.buffer)) window.observed.voices++;
+        if (this.buffer?.duration > 60) window.observed.radio = true;
         return play.apply(this, args);
       };
       window.peak = () => {
@@ -50,6 +51,7 @@ async function main() {
       };
     });
     await page.goto(pathToFileURL(path.resolve("play.html")).href);
+    await page.selectOption("#region", "04-omaha");
     await page.click("#sideCard");
     assert.equal(await page.locator("#flagList .flag").count(), 8);
     await page.locator("#flagList button").nth(1).click();
@@ -114,7 +116,7 @@ async function main() {
     await page.selectOption("#region", "01-forest");
     await page.click("#go");
     await page.waitForSelector("#menu", { state: "hidden" });
-    await page.waitForFunction(() => observed.decoded === 6);
+    await page.waitForFunction(() => observed.decoded === 7);
 
     assert.equal(await page.locator("#mode").count(), 0);
     assert.match(await page.locator("#hp").innerText(), /未知/);
@@ -130,6 +132,17 @@ async function main() {
       await page.mouse.click(x, y);
       await page.waitForSelector("#construction", { state: "hidden" });
     };
+    assert(!(await enabled(12)));
+    assert(await page.isVisible("#expand"));
+    await page.keyboard.press("d");
+    await page.waitForSelector("#expand", { state: "hidden" });
+    await clickKind(12);
+    await deploy(319, 517);
+    await clickKind(8);
+    await deploy(544, 217);
+    await page.waitForFunction(() =>
+      document.getElementById("miners").textContent.includes("1 G"),
+    );
     await page.click("#troops");
     assert(!(await enabled(14)));
     await page.click("#vehicles");
@@ -144,7 +157,7 @@ async function main() {
     await page.click("#cancelBuild");
     await page.waitForSelector("#construction", { state: "hidden" });
     await clickKind(17);
-    await deploy(175, 363);
+    await deploy(196, 315);
     await page.click("#troops");
     assert(await enabled(14));
     await clickKind(14);
@@ -153,7 +166,7 @@ async function main() {
     await page.waitForFunction(() =>
       document.querySelector("#count").textContent.includes("8/60"),
     );
-    await deploy(301, 157);
+    await deploy(314, 157);
     assert(await enabled(18));
     await page.click("#vehicles");
     assert(await enabled(0));
@@ -166,7 +179,7 @@ async function main() {
     await page.keyboard.press("f");
     await page.mouse.click(957, 377, { button: "right" });
     await page.waitForFunction(
-      () => observed.voices > 2 && window.peak() > 0.001,
+      () => observed.radio && observed.voices > 0 && window.peak() > 0.001,
     );
     await page.click("#mute");
     await page.waitForFunction(() => window.peak() < 0.0005);

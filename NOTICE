@@ -25,7 +25,13 @@ Source: Gunshots by kurt, OpenGameArt.org
 https://opengameart.org/content/gunshots
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 Edits: trimmed individual excerpts, mixed to mono, resampled to 32 kHz,
-applied soft limiting and fades. Other sounds are synthesized in sound.js.
+applied soft limiting and fades.
+
+Unit replies (audio/radio.wav)
+Original Chinese text in audio/replies.json. Speech synthesized locally
+using Windows voices Huihui, Yaoyao and Kangkang. Trimmed, filtered and
+packed as one 16 kHz mono file. Offsets and lengths in audio/offsets.json.
+Other effects are synthesized in sound.js and voices.js.
 
 Topography for Omaha, Anzac Cove and Marathon
 Mapzen Terrain Tiles on AWS, Terrarium zoom 12
