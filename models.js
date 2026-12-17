@@ -1,3 +1,4 @@
+import { productionSite } from "./production-sites.js";
 import { refinery, detailBuilding } from "./architecture.js";
 import { specialModel } from "./specialists.js";
 import { loadAsset } from "./blender.js";
@@ -383,6 +384,11 @@ export function makeModels() {
       if (k >= 38) {
         const special = specialModel(nation, k, team, () => batch(material));
         return storeModel(special);
+      }
+      if ([9, 10, 17].includes(k)) {
+        productionSite(base, g, nation, k, team, () => batch(material));
+        g.add(base.mesh());
+        return storeModel(g);
       }
       f = nation.style;
       const blender = loadAsset(f, k, nation.paint, team, colors[f][1]);
@@ -1389,52 +1395,17 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
       fan(1.91, 1.02, 0.15 + i * 0.86, 0.64);
     }
     B(1.96, 0.22, 2.42, 1.69, 0.09, 0.27, white, HAZARD);
-  } else if (k === 9 || k === 13) {
+  } else if (k === 13) {
     let y = shed(-0.21, 0.18, -0.37, 3.02, 1.62 * H, 2.46);
     B(-0.18, 0.83, 0.89, 2.4, 1.28, 0.17, iron);
     for (let j of signs) {
-      B(
-        -0.18 + j * 0.568,
-        0.8,
-        1.015,
-        1.02,
-        1.2,
-        0.11,
-        k === 9 ? alum : light,
-        ROLL,
-      );
+      B(-0.18 + j * 0.568, 0.8, 1.015, 1.02, 1.2, 0.11, light, ROLL);
       B(-0.18 + j * 0.568, 0.28, 1.07, 1.02, 0.15, 0.07, white, HAZARD);
       B(-0.18 + j * 0.568, 1.49, 1.1, 0.9, 0.085, 0.14, amber);
     }
-    if (k === 13) {
-      B(-0.21, y + 0.07, -0.36, 1.52, 0.09, 1.51, alum);
-      for (let j = 0; j < 2; j++)
-        B(
-          -0.21,
-          y + 0.133,
-          -0.36,
-          j ? 0.27 : 1.14,
-          0.065,
-          j ? 1.14 : 0.27,
-          team,
-        );
-    } else {
-      for (let j of signs) fan(-0.21 + j * 0.61, y + 0.071, -0.38, 0.86);
-      for (let j of signs)
-        C(1.57, 1.36, j * 0.44 - 0.78, 0.19, 2.49, trim, ROLL);
-    }
-  } else if (k === 10) {
-    B(0.36, 0.22, 0.05, 2.8, 0.104, 3.56, iron, DECK);
-    for (let j of signs) {
-      B(0.36 + j * 0.55, 0.282, 0.05, 0.17, 0.027, 1.34, white);
-      for (let m of signs)
-        B(0.36 + j * 1.21, 0.303, m * 1.39, 0.081, 0.055, 0.41, amber);
-    }
-    B(0.36, 0.284, 0.05, 1.08, 0.033, 0.16, white);
-    C(-1.29, 1.05, -1.14, 0.48, 1.8, paint, CONCRETE);
-    let y = shed(-1.29, 1.88, -1.14, 1.02, 0.79, 1.13);
-    mast(-1.31, y, -1.11, 1.1);
-    B(-1.34, 0.59, 0.64, 0.92, 0.8, 1.58, trim, SIDING);
+    B(-0.21, y + 0.07, -0.36, 1.52, 0.09, 1.51, alum);
+    for (let j = 0; j < 2; j++)
+      B(-0.21, y + 0.133, -0.36, j ? 0.27 : 1.14, 0.065, j ? 1.14 : 0.27, team);
   } else if (k === 11) {
     P(0, 1.07, 0, 2.18, 1.8, 2.18, 1.04, 1.04, paint, CONCRETE);
     let y = shed(0, 1.97, 0, 1.84, 0.89, 1.82);
@@ -1641,53 +1612,7 @@ function outpost({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
     return;
   }
   B(0, 0.09, 0, 4.08, 0.18, 4.08, concrete, PAVING);
-  if (k === 17) {
-    for (let s of signs) {
-      let z = 0.88 * s;
-      B(-0.14, 0.72, z, 2.79, 1.11, 1.39, a, SIDING);
-      for (let m of signs)
-        B(
-          -0.14,
-          1.48,
-          z + m * 0.39,
-          3.02,
-          0.127,
-          0.91,
-          roof,
-          ROOF,
-          0,
-          0,
-          m * 0.45,
-        );
-      B(1.271, 0.69, z, 0.078, 1.15, 0.672, iron, ROLL);
-      B(1.316, 1.235, z, 0.113, 0.14, 1.276, team);
-      B(-0.14, 0.95, z + s * 0.7, 2.33, 0.342, 0.087, white, GLASS);
-      for (let i = -4; i <= 4; i++) {
-        B(-0.14 + i * 0.287, 0.945, z + s * 0.75, 0.04, 0.35, 0.048, b);
-        B(
-          -0.14 + i * 0.319,
-          1.549,
-          z + s * 0.393,
-          0.034,
-          0.027,
-          0.931,
-          iron,
-          0,
-          0,
-          0,
-          s * 0.45,
-        );
-      }
-      B(-0.14, 1.286, z + s * 0.824, 3.024, 0.077, 0.088, iron);
-      for (let j of signs)
-        C(-0.14 + j * 1.313, 0.747, z + s * 0.796, 0.047, 1.121, alum);
-      B(-0.14, 0.748, z + s * 0.733, 2.45, 0.046, 0.137, alum);
-      B(-0.912, 0.419, z + s * 0.775, 0.6, 0.406, 0.172, b, VENT);
-      B(1.53, 0.242, z, 0.454, 0.15, 0.919, concrete, CONCRETE);
-    }
-    C(1.71, 1.51, -1.56, 0.044, 2.96, iron);
-    B(1.39, 2.66, -1.56, 0.631, 0.46, 0.047, team);
-  } else if (k === 19) {
+  if (k === 19) {
     B(0, 0.68, 0, 2.99, 1.02, 2.81, a, CONCRETE);
     B(0, 1.211, 0, 3.1, 0.174, 2.92, b);
     C(0, 1.69, 0, 0.41, 0.84, iron, ROLL);

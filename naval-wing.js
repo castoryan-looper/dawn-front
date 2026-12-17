@@ -51,7 +51,12 @@ export function updateWing(ship, now, fx) {
       Math.atan2(v.y, Math.hypot(v.x, v.z)) * 0.38,
       "YXZ",
     );
-    if (!p.dropped && t >= 0.38) {
+    if (ship.g.visible && t < 0.91 && now >= (p.nextWake || 0)) {
+      const engine = mesh.localToWorld(new Vector3(-0.63, 0.05, 0));
+      fx.flyby(engine, !p.nextWake);
+      p.nextWake = now + 0.048;
+    }
+    if (!p.dropped && t >= 0.35) {
       p.dropped = true;
       if (target.h > 0)
         fx.launch(ship, target, p.damage, mesh.getWorldPosition(new Vector3()));
@@ -100,4 +105,13 @@ export function salvo(ship, target, damage, fx) {
       i * 0.118,
     );
   });
+}
+
+// A client replays fire control locally. Damage only comes from host snapshots.
+export function replayShot(a, b, now, fx) {
+  if (a.k === 37) scramble(a, b, 0, now);
+  else if (a.k === 36) {
+    aimBatteries(a, b, 0.2, true);
+    salvo(a, b, 0, fx);
+  } else fx.launch(a, b, 0);
 }

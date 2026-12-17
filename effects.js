@@ -1,6 +1,8 @@
+import { aftermath } from "./aftermath.js";
+import { ordnance, typeFor, flightTime } from "./ordnance.js";
 import { combatBonus } from "./veterancy.js";
 import { bodyType } from "./balance.js";
-import { height, human, building, air } from "./rules.js";
+import { height, building, naval } from "./rules.js";
 import * as T from "three";
 // Instanced world-space particles with a generated smoke and flash atlas.
 function particleMap() {
@@ -122,7 +124,7 @@ function particleMap() {
   let tex = new T.CanvasTexture(c);
   return tex;
 }
-export function effects(scene, camera, audio, destroyed) {
+export function effects(scene, camera, audio, destroyed, terrain) {
   const clouds = [],
     flights = [],
     scars = [];
@@ -448,25 +450,22 @@ export function effects(scene, camera, audio, destroyed) {
       );
     }
   }
+  const sound = (key, p, scale = 1, k = 0) =>
+    audio.event(key, p, camera, scale, k);
+  const debris = aftermath(
+    scene,
+    { add, sparks, flash, burn, destroy, sound },
+    terrain,
+  );
+  const rounds = ordnance(scene, add);
   function lost(u, p) {
-    if (air(u.k)) {
-      const center = aim(u);
-      flash(center, 2.7);
-      sparks(center, 9, 1.24);
-      for (let i = 0; i < 5; i++)
-        add(
-          0,
-          center,
-          vec(rnd(1.6), rnd(0.7), rnd(1.6)),
-          0.9 + i * 0.12,
-          0.73,
-          1.25,
-          0.59,
-          0x79776d,
-        );
-      audio.event("destroy", center, camera, 0.77);
-    } else if (human(u.k)) puff(p, 1, 0xaba492);
-    else destroy(p, building(u.k));
+    if (building(u.k)) destroy(p, true);
+    else debris.lost(u, p);
+  }
+  function flyby(p, launch) {
+    if (launch) sound("jet", p, 0.77);
+    add(0, p, vec(0.13, 0.18, 0), 0.6, 0.14, 0.38, 0.44, 0xb6d5e8);
+    add(1, p, vec(), 0.095, 0.48, 0.21, 1.07, 0x99dfff);
   }
   function aim(u) {
     let p = u.pos.clone();
@@ -477,7 +476,7 @@ export function effects(scene, camera, audio, destroyed) {
     let start = muzzle || aim(u),
       finish = aim(target);
     if (u.k === 0 || u.k === 5) start.y = 1.15 * u.size + u.mount.position.y;
-    const rocket = u.k === 38 || u.k === 43;
+    const type = typeFor(u.k);
     if (u.k === 38 || u.k === 39) start.y = u.mount.position.y + 1.57 * u.size;
     if (u.k === 39 || u.k === 43) {
       u.pod = -(u.pod || 1);
@@ -526,11 +525,6 @@ export function effects(scene, camera, audio, destroyed) {
       return;
     }
     const visible = u.g.visible || target.g.visible;
-    if (visible) {
-      audio.event("shot", start, camera, light ? 0.7 : 1, u.k);
-      flash(start, heavy ? 2.51 : light ? 1.04 : 1.64);
-      puff(start, heavy ? 1.19 : 0.52, 0xaaa294);
-    }
     flights.push({
       shooter: u,
       visible,
@@ -541,31 +535,94 @@ export function effects(scene, camera, audio, destroyed) {
       elapsed: -delay,
       heavy,
       light,
-      rocket,
+      type,
+      span: length,
       tracer: u.k === 39 || u.k === 45,
-      duration: Math.max(
-        rocket ? 0.16 : 0.085,
-        length / (rocket ? 32 : heavy ? 36 : 53),
-      ),
+      duration: flightTime(type, length, heavy),
     });
+  }
+  function discharge(f) {
+    const { start, type, shooter: u, heavy, light } = f;
+    if (type === "bomb") {
+      sound("whistle", start);
+      return;
+    }
+    const navalGun = type === "shell" && naval(u.k);
+    if (type === "missile") sound("boost", start, 0.84, u.k);
+    else if (navalGun) sound("broadside", start, u.k === 36 ? 1 : 0.59, u.k);
+    else sound("shot", start, light ? 0.7 : 1, u.k);
+    flash(start, navalGun ? 3.26 : heavy ? 2.51 : light ? 1.04 : 1.64);
+    puff(start, heavy ? 1.19 : 0.52, 0xaaa294);
+    if (navalGun) {
+      const d = f.finish.clone().sub(start).normalize();
+      for (let i = -2; i <= 2; i++) {
+        const drift = d
+          .clone()
+          .multiplyScalar(2.7)
+          .add(vec(-d.z * i, 0.52, d.x * i));
+        add(3, start, drift, 0.154, 1.05, 0.75, 1.12, 0xffbd51);
+        add(0, start, drift, 0.94, 0.63, 1.41, 0.81, 0xb3aaa0);
+      }
+    }
   }
   function step(dt) {
     afterburn(dt);
+    debris.step(dt);
+    rounds.begin();
     for (let i = flights.length - 1; i >= 0; i--) {
-      let f = flights[i];
+      const f = flights[i];
       f.elapsed += dt;
       if (f.elapsed < 0) continue;
-      let t = Math.min(1, f.elapsed / f.duration),
-        p = f.start.clone().lerp(aim(f.target), t);
-      p.y += f.heavy || f.rocket ? 2.7 * t * (1 - t) : 0;
+      if (!f.fired) {
+        f.fired = true;
+        if (f.visible) discharge(f);
+      }
+      const t = Math.min(1, f.elapsed / f.duration);
+      const p = f.target.h > 0 ? aim(f.target) : f.finish.clone();
+      if (f.type) rounds.fly(f, p, t);
+      else {
+        p.lerpVectors(f.start, p, t);
+        if (f.heavy) p.y += 2.7 * t * (1 - t);
+      }
       if (t >= 1) {
         flights.splice(i, 1);
-        if (f.target.h <= 0) continue;
-        f.target.h -= f.damage * combatBonus(f.shooter, f.target);
-        if (f.target.h <= 0) destroyed?.(f.shooter, f.target);
+        if (f.target.h > 0 && f.damage > 0) {
+          f.target.h -= f.damage * combatBonus(f.shooter, f.target);
+          if (f.target.h <= 0) {
+            f.target.overkill = !!f.type || f.heavy;
+            destroyed?.(f.shooter, f.target);
+          }
+        }
         if (!f.visible && !f.target.g.visible) continue;
         p.x += rnd(0.35);
         p.z += rnd(0.35);
+        if (f.type) {
+          const scale =
+            f.type === "bomb"
+              ? 1.34
+              : f.type === "shell" && f.heavy
+                ? 1.04
+                : 0.75;
+          debris.blast(p, scale);
+          if (naval(f.target.k) || f.target.k === 18) {
+            const side = rnd() > 0 ? 1 : -1;
+            const yaw = f.target.g.rotation.y;
+            debris.spray(
+              p.clone().add(vec(Math.sin(yaw) * side, 0, Math.cos(yaw) * side)),
+              scale,
+            );
+          }
+          sound(
+            f.type === "missile"
+              ? "warhead"
+              : f.type === "bomb"
+                ? "bombHit"
+                : "shellHit",
+            p,
+            scale,
+          );
+          continue;
+        }
         flash(p, f.heavy ? 2.75 : 1.1);
         sparks(p, f.heavy ? 9 : 4, f.heavy ? 1.24 : 0.76);
         puff(p, f.heavy ? 1.91 : 0.88);
@@ -578,11 +635,7 @@ export function effects(scene, camera, audio, destroyed) {
           bodyType(f.target.k),
         );
       } else {
-        if (!f.visible) continue;
-        if (f.rocket) {
-          add(0, p, vec(0.04, 0.21, 0), 0.47, 0.158, 0.38, 0.51, 0xe3e6dd);
-          add(1, p, vec(), 0.082, 0.62, 0.27, 1.19, 0xffca6a);
-        }
+        if (!f.visible || f.type) continue;
         let a = f.start.clone().project(camera),
           b = p.clone().project(camera);
         let angle = Math.atan2(
@@ -657,6 +710,7 @@ export function effects(scene, camera, audio, destroyed) {
   }
   return {
     launch,
+    flyby,
     step,
     destroy,
     lost,

@@ -397,7 +397,7 @@ export function detailBuilding(b, n, k, team) {
       iron,
     );
   crown(b, n, x, h, z, w, d);
-  if (k === 3 || k === 9 || k === 18 || k === 13 || k === 17) {
+  if (k === 3 || k === 18 || k === 13) {
     ladder(b, x, 0.151, z + d * 0.508, h * 0.69);
     rail(b, x, h - 0.433, z + d * 0.558, w);
   }
@@ -412,7 +412,7 @@ export function detailBuilding(b, n, k, team) {
     B(0.096, 1.886, 1.889, 0.869, 0.179, 0.038, team);
     for (let j = 0; j < module + 1; j++)
       C(-2.279 + j * 0.241, 1.827, -0.675, 0.076, 0.82, trim);
-  } else if (k === 9 || k === 13) {
+  } else if (k === 13) {
     // Drive-in bay, overhead beam, inspection lamps and service trenches.
     for (const q of sides) {
       B(-0.182 + q * 1.162, 0.904, 1.144, 0.113, 1.496, 0.119, trim);
@@ -420,23 +420,7 @@ export function detailBuilding(b, n, k, team) {
       B(-0.182 + q * 0.615, 1.829, 1.388, 0.497, 0.069, 0.062, 0xffe0a3);
     }
     B(-0.182, 1.922, 1.167, 2.749, 0.14, 0.531, skin, plate);
-    if (k === 13)
-      for (const q of sides) C(-1.524, 0.551, q * 0.546, 0.19, 0.697, trim, 1);
-  } else if (k === 10) {
-    for (let i = 0; i < 8; i++)
-      for (const side of sides)
-        B(
-          0.367 + side * 1.258,
-          0.295,
-          -1.291 + i * 0.369,
-          0.06,
-          0.051,
-          0.117,
-          i % 3 ? white : ochre,
-        );
-    for (let i = 0; i < 3; i++)
-      B(1.878, 0.346, -0.37 + i * 0.382, 0.25, 0.376, 0.299, trim, deck);
-    rail(b, -1.281, 1.883, -0.515, 1.189);
+    for (const q of sides) C(-1.524, 0.551, q * 0.546, 0.19, 0.697, trim, 1);
   } else if (k === 11 || k === 21 || k === 22) {
     for (let j = 0; j < 6; j++)
       B(
@@ -461,14 +445,6 @@ export function detailBuilding(b, n, k, team) {
       C(-1.316 + j * 0.396, 0.814, 1.716, 0.136, 0.065, trim);
     }
     rail(b, -0.714, 0.879, 1.813, 1.774);
-  } else if (k === 17) {
-    for (const q of sides) {
-      B(1.793, 0.631, q * 0.865, 0.48, 1.126, 1.218, skin, roll);
-      B(1.796, 1.256, q * 0.865, 0.619, 0.118, 1.346, trim, plate);
-      B(2.046, 0.854, q * 0.865, 0.038, 0.163, 0.696, coal, glass);
-    }
-    for (let i = 0; i < 4; i++)
-      B(-1.31 + i * 0.438, 0.378, 1.731, 0.391, 0.352, 0.31, skin, vent);
   } else if (k === 18) {
     rail(b, -0.684, 2.051, -0.73, 2.074);
     for (let j = 0; j < 3; j++)

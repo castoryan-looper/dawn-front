@@ -654,12 +654,21 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     cz = homeZ;
 
   const getModel = makeModels(),
-    fx = effects(S, C, sound, (shooter, victim) => {
-      if (award(shooter, victim, allied) && !shooter.s) {
-        tip(shooter.a[0] + " 晋升 · " + experienceLabel(shooter));
-        beep(1100);
-      }
-    }),
+    fx = effects(
+      S,
+      C,
+      sound,
+      (shooter, victim) => {
+        if (award(shooter, victim, allied) && !shooter.s) {
+          tip(shooter.a[0] + " 晋升 · " + experienceLabel(shooter));
+          beep(1100);
+        }
+      },
+      {
+        elevation: elev,
+        water: (x, z) => distanceToCoast(x, z) < 0 && !waterways?.deck(x, z),
+      },
+    ),
     animation = unitMotion(S, elev, fx, zone);
   const ghostMaterials = [0xbf503e, 0x7ef7b3].map(
     (color) =>
@@ -1048,7 +1057,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
               ? 0.85
               : k === 3
                 ? 0.53
-                : k === 26 || k === 18 || k === 8
+                : [26, 18, 8, 9, 10, 17].includes(k)
                   ? 0.61
                   : building(k) || naval(k) || k === 25
                     ? 0.81
@@ -1235,6 +1244,32 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     }
   }
   for (let type of Object.keys(sections)) $(type).onclick = () => panel(type);
+  let locatedSite = null;
+  for (const [type, k] of Object.entries({
+    troops: 17,
+    vehicles: 9,
+    flight: 10,
+    fleet: 18,
+  })) {
+    const button = $(type);
+    button.title = "双击定位" + unitName(k) + " · 多座时轮换";
+    let index = 0;
+    button.ondblclick = () => {
+      const sites = units.filter(
+        (u) => !u.s && u.k === k && u.h > 0 && !u.assembly,
+      );
+      if (!sites.length) return tip("尚未建成" + unitName(k));
+      index %= sites.length;
+      const u = sites[index++];
+      cx = u.pos.x;
+      cz = u.pos.z;
+      zoom = Math.min(zoom, 39);
+      overview = null;
+      view();
+      locatedSite = { building: u, until: t + 1.8 };
+      tip(unitName(k) + "  " + index + " / " + sites.length);
+    };
+  }
   panel("sites");
   let blocked = new Set();
   function rebuild() {
@@ -1870,6 +1905,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     for (let u of units)
       if (u.h <= 0) {
         if (u.k === 28) mining.stop(u);
+        session?.loss?.(u);
         S.remove(u.mount);
         u.ring.geometry.dispose();
         u.ring.material.dispose();
@@ -2835,6 +2871,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       for (const u of units) {
         const prev = u.pos.clone();
         if (u.to) u.pos.lerp(u.to, Math.min(1, dt * 14));
+        if (u.k === 37) updateWing(u, t, fx);
         u.stepLength = u.pos.distanceTo(prev);
         if (u.stepLength > 0.001) u.lastMoved = t;
         if (u.assembly)
@@ -2854,7 +2891,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     for (const u of units)
       if (!present.has(u.netId)) {
         if (building(u.k)) changed = true;
-        if (u.g.visible && allied(0, u.s)) fx.lost(u, above(u.pos));
+        if (u.g.visible && m.deaths?.includes(u.netId))
+          fx.lost(u, above(u.pos));
         u.h = 0;
         S.remove(u.mount);
         u.ring.geometry.dispose();
@@ -2977,6 +3015,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         for (const u of units) {
           const prev = u.pos.clone();
           if (u.to) u.pos.lerp(u.to, Math.min(1, dt * 18));
+          if (u.k === 37) updateWing(u, t, fx);
           u.stepLength = u.pos.distanceTo(prev);
           if (u.stepLength > 0.001) u.lastMoved = t;
           if (!u.absent) animation.animate(u, t, dt, zoom < 115);
@@ -3221,6 +3260,43 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           ctx.fillStyle = "#ffd574";
           ctx.fillRect(x - w / 2 + i * 5, y - 5, 3, 3);
         }
+      }
+    }
+    if (locatedSite) {
+      const { building: u, until } = locatedSite;
+      const left = until - t;
+      if (left <= 0 || u.h <= 0) locatedSite = null;
+      else {
+        const [x, y] = project(u.pos, 5);
+        const w = 2.46 + 0.23 * Math.sin(left * 10);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, left * 3);
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        for (const dx of [-1, 1])
+          for (const dz of [-1, 1]) {
+            const corner = (a, b) =>
+              project(u.pos.clone().add(V(a * dx, b * dz)), 0.15);
+            ctx.moveTo(...corner(w - 0.94, w));
+            ctx.lineTo(...corner(w, w));
+            ctx.lineTo(...corner(w, w - 0.94));
+          }
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#101913";
+        ctx.stroke();
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = "#ffe78c";
+        ctx.stroke();
+        ctx.font = "bold 13px 'Microsoft YaHei', sans-serif";
+        const name = unitName(u.k),
+          width = ctx.measureText(name).width + 20;
+        ctx.fillStyle = "#0d1919eb";
+        ctx.fillRect(x - width / 2, y - 22, width, 23);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffe78c";
+        ctx.fillText(name, x, y - 10);
+        ctx.restore();
       }
     }
     if (pulse && t - pulse.time < 0.65) {

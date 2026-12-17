@@ -1,3 +1,4 @@
+import { replayShot } from "./naval-wing.js";
 import { setExperience } from "./veterancy.js";
 import { building, compatible } from "./rules.js";
 import { awareness } from "./perception.js";
@@ -197,7 +198,7 @@ export function synchronize({
       for (const pair of msg.shots.slice(0, 90)) {
         if (!Array.isArray(pair)) continue;
         const [a, b] = pair.map(opponent);
-        if (a && b) fx.launch(a, b, 0);
+        if (a && b) replayShot(a, b, msg.time, fx);
       }
     if (msg.result === 1 || msg.result === -1) {
       done = true;

@@ -65,6 +65,8 @@ export function assemble(u, start, fx, rig = null) {
   u.shell.add(frame);
   if (rig) frame.add(rig);
   const antenna = u.shell.getObjectByName("array");
+  const device = u.shell.getObjectByName("equipment");
+  if (device) device.visible = false;
   const wall = u.k === 20;
   const size = u.k === 3 ? 3.25 : u.k === 18 ? 2.58 : wall ? 1.06 : 2.16;
   const height = Math.min(body.geometry.boundingBox.max.y, size * 1.17);
@@ -99,6 +101,7 @@ export function assemble(u, start, fx, rig = null) {
       body.visible = true;
       u.shell.remove(frame);
       if (antenna) antenna.position.y = 2.19;
+      if (device) device.visible = true;
       u.assembly = null;
       return;
     }

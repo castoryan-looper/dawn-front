@@ -1,3 +1,4 @@
+import { replayShot } from "./naval-wing.js";
 import { building, lineFor, duration } from "./rules.js";
 import { trainTime, productionRate } from "./market.js";
 import { stats } from "./stats.js";
@@ -84,6 +85,7 @@ export function networkMatch({
     done = false,
     last = -1,
     shots = [];
+  const losses = [];
   const messages = new Map();
   function notify(s, text) {
     messages.set(s, text);
@@ -143,6 +145,9 @@ export function networkMatch({
         see(a.pos) ? [a.s, a.captor, a.progress, a.next] : null,
       ),
       scans: scans(s).map((a) => [a.pos.x, a.pos.z, a.vision, a.until]),
+      deaths: losses
+        .filter((u) => allied(s, u.s) || see(u.pos))
+        .map((u) => u.netId),
       shots: shots.filter(([a, b]) => ids.has(a) && ids.has(b)),
       tip: messages.get(s),
     });
@@ -154,7 +159,7 @@ export function networkMatch({
     for (const [id, target] of m.shots) {
       const a = byID.get(id),
         b = byID.get(target);
-      if (a && b) fx.launch(a, b, 0);
+      if (a && b) replayShot(a, b, m.t, fx);
     }
     if (m.tip) tip(m.tip);
     if (m.result) {
@@ -195,6 +200,9 @@ export function networkMatch({
   if (socket.readyState === 1) send({ type: "loaded" });
   else socket.onclose();
   return {
+    loss(u) {
+      losses.push(u);
+    },
     shot(a, b) {
       if (a.netId && b.netId) shots.push([a.netId, b.netId]);
     },
@@ -219,6 +227,7 @@ export function networkMatch({
       for (let s = 1; s < players.length; s++)
         if (players[s].human) frame(s, now);
       shots = [];
+      losses.length = 0;
       if (ended) done = true;
     },
   };

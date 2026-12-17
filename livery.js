@@ -3,7 +3,7 @@ import { flag } from "./faction-menu.js";
 import { nations } from "./nations.js";
 import { human, air, naval, building } from "./rules.js";
 
-// Artistic, low-visibility paint schemes, not official paint specifications.
+// Artistic field paint schemes, not official paint specifications.
 // Fixed to the nation; never indexed by player seat or team.
 const finishes = [
   ["林地数码", 0x657858, 0x304d45, 0xb3b28a],
@@ -85,14 +85,15 @@ function hoist(g, k, f) {
   const root = g.getObjectByName("structure") || g;
   const span = k === 3 ? 1.72 : k === 11 || (k >= 44 && k <= 46) ? 0.94 : 1.24;
   const radius = k === 3 ? 2.51 : k === 11 ? 1.09 : 1.75;
-  const h = k === 3 ? 5.36 : k === 11 ? 3.38 : 3.76;
+  const h = k === 3 ? 5.36 : k === 9 ? 4.18 : k === 11 ? 3.38 : 3.76;
   const post = new T.Mesh(pole, staff);
   post.name = "mast";
   post.scale.y = h;
-  post.position.set(-radius, h / 2, radius);
+  const poleX = k === 9 ? -0.67 : -radius;
+  post.position.set(poleX, h / 2, k === 9 ? 1.97 : radius);
   const ensign = new T.Mesh(fabric, cloth[f]);
   ensign.name = "nationalFlag";
-  ensign.position.set(-radius + span * 0.5, h - 0.355 * span, radius);
+  ensign.position.set(poleX + span * 0.5, h - 0.355 * span, post.position.z);
   ensign.scale.setScalar(span);
   root.add(post, ensign);
 }
@@ -171,7 +172,7 @@ function painted(mat, f, category) {
   const m = mat.clone();
   const [, base, shade, light] = finishes[f];
   const tone = new T.Color(base);
-  if (category === 2) tone.lerp(new T.Color(0x73838c), 0.64);
+  if (category === 2) tone.lerp(new T.Color(0x73838c), 0.43);
   m.customProgramCacheKey = () => "livery-" + mat.id;
   m.onBeforeCompile = (s, r) => {
     mat.onBeforeCompile(s, r);
@@ -189,9 +190,10 @@ function painted(mat, f, category) {
       );
     s.fragmentShader =
       "varying vec3 panel;uniform vec3 fieldTone,shadowTone,dustTone,scheme;\n" +
-      s.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
+      s.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
     float lum=dot(vColor.rgb,vec3(.3,.56,.14));
     float neutral=1.-smoothstep(.15,.32,max(vColor.r,max(vColor.g,vColor.b))-min(vColor.r,min(vColor.g,vColor.b)));
     float coverage=smoothstep(.026,.076,lum)*(1.-smoothstep(.38,.68,lum))*neutral;
@@ -201,10 +203,22 @@ function painted(mat, f, category) {
     float amount=scheme.x<.5?.24:scheme.x>1.5&&scheme.x<2.5?.18:.84;
     vec3 dye=mix(fieldTone,shadowTone,amount*smoothstep(.24,.46,wave));
     dye=mix(dye,dustTone,amount*.53*(1.-smoothstep(-1.05,-.89,wave)));
-    float strength=scheme.x<.5?.46:scheme.x>2.5?.37:.65;
+    float strength=scheme.x<.5?.56:scheme.x>2.5?.48:.75;
     diffuseColor.rgb=mix(diffuseColor.rgb,dye*clamp(.4+lum*2.65,.48,1.31),coverage*strength);
+    // Protect highlights, deepen recesses and restore colour under the cool sky.
+    float luma=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+    vec3 vivid=mix(vec3(luma),diffuseColor.rgb,1.54);
+    diffuseColor.rgb=clamp(vivid*(.87+.45*smoothstep(.02,.35,luma)),.004,1.);
   `,
-      );
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `
+        float yLit=dot(outgoingLight,vec3(.2126,.7152,.0722));
+        outgoingLight=max(vec3(0.),mix(vec3(yLit),outgoingLight,1.17));
+        #include <opaque_fragment>
+      `,
+        );
   };
   cache.set(key, m);
   return m;

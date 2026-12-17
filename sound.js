@@ -1,3 +1,4 @@
+import { battleSounds, cueGap } from "./battle-sounds.js";
 import { soundtrack } from "./music.js";
 import replies from "./audio/replies.json";
 import speech from "./audio/command.json";
@@ -52,6 +53,7 @@ export function createAudio(audio = new AudioContext()) {
   let volume = 0.67;
   const bank = {};
   foleyBank(audio, bank);
+  battleSounds(audio, bank);
   let commandReady,
     speechReady,
     request = 0;
@@ -311,22 +313,50 @@ export function createAudio(audio = new AudioContext()) {
       let volume = scale * Math.min(1, 1.25 / (1 + distance * distance));
       if (volume < 0.038 || muted || voices >= (type === "destroy" ? 42 : 35))
         return;
-      if (type === "shot" || type === "destroy")
+      if (
+        type === "shot" ||
+        type === "destroy" ||
+        type === "broadside" ||
+        type === "bombHit" ||
+        type === "boost"
+      )
         score.contact(type === "destroy" ? 0.47 : 0.26);
-      const delay = {
-        shot: 0.062,
-        impact: 0.075,
-        destroy: 0.11,
-        support: 0.66,
-        load: 0.54,
-        foundation: 0.26,
-        latch: 0.24,
-      }[type];
+      const delay =
+        cueGap[type] ??
+        {
+          shot: 0.062,
+          impact: 0.075,
+          destroy: 0.11,
+          support: 0.66,
+          load: 0.54,
+          foundation: 0.26,
+          latch: 0.24,
+        }[type];
       if (!admit(type + "-" + k + "-" + Math.round(pan), delay)) return;
       let rate = 0.91 + Math.random() * 0.16,
         cutoff = 8600 / (1 + 2 * distance * distance);
       const snd = (id, g, r, d = 0) =>
         play(id, g * volume, r * rate, pan, d, cutoff);
+      if (type === "cry") {
+        snd("cry" + Math.floor(Math.random() * 3), 0.67, 1);
+        snd("gravel", 0.26, 0.66, 0.31);
+        return;
+      }
+      if (type in cueGap) {
+        snd(
+          type,
+          {
+            whistle: 0.38,
+            jet: 0.56,
+            fall: 0.6,
+            broadside: 0.84,
+            hull: 0.71,
+            splash: 0.55,
+          }[type] ?? 0.69,
+          1,
+        );
+        return;
+      }
       if (type === "destroy") {
         snd("rumble", 0.98, 0.78);
         snd("b1", 0.77, 0.48);
