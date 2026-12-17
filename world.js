@@ -1,5 +1,5 @@
 import * as T from "three";
-import { awareness } from "./perception.js";
+import { sightRange, scanRange } from "./recon.js";
 export function water(scene, X, Z, coast) {
   const surface = new T.PlaneGeometry(2 * X, 1, 2 * X, 1);
   const pos = surface.attributes.position;
@@ -54,8 +54,7 @@ export function sight(X, Z, allied, explored = false) {
   let eyes = [],
     last = -1;
   function radius(k) {
-    const sight = k === 3 ? 15 : k === 11 ? 14 : k === 22 ? 16 : awareness[k];
-    return sight * (X > 300 ? 2.35 : X > 80 ? 1.48 : 1);
+    return sightRange(X, k);
   }
   function hole(ctx, x, y, r) {
     const g = ctx.createRadialGradient(
@@ -143,10 +142,10 @@ export function sight(X, Z, allied, explored = false) {
     update,
     draw,
     scans,
-    scan(pos, until) {
+    scan(pos, until, vision = scanRange(X)) {
       scans.push({
         pos: pos.clone(),
-        vision: X > 300 ? 90 : X > 80 ? 46 : 19,
+        vision,
         until,
       });
       last = -1;

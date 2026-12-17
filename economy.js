@@ -10,7 +10,17 @@ const nearest = (items, p) =>
       !a || p.distanceToSquared(b.pos) < p.distanceToSquared(a.pos) ? b : a,
     null,
   );
-export function economy({ nodes, allied, move, tip, pay, units, time, free }) {
+export function economy({
+  nodes,
+  allied,
+  move,
+  tip,
+  pay,
+  units,
+  time,
+  free,
+  known = (u, n) => u.s || n.known,
+}) {
   function release(u) {
     if (u.cell?.worker === u) u.cell.worker = null;
     u.cell = null;
@@ -30,7 +40,7 @@ export function economy({ nodes, allied, move, tip, pay, units, time, free }) {
     u.deposit = null;
     u.returning = false;
     let n = nearest(
-      nodes.filter((n) => n.known && n.distance(p) < 1.8),
+      nodes.filter((n) => known(u, n) && n.distance(p) < 1.8),
       p,
     );
     const shop = units().find(
@@ -103,7 +113,7 @@ export function economy({ nodes, allied, move, tip, pay, units, time, free }) {
         const options = nodes.filter(
           (n) =>
             n.stock > 0.001 &&
-            (u.s || n.known) &&
+            known(u, n) &&
             n !== u.defer &&
             n.cells.some(available),
         );
@@ -113,7 +123,7 @@ export function economy({ nodes, allied, move, tip, pay, units, time, free }) {
       u.deposit = n;
       if (!n) {
         u.returning = u.cargo > 0;
-        u.state = nodes.some((n) => n.known && (n.growth || n.nextGrowth))
+        u.state = nodes.some((n) => known(u, n) && (n.growth || n.nextGrowth))
           ? "等待矿石再生"
           : "等待可采矿区";
         return;

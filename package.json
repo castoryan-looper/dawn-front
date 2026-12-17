@@ -1,6 +1,6 @@
 {
   "name": "dawn",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
@@ -22,14 +22,19 @@
     "test:balance": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON balance-test.mjs",
     "test:terrain": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON terrain-test.mjs",
     "test:operations": "node operations-test.cjs",
-    "test:livery": "node livery-test.cjs"
+    "test:livery": "node livery-test.cjs",
+    "lan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan.cjs",
+    "test:lan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-relay-test.cjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-test.cjs",
+    "test:recon": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON recon-test.cjs",
+    "test:lan-teams": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-team-test.cjs"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "dependencies": {
     "esbuild": "^0.25.5",
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "ws": "^8.23.3"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0"

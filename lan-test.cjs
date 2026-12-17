@@ -1,0 +1,146 @@
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const { serve } = require("./lan.cjs");
+const { once } = require("node:events");
+async function test() {
+  const local = process.env.LAN_TEST_URL;
+  const server = local ? null : serve(0, true);
+  if (server) await once(server, "listening");
+  const base = local || "http://127.0.0.1:" + server.address().port + "/";
+  const browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL || "chrome",
+    args: [
+      "--enable-unsafe-swiftshader",
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--no-proxy-server",
+    ],
+  });
+  const errors = [];
+  let packet;
+  async function peer(url, name) {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(65000);
+    page.on("pageerror", (e) => {
+      if (errors.length < 5) console.log(name, e.message.slice(0, 180));
+      errors.push(e.message);
+    });
+    page.on("websocket", (socket) =>
+      socket.on("framereceived", ({ payload }) => {
+        const m = JSON.parse(payload);
+        if (m.type === "frame") packet = m;
+      }),
+    );
+    await page.goto(url);
+    if (name === "北辰") {
+      await page.locator("#lanRoom .close").click();
+      await page.click("#network");
+      await page.click("#openLan");
+    }
+    await page.fill("#lanName", name);
+    return page;
+  }
+  try {
+    const h = await peer(base + "#lan", "北辰");
+    await h.click("#lanCreate");
+    await h.waitForSelector("#lanUrl");
+    await h.selectOption("#lanMap", "0");
+    await h.waitForFunction(
+      () => document.getElementById("lanCPU").value === "0",
+    );
+    await h.selectOption("#lanMap", "6");
+    await h.waitForFunction(
+      () => !document.querySelector("#lanCPU option[value='1']").disabled,
+    );
+    await h.selectOption("#lanCPU", "1");
+    await h.waitForSelector("#lanRows>div:nth-child(2)");
+    const code = (await h.inputValue("#lanUrl")).split("#")[1];
+    const g = await peer(
+      (process.env.LAN_GUEST_URL || base) + "#" + code,
+      "海风",
+    );
+    await g.click("#lanJoin");
+    await g.waitForSelector("#lanRows>div:nth-child(3)");
+    await g.locator("#lanRows .mine select").first().selectOption("6");
+    await h.waitForFunction(
+      () => document.querySelectorAll("#lanRows select")[2].value === "6",
+    );
+    await g.click("#lanReady");
+    await h.waitForSelector("#lanReady:enabled");
+    if (local)
+      await h
+        .locator("#lanRoom")
+        .screenshot({ path: "../../work/lan-room.png" });
+    console.log("Coop lobby ready");
+    await h.click("#lanReady");
+    for (const page of [h, g])
+      await page.waitForSelector("body.networked", { state: "attached" });
+    await g.waitForFunction(
+      () => document.querySelector("#time").innerText !== "00:00",
+    );
+    assert(
+      packet?.rows.some((row) => row[2] === 0) &&
+        packet.rows.some((row) => row[2] === 1),
+    );
+    assert(!packet.rows.some((row) => row[2] === 2), "unseen enemy leaked");
+    console.log(
+      "Shared vision",
+      packet.rows.length,
+      await g.innerText("#name"),
+    );
+    await g.keyboard.press("d");
+    await g.waitForSelector('#build [data-k="12"]:enabled');
+    await g.click('#build [data-k="12"]');
+    await g.waitForSelector("#job");
+    assert.equal(await h.isVisible("#job"), false);
+    await h.keyboard.press("d");
+    await h.waitForSelector('#build [data-k="12"]:enabled');
+    await g.keyboard.press("v");
+    await g.click("#map", { position: { x: 100, y: 52 } });
+    await g.waitForSelector("#survey:disabled");
+    assert(packet.scans.length > 0);
+    console.log("MCVs deployed; independent construction and recon", packet.t);
+    if (local) await g.screenshot({ path: "../../work/lan-field.png" });
+    await g.waitForFunction(() =>
+      document.querySelector("#job").textContent.includes("点击部署"),
+    );
+    await g.click("#job");
+    const field = g.locator("body>canvas").first(),
+      box = await field.boundingBox();
+    for (const [x, y] of [
+      [0.55, 0.58],
+      [0.56, 0.42],
+      [0.42, 0.32],
+      [0.34, 0.56],
+      [0.51, 0.33],
+      [0.36, 0.41],
+    ]) {
+      await g.mouse.click(box.x + x * box.width, box.y + y * box.height);
+      await g.waitForTimeout(600);
+      if (!(await g.isVisible("#job"))) break;
+    }
+    await g.waitForSelector("#job", { state: "hidden", timeout: 9000 });
+    assert(packet.rows.some((r) => r[2] === 1 && r[1] === 12));
+    await g.keyboard.press("f");
+    await g.click("#map", { button: "right", position: { x: 101, y: 53 } });
+    await g.waitForTimeout(1700);
+    assert(
+      packet.rows.some((r) => r[2] === 1 && r[12] != null),
+      "guest movement",
+    );
+    await h.close();
+    await g.waitForSelector('#msg[data-state="disconnected"]');
+    assert.deepEqual(errors, []);
+    console.log("Guest power plant, movement and disconnect OK");
+  } finally {
+    await browser.close();
+    server?.close();
+  }
+}
+test().catch((e) => {
+  console.error(e.message.slice(0, 700));
+  process.exitCode = 1;
+});

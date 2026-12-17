@@ -142,6 +142,7 @@ export function front(el, { settings, launch, factions, getAudio }) {
     sessionStorage.removeItem("dawn.return");
   } catch {}
   if (
+    location.hash.startsWith("#lan") ||
     !settings.opening ||
     returning ||
     matchMedia("(prefers-reduced-motion: reduce)").matches

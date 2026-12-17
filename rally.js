@@ -7,6 +7,7 @@ export function rallyOrders({
   beep,
   project,
   marker,
+  onSet,
   config,
   V,
   fog,
@@ -96,6 +97,7 @@ export function rallyOrders({
     }
     origin.rally = p.clone();
     origin.manualRally = true;
+    onSet?.(origin, p);
     flash = performance.now() + 3100;
     marker(p);
     beep(830);
@@ -116,7 +118,7 @@ export function rallyOrders({
     return open(active) ? active : null;
   }
   function send(b, u) {
-    if (u.s) return;
+    if (u.s && !b.rally) return;
     if (!b.rally || (!b.manualRally && !accepts(b, b.rally))) seed(b);
     if (!b.rally) return;
     const spot = b.rally;

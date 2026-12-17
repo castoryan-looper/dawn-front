@@ -258,8 +258,23 @@ export function publicSites({
     income,
     step,
     draw,
-    airdrop(p, now) {
-      return drop({ s: 0, pos: p }, now);
+    sync(rows, local) {
+      rows.forEach((row, i) => {
+        if (!row) return;
+        const a = all[i],
+          s = local(row[0]);
+        if (a.s !== s) a.rally = null;
+        a.s = a.last = s;
+        a.captor = local(row[1]);
+        a.progress = row[2];
+        a.next = row[3];
+        a.known = true;
+        a.group.visible = true;
+        a.cloth.material = s < 0 ? a.neutral : banner(sides[s]);
+      });
+    },
+    airdrop(p, now, s = 0) {
+      return drop({ s, pos: p }, now);
     },
   };
 }

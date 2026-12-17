@@ -1,0 +1,154 @@
+#openLan,
+#lanRoom .primary {
+  background: linear-gradient(115deg, #f2c477, #dca351);
+  color: #181911;
+  border-color: #fcd58c;
+}
+#openLan {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  margin-bottom: 10px;
+}
+#openLan span {
+  font: 24px var(--display);
+}
+#openLan b {
+  font: 16px var(--numbers);
+  padding-left: 12px;
+}
+#openLan small {
+  font: 14px var(--display);
+}
+#lanRoom {
+  width: min(675px, 95vw);
+  max-height: 94vh;
+  overflow: auto;
+}
+#lanRoom section {
+  padding: clamp(14px, 3vh, 26px);
+  font-size: 15px;
+  color: #e2e6d4;
+}
+#lanRoom h3 {
+  font: 24px var(--display);
+  margin: 0;
+}
+#lanRoom p {
+  line-height: 1.55;
+  color: #bcc8b7;
+  font-size: 14px;
+  margin: 0;
+}
+#lanRoom :is(input, select) {
+  width: 100%;
+  background: #171c17;
+  border: 1px solid #626650;
+  color: #f4efdc;
+  padding: 8px 10px;
+  font: 16px var(--display);
+  min-width: 0;
+}
+#lanRoom :is(button:not(.close), a) {
+  padding: 10px 15px;
+  font: 18px var(--display);
+  white-space: nowrap;
+}
+#lanRoom a {
+  display: block;
+  color: var(--amber);
+  padding-left: 0;
+  margin-top: 10px;
+}
+#lanRoom .lanSplit {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 12px;
+  margin: 15px 0;
+}
+#lanRoom article {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 14px;
+  border: 1px solid #444d3b;
+  padding: 16px;
+  background: #2c34294d;
+  align-items: center;
+}
+#lanRoom label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+#lanRoom :is(.invite, .lanActions) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+#lanRoom .lanActions {
+  margin-top: 16px;
+}
+#lanUrl {
+  font:
+    14px Consolas,
+    monospace !important;
+}
+#lanRoom #lanStatus {
+  color: #ffcc81;
+  margin-top: 10px;
+}
+#lanRoom #lanStatus:empty {
+  display: none;
+}
+#lanRows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px minmax(90px, 1fr) 82px 56px;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid #3c4537;
+  padding: 5px 4px;
+}
+#lanRows > div.mine {
+  background: #ecbb5d17;
+  border-left: 3px solid var(--amber);
+}
+#lanRows span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lanRows small {
+  text-align: center;
+  color: #edbd74;
+}
+#lanRows small.ready {
+  color: #98d9ae;
+}
+#lanRoom #lanRows select {
+  font-size: 15px;
+  padding: 6px;
+}
+#survey {
+  width: 100%;
+  font: 14px var(--display);
+  color: #abe2cb;
+  border: 1px solid #485e51;
+  background: #223429;
+  margin-top: 3px;
+  min-height: 24px;
+}
+#survey.aim {
+  color: #f2c477;
+  border-color: currentColor;
+}
+@media (max-width: 540px) {
+  #lanRoom .lanSplit {
+    grid-template-columns: 1fr;
+  }
+  #lanRows > div {
+    grid-template-columns: minmax(0, 1fr) 22px 90px 62px 50px;
+    gap: 3px;
+  }
+}

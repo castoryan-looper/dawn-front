@@ -32,7 +32,16 @@ export function preset(slots, n, mode) {
               : 1;
   }
 }
-export function setupRoster(el, players, factions, bases, flag, focus, report) {
+export function setupRoster(
+  el,
+  players,
+  factions,
+  bases,
+  flag,
+  focus,
+  report,
+  remaining,
+) {
   const board = el("squads"),
     friends = alliesOf(players);
   const order = players
@@ -44,13 +53,14 @@ export function setupRoster(el, players, factions, bases, flag, focus, report) {
       const item = document.createElement("button");
       item.className = friends(i, 0) ? "friendly" : "rival";
       const me = i === 0,
-        alive = bases[i].h > 0;
+        alive = remaining ? remaining[i] > 0 : bases[i].h > 0;
       item.textContent =
         (me ? "我方" : friends(0, i) ? "盟友" : "对手") +
         "　" +
         teamLabel(players[i].group) +
         "　" +
-        factions[players[i].side].name;
+        factions[players[i].side].name +
+        (players[i].human ? " · " + players[i].name : "");
       item.prepend(flag(players[i].side));
       const state = document.createElement("small");
       state.textContent = !alive

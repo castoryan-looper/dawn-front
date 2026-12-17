@@ -53,11 +53,11 @@ export function showSignal(el, end, paused) {
     victory: "VICTORY",
     disconnected: "LINK LOST",
     defeat: "DEFEAT",
-    pause: document.body.classList.contains("dueling") ? "LIVE" : "PAUSED",
+    pause: document.body.matches(".dueling, .networked") ? "LIVE" : "PAUSED",
   }[state];
   el("signalTitle").textContent =
     end ||
-    (document.body.classList.contains("dueling") ? "对战进行中" : "战斗暂停");
+    (document.body.matches(".dueling, .networked") ? "对战进行中" : "战斗暂停");
   el("signalBrief").textContent =
     el("name").textContent + "　 ·　" + el("time").textContent;
   el("signalAction").textContent = end ? "返回主菜单" : "继续战斗　P";

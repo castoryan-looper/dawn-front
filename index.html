@@ -18,7 +18,7 @@
           <button id="campaign">
             <i></i>单机任务<small>OPERATIONS</small>
           </button>
-          <button id="network"><i></i>联网对战<small>VERSUS</small></button>
+          <button id="network"><i></i>联网对战<small>LAN 2–8</small></button>
           <button id="hubSettings">
             <i></i>游戏设置<small>OPTIONS</small>
           </button>
@@ -29,7 +29,7 @@
           <button id="hubMusic" aria-pressed="false" aria-label="背景音乐" title="破晓前夜">播放音乐</button>
         </footer>
       </section>
-      <small class="release">V 0.13.0</small>
+      <small class="release">V 0.14.0</small>
       <main hidden id="skirmishLobby">
         <div id="brand">
           <h1>破晓战线</h1>
@@ -290,13 +290,41 @@
       </div>
       <div id="sorties"></div>
     </dialog>
+    <dialog id="lanRoom" aria-label="局域网组队">
+      <div class="sheetTitle"><strong>局域网组队</strong><small id="lanNumber">LAN　/　2–8</small><button class="close" aria-label="离开房间"></button></div>
+      <section>
+        <div id="lanHelp" hidden>
+          <h3>在房主电脑启动局域网服务</h3>
+          <p>在游戏目录双击 start-lan.cmd，或运行 npm run lan。保持服务窗口开启。其他玩家通过房主分享的局域网链接加入。</p>
+          <a href="http://127.0.0.1:4174/#lan">进入本机大厅　›</a>
+        </div>
+        <div id="lanEntry" hidden>
+          <label>指挥官代号<input id="lanName" maxlength="12" placeholder="输入昵称" autocomplete="off"></label>
+          <div class="lanSplit">
+            <article><h3>创建战局</h3><p>选地图、配置电脑并邀请队友。共用视野，各自经营基地。</p><button id="lanCreate" class="primary">创建房间</button></article>
+            <article><h3>加入战局</h3><input id="lanCode" inputmode="numeric" maxlength="6" aria-label="六位房号" placeholder="输入六位房号"><button id="lanJoin">加入房间</button></article>
+          </div>
+        </div>
+        <div id="lanWaiting" hidden>
+          <div class="invite"><input id="lanUrl" aria-label="邀请链接" readonly><button id="lanCopy">复制邀请链接</button></div>
+          <div class="lanSplit">
+            <label>战场<select id="lanMap"></select></label>
+            <label>电脑席位<select id="lanCPU"></select></label>
+          </div>
+          <div id="lanRows"></div>
+          <div class="lanActions"><p id="lanRules"></p><button class="primary" id="lanReady">准备</button></div>
+        </div>
+        <p id="lanStatus" role="status"></p>
+      </section>
+    </dialog>
     <dialog id="linkRoom" aria-label="联网对战">
       <div class="sheetTitle">
-        <strong>联网对战</strong><small>LAN　/　1 V 1</small
+        <strong>联网对战</strong><small>LAN　/　2–8</small
         ><button class="close" aria-label="返回"></button>
       </div>
       <section>
-        <h3>松岭前线　 /　 双人对决</h3>
+        <button id="openLan"><span>局域网组队 <b>2–8 人</b></span><small>基地建设　 /　 合作打电脑　 /　 分队对战　 ›</small></button>
+        <h3>双人直连　 /　 松岭前线</h3>
         <p>
           同一局域网的两位指挥官各领一支固定编队。摧毁对方全部建筑即可获胜。本模式没有生产和增援。
         </p>
@@ -382,7 +410,7 @@
             原地警戒，<kbd>Q</kbd> 施放技能。闲置时自动迎击。
           </p>
           <p>
-            按 N 展开小地图，滚轮缩放。击毁敌人按造价获得积分，晋升提高火力和生存能力。单选部队可查看脚下地形、移速和承伤变化，以及感知圈。轮式车辆走公路更快，步兵可以借林地掩护。选中雷达站按 Q 侦察 15 秒，选中机场按 Q 向可见陆地空降 4 名步兵。
+            按 N 展开小地图，滚轮缩放。中型和巨型地图按 V 后左键选点侦察 10 秒，冷却 35 秒。金圈标出全部候选出生区，空心红菱形是上次看到的敌方指挥部。长途移动自动提速，接敌或接近终点时恢复常速。击毁敌人按造价获得积分，晋升提高火力和生存能力。单选部队可查看脚下地形、移速和承伤变化，以及感知圈。轮式车辆走公路更快，步兵可以借林地掩护。选中雷达站按 Q 侦察 15 秒，选中机场按 Q 向可见陆地空降 4 名步兵。
           </p>
         </section>
         <section>
@@ -532,7 +560,7 @@
           aria-label="战术地图"
           width="824"
           height="504"
-          title="滚轮缩放 · 左键拖动定位 · 右键下令"
+          title="滚轮缩放 · 左键拖动定位 · 右键下令 · 空心红菱形为敌方指挥部旧址"
         ></canvas>
         <div class="radarTools">
           <button id="radarLess" aria-label="缩小小地图">−</button>
@@ -540,6 +568,7 @@
           <button id="radarMore" aria-label="放大小地图">+</button>
           <button id="radarWide" aria-expanded="false">展开 N</button>
         </div>
+        <button id="survey" hidden title="按 V 后，在战场或小地图左键选点侦察，右键取消">战区侦察 V</button>
         <div class="radarLegend"><span>● 我方</span><span>● 友军</span><span>● 敌军</span>　◈ 基地　■ 建筑　◆ 矿区　□ 视野</div>
       </div>
       <small id="hp"></small>
