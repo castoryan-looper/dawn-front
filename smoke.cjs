@@ -25,8 +25,11 @@ async function main() {
       const decode = AudioContext.prototype.decodeAudioData;
       AudioContext.prototype.decodeAudioData = function (...args) {
         return decode.apply(this, args).then((b) => {
-          clips.add(b);
-          window.observed.decoded++;
+          // Stereo soundtrack loops are independent from the eight mono files.
+          if (b.numberOfChannels === 1) {
+            clips.add(b);
+            window.observed.decoded++;
+          }
           return b;
         });
       };
@@ -41,7 +44,8 @@ async function main() {
       const play = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
         if (clips.has(this.buffer)) window.observed.voices++;
-        if (this.buffer?.duration > 60) window.observed.radio = true;
+        if (clips.has(this.buffer) && this.buffer.duration > 60)
+          window.observed.radio = true;
         return play.apply(this, args);
       };
       window.peak = () => {

@@ -5,8 +5,14 @@ const code = require("esbuild").buildSync({
   minify: true,
   define: {
     __MAPS__: require("./maps/read.cjs"),
-    __AUDIO__: JSON.stringify(
-      Object.fromEntries(
+    __AUDIO__: JSON.stringify({
+      music: Object.fromEntries(
+        ["overture", "march", "surge"].map((name) => [
+          name,
+          fs.readFileSync("audio/" + name + ".ogg").toString("base64"),
+        ]),
+      ),
+      ...Object.fromEntries(
         fs
           .readdirSync("audio")
           .filter((n) => n.endsWith(".wav"))
@@ -15,7 +21,7 @@ const code = require("esbuild").buildSync({
             fs.readFileSync("audio/" + n).toString("base64"),
           ]),
       ),
-    ),
+    }),
   },
   write: false,
 }).outputFiles[0].text;

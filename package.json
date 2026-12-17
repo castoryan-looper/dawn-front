@@ -1,6 +1,6 @@
 {
   "name": "dawn",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
@@ -17,7 +17,8 @@
     "test:islands": "node island-test.cjs",
     "test:teams": "node team-test.cjs",
     "test:radio": "node radio-test.cjs",
-    "test:motion": "node motion-test.cjs"
+    "test:motion": "node motion-test.cjs",
+    "test:music": "node music-test.cjs"
   },
   "keywords": [],
   "author": "",

@@ -172,6 +172,7 @@ async function run() {
     await page.uncheck("#shadows");
     await page.uncheck("#edge");
     await page.locator("#effects").press("Home");
+    await page.locator("#music").press("ArrowRight");
     await page.locator("#master").press("ArrowLeft");
     await page.locator("#radio").press("ArrowLeft");
     assert.equal(
@@ -203,6 +204,7 @@ async function run() {
     for (const [id, value] of Object.entries({
       master: "79",
       radio: "99",
+      music: "46",
       effects: "0",
       resolution: "0.7",
     }))

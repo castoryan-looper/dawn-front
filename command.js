@@ -9,6 +9,7 @@ const defaults = {
   master: 80,
   effects: 100,
   radio: 100,
+  music: 45,
   resolution: "1",
   shadows: true,
   edge: true,
@@ -70,7 +71,7 @@ export function controls(el, audio, applyVideo) {
     if (field.type === "range")
       field.onchange = () => {
         if (id === "radio") audio.acknowledge([{ k: 0 }]);
-        else audio.ui(740);
+        else if (id !== "music") audio.ui(740);
       };
   }
   el("defaults").onclick = () => {

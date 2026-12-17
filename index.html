@@ -26,9 +26,10 @@
         <footer>
           <button id="hubArsenal">装备图鉴</button
           ><button id="hubGuide">操作指南</button>
+          <button id="hubMusic" aria-pressed="false" aria-label="背景音乐" title="破晓前夜">播放音乐</button>
         </footer>
       </section>
-      <small class="release">V 0.11.0</small>
+      <small class="release">V 0.11.1</small>
       <main hidden id="skirmishLobby">
         <div id="brand">
           <h1>破晓战线</h1>
@@ -655,6 +656,11 @@
         <label
           >部队语音<input type="range" id="radio" min="0" max="100" /><output
             for="radio"
+          ></output
+        ></label>
+        <label
+          >背景音乐<input type="range" id="music" min="0" max="100" /><output
+            for="music"
           ></output
         ></label>
         <h3>画面与操作</h3>

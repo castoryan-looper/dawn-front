@@ -67,10 +67,16 @@ const skirmish = setupSkirmish(el);
 setupMaps(el, lobby, skirmish.setMap);
 briefing(el);
 gallery(factions);
-let engine, settings;
+let engine, settings, context;
+const musicButton = el("hubMusic");
+function musicStatus(value) {
+  const active = value > 0 && context?.state === "running";
+  musicButton.setAttribute("aria-pressed", String(active));
+  musicButton.textContent = active ? "关闭音乐" : "播放音乐";
+}
 function getAudio() {
   if (!engine) {
-    engine = createAudio();
+    engine = createAudio(context);
     engine.mix(settings);
   }
   engine.resume();
@@ -79,12 +85,41 @@ function getAudio() {
 settings = controls(
   el,
   {
-    mix: (values) => engine?.mix(values),
+    mix: (values) => {
+      engine?.mix(values);
+      musicStatus(values.music);
+    },
     ui: (pitch) => getAudio().ui(pitch),
     acknowledge: (...args) => getAudio().acknowledge(...args),
   },
   () => window.onresize?.(),
 );
+// A browser may permit playback immediately, or require a trusted gesture.
+// Delay decoding the audio library until the context can actually run.
+if (window.AudioContext) {
+  context = new AudioContext();
+  const wake = (e) => {
+    if (e.target === musicButton || e.repeat) return;
+    if (context.state !== "running" || !engine) getAudio();
+  };
+  for (const type of ["pointerdown", "keydown", "click"])
+    window.addEventListener(type, wake, true);
+  const ready = () => {
+    if (context.state === "running" && !engine && settings.music) getAudio();
+    musicStatus(settings.music);
+  };
+  context.addEventListener("statechange", ready);
+  ready();
+}
+let previousMusic = settings.music || 45;
+musicButton.onclick = () => {
+  const enabled = musicButton.getAttribute("aria-pressed") === "true";
+  const slider = el("music");
+  if (enabled) previousMusic = settings.music;
+  slider.value = enabled ? 0 : settings.music || previousMusic;
+  slider.oninput();
+  getAudio();
+};
 front(el, { settings, factions, launch, getAudio });
 el("go").onclick = () => launch(el("region").selectedIndex, lobby.snapshot());
 async function launch(mapId, players, mission = null, duel = null) {
@@ -97,6 +132,7 @@ async function launch(mapId, players, mission = null, duel = null) {
   el("menu").inert = true;
   el("go").textContent = "正在载入战区…";
   const sound = getAudio();
+  sound.scene("battle");
   const terrain = new Image();
   terrain.src = "terrain.png";
   await terrain.decode();
@@ -2209,6 +2245,7 @@ function run(region, players, terrain, sound, mission, duel, rules) {
   $("pause").onclick = () => {
     if (end) return;
     paused = !paused;
+    sound.scene(paused ? "pause" : "battle");
     keys = {};
     camera.reset();
     clear();
@@ -2744,6 +2781,7 @@ function run(region, players, terrain, sound, mission, duel, rules) {
           hostiles.filter((b) => !b.eliminated).length +
           "/" +
           hostiles.length);
+    if (end) sound.scene("end");
     if (end && end !== "连接中断" && !$("msg").dataset.state)
       speak([], end === "行动胜利" ? "victory" : "defeat", 5);
     showSignal($, end, paused);

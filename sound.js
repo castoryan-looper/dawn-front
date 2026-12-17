@@ -1,9 +1,10 @@
+import { soundtrack } from "./music.js";
 import replies from "./audio/replies.json";
 import speech from "./audio/command.json";
 import offsets from "./audio/offsets.json";
 import { calls, strikes, assist, hitSounds, foleyBank } from "./voices.js";
 // Effects are mixed locally. The samples are embedded by build.cjs.
-const library = __AUDIO__;
+const { music, ...library } = __AUDIO__;
 // Share mechanical sounds. Each advanced crew has its own voice lines.
 const crew = {
   33: 5,
@@ -18,8 +19,7 @@ const crew = {
   42: 14,
   43: 4,
 };
-export function createAudio() {
-  const audio = new AudioContext();
+export function createAudio(audio = new AudioContext()) {
   let master = audio.createGain(),
     compressor = audio.createDynamicsCompressor();
   master.gain.value = 0.67;
@@ -42,6 +42,7 @@ export function createAudio() {
   rolloff.Q.value = 0.5;
   battleBus.connect(warmth).connect(rolloff).connect(duck).connect(master);
   radioBus.connect(master);
+  const score = soundtrack(audio, duck, music);
   let volume = 0.67;
   const bank = {};
   foleyBank(audio, bank);
@@ -147,7 +148,9 @@ export function createAudio() {
     return true;
   }
   return {
+    scene: score.scene,
     mix(values) {
+      score.mix(values.music);
       volume = values.master * 0.008375;
       master.gain.setTargetAtTime(muted ? 0 : volume, audio.currentTime, 0.014);
       battleBus.gain.setTargetAtTime(
@@ -292,6 +295,8 @@ export function createAudio() {
       let volume = scale * Math.min(1, 1.25 / (1 + distance * distance));
       if (volume < 0.038 || muted || voices >= (type === "destroy" ? 42 : 35))
         return;
+      if (type === "shot" || type === "destroy")
+        score.contact(type === "destroy" ? 0.47 : 0.26);
       const delay = {
         shot: 0.062,
         impact: 0.075,

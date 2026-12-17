@@ -116,6 +116,12 @@
   background: currentColor;
   mask: url("icons/book-open.svg") center/contain no-repeat;
 }
+#mainHub footer #hubMusic:before {
+  mask-image: url("icons/audio-lines.svg");
+}
+#mainHub footer #hubMusic[aria-pressed="true"]:before {
+  background: var(--signal);
+}
 #mainHub footer #hubArsenal:before {
   mask-image: url("icons/crosshair.svg");
 }
