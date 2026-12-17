@@ -1,5 +1,7 @@
 import { cardInfo, targetClasses, bodyType } from "./balance.js";
 import { flag } from "./faction-menu.js";
+import { units as specialists } from "./reinforcements.js";
+import { doctrine } from "./doctrine.js";
 import { building, air, human, height, requirements } from "./rules.js";
 import * as T from "three";
 import { designation, role, catalog } from "./roster.js";
@@ -21,7 +23,7 @@ export function gallery(teams) {
     tilt = 0.47,
     drag = null,
     kind = 0;
-  for (let team of teams) switcher.add(new Option(team[0]));
+  for (let team of teams) switcher.add(new Option(team.name));
   function init() {
     renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -51,7 +53,7 @@ export function gallery(teams) {
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
-    let grid = new T.GridHelper(36, 72, 0x668393, 0x58707b);
+    let grid = new T.GridHelper(36, 72, 0xe2965a, 0x959987);
     grid.material.transparent = true;
     grid.material.opacity = 0.26;
     scene.add(floor, grid);
@@ -64,21 +66,31 @@ export function gallery(teams) {
     if (!w || !h) return;
     let focus = kind === 3 ? 1.61 : height(kind) - 0.24,
       scale =
-        ((kind === 3 || kind === 26 || kind === 18
-          ? 4.84
-          : kind === 20
-            ? 1.69
-            : building(kind)
-              ? 3.15
-              : kind === 24 || kind === 25
-                ? 2.92
-                : human(kind)
-                  ? 1.36
-                  : kind === 28
-                    ? 2.88
-                    : kind === 23 || kind === 27
-                      ? 2.24
-                      : 1.94) *
+        ((human(kind) || kind === 40
+          ? 1.52
+          : kind === 39
+            ? 2.08
+            : kind === 36 || kind === 37
+              ? 4.75
+              : kind >= 33
+                ? 2.65
+                : kind === 8
+                  ? 3.974
+                  : kind === 3 || kind === 26 || kind === 18
+                    ? 4.84
+                    : kind === 20
+                      ? 1.69
+                      : building(kind)
+                        ? 3.15
+                        : kind === 24 || kind === 25
+                          ? 2.92
+                          : human(kind)
+                            ? 1.36
+                            : kind === 28
+                              ? 2.88
+                              : kind === 23 || kind === 27
+                                ? 2.24
+                                : 1.94) *
           Math.max(1, 1.36 / aspect)) /
         zoom;
     Object.assign(camera, {
@@ -110,16 +122,28 @@ export function gallery(teams) {
     el("attributes").textContent =
       targetClasses[bodyType(k)] + "　" + cardInfo(k, f);
     el("modelName").textContent = designation(f, k);
+    const perk = doctrine(teams[f], k);
+    el("modelPerk").textContent =
+      k >= 38
+        ? specialists[k - 38][1]
+        : perk
+          ? perk.name + "　/　" + perk.effect
+          : k === 36
+            ? "齐射　/　三座炮塔分批开火"
+            : k === 37
+              ? "舰载联队　/　双机出击，投放后自动返航"
+              : "";
     el("legend").textContent =
       "拖动旋转 · 滚轮缩放　 /　" +
       (k === 3
         ? "初始基地"
         : "需要 " + requirements[k].map((q) => designation(f, q)).join(" + "));
     el("archiveFlag").replaceChildren(flag(f));
-    el("modelType").textContent = teams[f][0] + "　 /　" + role(f, k);
+    el("modelType").textContent = teams[f].name + "　 /　" + role(f, k);
     Array.from(el("catalog").children).forEach((e, i) => {
       e.classList.toggle("active", catalog[i] === k);
-      e.textContent = role(f, catalog[i]);
+      e.textContent =
+        catalog[i] >= 33 ? designation(f, catalog[i]) : role(f, catalog[i]);
     });
     render();
   }

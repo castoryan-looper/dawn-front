@@ -20,9 +20,7 @@ const js = require("esbuild").buildSync({
   write: false,
   define: { __MAPS__: JSON.stringify(maps), __AUDIO__: "{}" },
 }).outputFiles[0].text;
-const template = fs
-  .readFileSync("index.html", "utf8")
-  .replace("/*GAME*/", () => js);
+const template = require("./template.cjs").replace("/*GAME*/", () => js);
 async function run() {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -42,10 +40,8 @@ async function run() {
         if (msg.type() === "error" && !msg.text().includes("resource"))
           errors.push(msg.text().slice(0, 200));
       });
-      await page.goto(
-        require("node:url").pathToFileURL(process.cwd() + "/index.html").href,
-      );
       await page.setContent(template);
+      await page.click("#skirmish");
       await page.selectOption("#region", map.id);
       await page.selectOption("#rivals", String(map.spawns.length - 1));
       await page.click("#foeCard7");
@@ -59,6 +55,7 @@ async function run() {
         await page.screenshot({ path: "alliance.png" });
       await page.click("#go");
       await page.waitForFunction(() => window.sim);
+      await page.keyboard.press("Space");
       await page.keyboard.press("m");
       await page.keyboard.press("m");
       await page.keyboard.press("h");

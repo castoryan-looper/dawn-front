@@ -16,7 +16,43 @@ export function rallyOrders({
     chosen = null,
     flash = 0;
   const typeOf = (b) =>
-    b.type === "airfield" ? 14 : { 17: 14, 9: 0, 10: 1, 18: 23 }[b.k];
+    b.type === "airfield"
+      ? 14
+      : { 32: 14, 3: 14, 17: 14, 9: 0, 10: 1, 18: 23 }[b.k];
+  // Auto points are passive. Never put the cursor in placement mode on startup.
+  function seed(b, show = false, base = null) {
+    if (!open(b)) return;
+    const boat = b.k === 18,
+      angle = boat ? b.g.rotation.y : Math.atan2(-b.pos.x, -b.pos.z);
+    const center = base?.manualRally && !boat ? base.rally : b.pos;
+    for (let j = 0; j < 52; j++) {
+      const r =
+        center !== b.pos
+          ? Math.sqrt(j) * 1.44
+          : (boat ? 8.4 : 6.8) + Math.floor(j / 12) * 1.35;
+      const phi =
+        angle +
+        (j % 2 ? 1 : -1) * Math.ceil((j % 12) / 2) * (boat ? 0.187 : 0.524);
+      const p = V(center.x + r * Math.sin(phi), center.z + r * Math.cos(phi));
+      if (
+        !accepts(b, p) ||
+        units().some(
+          (u) =>
+            u.h > 0 &&
+            !air(u.k) &&
+            u.pos.distanceTo(p) < (building(u.k) ? 3.7 : 1.34),
+        )
+      )
+        continue;
+      b.rally = p;
+      b.manualRally = false;
+      if (show) {
+        chosen = b;
+        flash = performance.now() + (b.k === 32 ? 9800 : 4000);
+      }
+      return;
+    }
+  }
   function open(b) {
     return (
       b &&
@@ -59,6 +95,7 @@ export function rallyOrders({
       return false;
     }
     origin.rally = p.clone();
+    origin.manualRally = true;
     flash = performance.now() + 3100;
     marker(p);
     beep(830);
@@ -79,17 +116,22 @@ export function rallyOrders({
     return open(active) ? active : null;
   }
   function send(b, u) {
-    if (!b.rally || u.s) return;
+    if (u.s) return;
+    if (!b.rally || (!b.manualRally && !accepts(b, b.rally))) seed(b);
+    if (!b.rally) return;
     const spot = b.rally;
     let point = null;
-    for (let i = 0; i < 54; i++) {
+    for (let i = 0; i < Math.max(64, units().length * 2); i++) {
       const a = i * 2.4,
         r = Math.sqrt(i) * 0.93;
       const p = V(spot.x + r * Math.cos(a), spot.z + r * Math.sin(a));
       if (
         free(p, u.k) &&
         !units().some(
-          (v) => v !== u && !building(v.k) && v.pos.distanceTo(p) < 1.15,
+          (v) =>
+            v !== u &&
+            !building(v.k) &&
+            (v.pos.distanceTo(p) < 1.15 || v.goal?.distanceTo(p) < 1.15),
         )
       ) {
         point = p;
@@ -113,6 +155,12 @@ export function rallyOrders({
       return;
     }
     const b = chosen;
+    if (!origin && !b.manualRally && performance.now() > flash) {
+      chosen = null;
+      return;
+    }
+    if (b.k === 32 && !b.manualRally && b.rally?.distanceTo(b.pos) > 10)
+      seed(b);
     const [x, y] = project(b.pos, 1.3);
     const color = "#91f3b9";
     ctx.save();
@@ -148,7 +196,7 @@ export function rallyOrders({
         ctx.font = "bold 12px Microsoft YaHei";
         ctx.textAlign = "center";
         const w = ctx.measureText(text).width + 20;
-        ctx.fillStyle = "#07171cea";
+        ctx.fillStyle = "#161a12ea";
         ctx.fillRect(a - w / 2, c - 62, w, 21);
         ctx.fillStyle = tint;
         ctx.fillText(text, a, c - 47);
@@ -161,7 +209,9 @@ export function rallyOrders({
         performance.now() < flash
           ? b.type
             ? "空降点已确认"
-            : "集结点已确认"
+            : b.manualRally
+              ? "集结点已确认"
+              : "初始集结点"
           : "",
       );
       mc.fillStyle = color;
@@ -196,6 +246,7 @@ export function rallyOrders({
   }
   return {
     choose,
+    seed,
     cancel,
     site,
     send,

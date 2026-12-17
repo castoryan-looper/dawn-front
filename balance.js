@@ -1,3 +1,4 @@
+import { nations } from "./nations.js";
 import { awareness } from "./perception.js";
 import { air, building, human, naval, compatible } from "./rules.js";
 
@@ -27,6 +28,17 @@ export const damageType = {
   22: "拦截",
   23: "海巡",
   24: "海巡",
+  33: "重击",
+  34: "冲击",
+  35: "追击",
+  36: "震荡",
+  37: "海巡",
+  38: "拦截",
+  39: "拦截",
+  40: "追击",
+  41: "速击",
+  42: "守备",
+  43: "重击",
 };
 export const bodyType = (k) =>
   human(k)
@@ -37,31 +49,31 @@ export const bodyType = (k) =>
         ? 4
         : naval(k)
           ? 5
-          : [0, 5, 28].includes(k)
+          : [0, 5, 28, 33].includes(k)
             ? 2
             : 1;
 // Small asymmetric bonuses, applied to the fictional game damage categories.
-export const traits = [
-  "冲击",
-  "追击",
-  "重击",
-  "震荡",
-  "速击",
-  "守备",
-  "拦截",
-  "海巡",
-];
+export const traits = nations.map((f) => f.trait);
 export function multiplier(k, target, f = -1) {
   const type = damageType[k];
   return type && compatible(k, target)
-    ? modifiers[type][bodyType(target)] * (traits[f] === type ? 1.06 : 1)
+    ? (k === 41 && building(target)
+        ? 1.63
+        : modifiers[type][bodyType(target)]) * (traits[f] === type ? 1.06 : 1)
     : 0;
 }
 export const skills = {
+  40: ["喷气冲刺", 16, "Q 加速飞行 5 秒，可跨越水面和障碍。"],
+  41: ["突击", 23, "Q 提高移速，6 秒内火力提高 40%。"],
+  42: [
+    "战地集结",
+    34,
+    "Q 为身边 9 格内友军步兵恢复 65 耐久，提升移速和火力 8 秒。每方限一名英雄。",
+  ],
   28: [
     "自动采矿",
     0,
-    "右键地表指定矿区，钻石价值翻倍，右键精炼厂交货。按 Q 恢复自动运输。",
+    "右键指定矿区或返厂交货，Q 恢复自动运输。矿格停采 4 秒后再生，钻石价值翻倍。",
   ],
   29: [
     "矿脉勘探",
@@ -73,7 +85,7 @@ export const skills = {
 };
 const jobs = {
   2: "自动修理受损地面车辆",
-  8: "落成赠送 1 辆矿车，每车最多装载 100 单位矿石",
+  8: "赠送 1 辆矿车。部署时按 R 转向，预留卸货车道",
   9: "生产车辆与矿车",
   10: "生产航空单位",
   12: "提升生产和施工速度",
@@ -85,14 +97,15 @@ const jobs = {
   19: "扩大视野，解锁高级生产",
   20: "阻挡地面单位",
   25: "救助友方步兵与飞行器",
-  26: "每秒提供 4 点补给收入",
+  26: "每秒提供 12 点补给收入",
   27: "修复本队舰船与船厂",
 };
 export function cardInfo(k, f = -1) {
   return "感知 " + awareness[k] + " 格　" + details(k, f);
 }
-function details(k, f) {
-  if (skills[k]) return skills[k][0] + "　Q　" + skills[k][2];
+export function details(k, f) {
+  if (skills[k])
+    return skills[k][0] + "　" + (k >= 40 ? "" : "Q　") + skills[k][2];
   const type = damageType[k];
   if (!type) return jobs[k] || "";
   return (

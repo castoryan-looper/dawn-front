@@ -1,5 +1,6 @@
 import { archipelago } from "./archipelago.js";
 import { layoutEditor } from "./maps/editor.js";
+import { theaterAtlas, markLandmark, landmarkNote } from "./maps/atlas.js";
 import { colors } from "./faction-menu.js";
 import * as T from "three";
 import records from "./maps/catalog.js";
@@ -111,7 +112,7 @@ export function battlefield(index) {
   return (cache = { map, id, X, Z, meters, nodes, coast, elevation, chart });
 }
 
-export function setupMaps(el, lobby) {
+export function setupMaps(el, lobby, onMapChange) {
   const region = el("region"),
     rivals = el("rivals");
   const append = (m) =>
@@ -122,7 +123,7 @@ export function setupMaps(el, lobby) {
           (m.size[0] === 108
             ? "小型"
             : m.size[0] === 4608
-              ? "群岛 · 64×"
+              ? (m.theater?.kind || "群岛") + " · 64×"
               : "巨型"),
         m.id,
       ),
@@ -155,15 +156,22 @@ export function setupMaps(el, lobby) {
           ((h * meters) / 1000).toFixed(2) +
           " km"
         : "");
-    el("mapCredit").textContent = field?.waterways
-      ? "群岛 · " +
-        map.bridges.length +
-        " 座桥 · " +
-        (map.facilities || []).length +
-        " 处公共设施"
-      : map.relief
-        ? "现代高程重建 · Mapzen　/　架空遭遇战"
-        : "原创地形　/　" + map.mines.length + " 片矿区";
+    el("mapCredit").textContent = map.theater?.landmark
+      ? "◆ " +
+        landmarkNote(map) +
+        "　/　" +
+        field.waterways.bridges.length +
+        " 座桥"
+      : field?.waterways
+        ? (map.theater?.kind || "群岛") +
+          " · " +
+          field.waterways.bridges.length +
+          " 座桥 · " +
+          map.mines.length +
+          " 片矿区"
+        : map.relief
+          ? "现代高程重建 · Mapzen　/　架空遭遇战"
+          : "原创地形　/　" + map.mines.length + " 片矿区";
     const ctx = el("relief").getContext("2d");
     if (field) field.chart(ctx, true);
     else {
@@ -206,6 +214,7 @@ export function setupMaps(el, lobby) {
     }
     ctx.stroke();
     const seats = lobby.render(map, preview);
+    if (map.theater?.landmark) markLandmark(ctx, map);
     // Place crowded labels above/below their pins without changing spawn coordinates.
     const pins = map.spawns.map(([a, b]) => [X + (a * W) / w, Z + (b * H) / h]);
     const labels = pins.map(([x, z], n) => {
@@ -258,6 +267,7 @@ export function setupMaps(el, lobby) {
         : "";
   }
   function change() {
+    onMapChange(records[region.selectedIndex]);
     let n = records[region.selectedIndex].spawns.length - 1;
     let count = Math.min(n, Number(rivals.value) || 1);
     rivals.replaceChildren();
@@ -267,6 +277,10 @@ export function setupMaps(el, lobby) {
     preview();
   }
   region.onchange = change;
+  theaterAtlas(el, records.slice(0, builtIns), (index) => {
+    region.selectedIndex = index;
+    change();
+  });
   rivals.onchange = preview;
 
   function addMap(obj) {

@@ -1,0 +1,177 @@
+#openTheaters {
+  height: calc(100% - 6px);
+  padding: 0 10px;
+  gap: 9px;
+  margin-right: auto;
+  color: var(--amber);
+  font: 16px var(--display);
+  letter-spacing: 0.08em;
+  background: #58381e80;
+  border-color: #dc934a98;
+}
+#openTheaters:hover {
+  background: #93572c;
+  color: white;
+}
+#theaterCount {
+  font: 14px Stencil;
+  color: #ffdc98;
+}
+#theaterAtlas[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(93vw, 1350px);
+  height: min(90vh, 980px);
+  overflow: hidden;
+  background: linear-gradient(124deg, #202419f7, #11140ffd);
+}
+#atlasCount {
+  color: var(--muted);
+  font: 14px var(--numbers);
+  margin-left: auto;
+}
+.atlasTools,
+.atlasFoot,
+#terrainFilters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.atlasTools,
+.atlasFoot {
+  padding: 14px var(--pad);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#findTheater {
+  width: 240px;
+  padding: 8px 12px;
+  color: var(--text);
+  font: 14px var(--numbers);
+  background: #0f110dbc;
+  border: 1px solid var(--line);
+  user-select: text;
+}
+#terrainFilters button,
+#drawTheater {
+  padding: 7px 16px;
+  font: 16px var(--display);
+  letter-spacing: 0.075em;
+}
+#terrainFilters button[aria-pressed="true"],
+#drawTheater:hover {
+  border-color: var(--amber);
+  background: #734320;
+  color: #ffd9a3;
+}
+#atlasGrid {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  overflow-y: auto;
+  padding: 2px var(--pad) 20px;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  scrollbar-color: #888567 #0d100b;
+}
+#atlasEmpty {
+  grid-column: 1/-1;
+  margin: auto;
+  padding: 10vh 0;
+}
+.theaterCard:not([hidden]) {
+  position: relative;
+  display: block;
+  background: linear-gradient(124deg, #35382c, #262922);
+  padding: 0;
+  text-align: left;
+  overflow: hidden;
+  border: 1px solid #bdc19e52;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.theaterCard[hidden] {
+  display: none;
+}
+.theaterCard canvas {
+  width: 100%;
+  display: block;
+}
+.theaterCard:hover,
+.theaterCard[aria-current="true"] {
+  border-color: #ffbd65;
+  box-shadow: 0 0 0 1px #ec963b;
+}
+.theaterCard:hover canvas {
+  filter: brightness(1.12);
+}
+.sectorTag {
+  position: absolute;
+  left: 0;
+  top: 10px;
+  background: #171912dc;
+  padding: 3px 12px 4px;
+  border-left: 3px solid var(--signal);
+  font-size: 13px;
+}
+.sectorName {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 10px 13px 4px;
+}
+.sectorName b {
+  font: clamp(18px, 1.42vw, 23px) var(--display);
+  color: white;
+  letter-spacing: 0.04em;
+}
+.sectorName time {
+  font: 14px var(--numbers);
+  color: #c2c8ad;
+  margin-left: auto;
+}
+.sectorBonus {
+  padding: 0 13px 11px;
+  display: block;
+  color: #edbc76;
+  font: 13px var(--numbers);
+}
+.atlasFoot {
+  font: 14px var(--numbers);
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+.atlasFoot b {
+  color: var(--amber);
+}
+@media (max-width: 1100px) {
+  #atlasGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  #terrainFilters button {
+    padding: 7px 11px;
+  }
+}
+@media (max-width: 850px) {
+  #atlasGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #atlasCount,
+  #context,
+  #date {
+    display: none;
+  }
+}
+@media (max-height: 760px) {
+  #theaterAtlas .sheetTitle {
+    min-height: 48px;
+    padding-block: 6px;
+  }
+  .atlasTools,
+  .atlasFoot {
+    padding-block: 9px;
+  }
+}

@@ -32,7 +32,7 @@ export function preset(slots, n, mode) {
               : 1;
   }
 }
-export function setupRoster(el, players, factions, bases, flag, focus) {
+export function setupRoster(el, players, factions, bases, flag, focus, report) {
   const board = el("squads"),
     friends = alliesOf(players);
   const order = players
@@ -50,10 +50,12 @@ export function setupRoster(el, players, factions, bases, flag, focus) {
         "　" +
         teamLabel(players[i].group) +
         "　" +
-        factions[players[i].side][0];
+        factions[players[i].side].name;
       item.prepend(flag(players[i].side));
       const state = document.createElement("small");
-      state.textContent = !alive ? "已退出" : friends(i, 0) ? "定位 ›" : "在场";
+      state.textContent = !alive
+        ? "已退出"
+        : report?.(i) || (friends(i, 0) ? "定位 ›" : "在场");
       item.append(state);
       if (!alive || !friends(i, 0)) item.disabled = true;
       else item.onclick = () => focus(bases[i].pos);

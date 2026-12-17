@@ -51,15 +51,17 @@ async function main() {
       };
     });
     await page.goto(pathToFileURL(path.resolve("play.html")).href);
+    await page.click("#skirmish");
     await page.selectOption("#region", "04-omaha");
     await page.click("#sideCard");
-    assert.equal(await page.locator("#flagList .flag").count(), 8);
+    assert.equal(await page.locator("#flagList .flag").count(), 24);
     await page.locator("#flagList button").nth(1).click();
     assert.equal(await page.locator("#foeCard strong").innerText(), "中国");
     await page.click("#foeCard");
     await page.locator("#flagList button").nth(1).click();
     await page.selectOption("#rivals", "7");
     assert.equal(await page.locator("#lobbyRows .flag").count(), 8);
+    await page.click("#mapTools");
     await page.click("#editMap");
     await page.fill("#mapName", "测试副本");
     const box = await page.locator("#layoutChart").boundingBox();
@@ -73,6 +75,7 @@ async function main() {
     assert.match(await page.locator("#counts").innerText(), /8 个基地/);
     await page.click("#saveLayout");
     const download = page.waitForEvent("download");
+    await page.click("#mapTools");
     await page.click("#exportMap");
     const file = await (await download).path();
     const data = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
@@ -103,20 +106,21 @@ async function main() {
         selector.dispatchEvent(new Event("change"));
         document.querySelectorAll("#catalog button").forEach((b, i) => {
           b.click();
-          (i < 19 ? names : sites).push(
+          (i < 30 ? names : sites).push(
             document.querySelector("#modelName").textContent,
           );
         });
       }
       return [names.filter(Boolean).length, sites.filter(Boolean).length];
     });
-    assert.deepEqual(totals, [152, 104]);
+    assert.deepEqual(totals, [240, 104]);
     await page.click("#exitArchive");
     assert.equal(await page.locator("#rivals option").count(), 7);
     await page.selectOption("#region", "01-forest");
     await page.click("#go");
     await page.waitForSelector("#menu", { state: "hidden" });
-    await page.waitForFunction(() => observed.decoded === 7);
+    await page.waitForSelector("#arrival", { state: "hidden" });
+    await page.waitForFunction(() => observed.decoded === 8);
 
     assert.equal(await page.locator("#mode").count(), 0);
     assert.match(await page.locator("#hp").innerText(), /未知/);
@@ -140,9 +144,11 @@ async function main() {
     await deploy(319, 517);
     await clickKind(8);
     await deploy(544, 217);
-    await page.waitForFunction(() =>
-      document.getElementById("miners").textContent.includes("1 G"),
+    await page.waitForFunction(
+      () => document.getElementById("miners").textContent === "矿车 1",
     );
+    assert.equal(await page.getAttribute("#miners", "aria-keyshortcuts"), "G");
+    assert.equal(await page.getAttribute("#miners", "data-key"), "G");
     await page.click("#troops");
     assert(!(await enabled(14)));
     await page.click("#vehicles");
@@ -163,8 +169,8 @@ async function main() {
     await clickKind(14);
     await page.click("#sites");
     await clickKind(9);
-    await page.waitForFunction(() =>
-      document.querySelector("#count").textContent.includes("8/60"),
+    await page.waitForFunction(
+      () => document.querySelector("#count").textContent === "部队 8",
     );
     await deploy(314, 157);
     assert(await enabled(18));

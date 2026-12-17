@@ -1,5 +1,7 @@
+import { returnOre, undock } from "./loading-bay.js";
+import { orePrice } from "./market.js";
 import { nearestCell } from "./ore-fields.js";
-import { air, building, naval } from "./rules.js";
+import { air, building, naval, human } from "./rules.js";
 import { skills } from "./balance.js";
 
 const nearest = (items, p) =>
@@ -8,13 +10,15 @@ const nearest = (items, p) =>
       !a || p.distanceToSquared(b.pos) < p.distanceToSquared(a.pos) ? b : a,
     null,
   );
-export function economy({ nodes, allied, move, tip, pay, units, time }) {
+export function economy({ nodes, allied, move, tip, pay, units, time, free }) {
   function release(u) {
     if (u.cell?.worker === u) u.cell.worker = null;
     u.cell = null;
     u.path = null;
   }
   function issue(u, p) {
+    undock(u);
+    u.avoidBay = null;
     release(u);
     u.preferred = null;
     u.mark = null;
@@ -53,13 +57,21 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
       if (u.goal) move(u, u.goal, dt);
       return;
     }
+    if (u.bay && u.bay.h <= 0) undock(u);
     const home =
-      u.destination?.h > 0
+      u.bay ||
+      (u.destination?.h > 0
         ? u.destination
         : nearest(
-            units().filter((b) => b.k === 8 && b.s === u.s && b.h > 0),
+            units().filter(
+              (b) =>
+                b.k === 8 &&
+                b.s === u.s &&
+                b.h > 0 &&
+                (b !== u.avoidBay || u.avoidUntil <= now),
+            ),
             u.pos,
-          );
+          ));
     if (!home) {
       release(u);
       u.state = "等待精炼厂";
@@ -68,20 +80,13 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
     if (u.returning || u.cargo >= 99.999) {
       if (u.cell) release(u);
       u.returning = true;
-      u.state = "返厂";
-      if (u.pos.distanceTo(home.pos) > 3.86) move(u, home.pos, dt);
-      else {
-        if (u.cargo > 0) pay(u.s, Math.round(u.value));
-        u.cargo = u.value = 0;
-        u.returning = false;
-        u.destination = null;
-        u.path = null;
-        u.state = "卸货";
-      }
+      returnOre(u, home, now, dt, move, pay, free);
       return;
     }
     const available = (c) =>
       c.stock > 0.001 &&
+      // Finish a reserved cell, but let new sprouts accumulate before a return trip.
+      (c === u.cell || u.mark || c.stock >= Math.min(12, 100 - u.cargo)) &&
       (!c.worker ||
         !c.worker.auto ||
         c.worker === u ||
@@ -108,7 +113,9 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
       u.deposit = n;
       if (!n) {
         u.returning = u.cargo > 0;
-        u.state = "等待可采矿区";
+        u.state = nodes.some((n) => n.known && (n.growth || n.nextGrowth))
+          ? "等待矿石再生"
+          : "等待可采矿区";
         return;
       }
       u.cell = nearestCell(n, u.mark || u.pos, available);
@@ -127,16 +134,13 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
       }
     } else {
       u.state = "装载" + n.resource;
-      const amount = Math.min(
-        c.stock,
-        100 - u.cargo,
-        dt * (n.boost > now ? 60 : 32),
+      const amount = n.harvest(
+        c,
+        Math.min(100 - u.cargo, dt * (n.boost > now ? 60 : 32)),
+        now,
       );
-      c.stock -= amount;
-      n.stock = Math.max(0, n.stock - amount);
-      n.dirty = true;
       u.cargo += amount;
-      u.value += amount * n.rate;
+      u.value += amount * n.rate * orePrice;
       if (c.stock < 0.001 || u.cargo >= 99.999) release(u);
       if (u.cargo >= 99.999) u.returning = true;
     }
@@ -146,6 +150,9 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
       def = skills[u.k];
     if (!def || u.ready > now) return false;
     if (u.k === 28) {
+      undock(u);
+      u.avoidBay = null;
+      u.toRally = false;
       release(u);
       u.preferred = u.mark = u.destination = null;
       u.goal = u.path = null;
@@ -155,7 +162,24 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
       u.returning = u.cargo > 0;
       return true;
     }
-    if (u.k === 29) {
+    if (u.k === 40) {
+      u.fastUntil = now + 5;
+    } else if (u.k === 41) {
+      u.fastUntil = now + 6;
+      u.furyUntil = now + 6;
+    } else if (u.k === 42) {
+      for (const a of units())
+        if (
+          a.h > 0 &&
+          allied(u.s, a.s) &&
+          human(a.k) &&
+          a.pos.distanceTo(u.pos) <= 9
+        ) {
+          a.h = Math.min(a.a[3], a.h + 65);
+          a.furyUntil = now + 8;
+          a.fastUntil = now + 8;
+        }
+    } else if (u.k === 29) {
       const n = nearest(
         nodes.filter((n) => n.distance(u.pos) <= 8),
         u.pos,
@@ -164,7 +188,6 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
         if (!u.s) tip("勘探员需在矿区 8 格内");
         return false;
       }
-      n.restock = 0;
       n.replenish(Math.max(0, Math.min(180, n.capacity + 180 - n.stock)));
       n.boost = now + 15;
     } else {
@@ -181,7 +204,8 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
         if (
           u.k === 30 &&
           d <= 7 &&
-          (building(other.k) || [0, 2, 5, 6, 7, 28].includes(other.k)) &&
+          (building(other.k) ||
+            [0, 2, 5, 6, 7, 28, 33, 39].includes(other.k)) &&
           other.h < other.a[3]
         ) {
           other.h = Math.min(other.h + 90, other.a[3]);
@@ -201,5 +225,16 @@ export function economy({ nodes, allied, move, tip, pay, units, time }) {
     u.pulse = now;
     return true;
   }
-  return { step, issue, cast };
+  return {
+    step,
+    issue,
+    cast,
+    stop(u) {
+      release(u);
+      undock(u);
+      u.auto = false;
+      u.returning = false;
+      u.destination = null;
+    },
+  };
 }

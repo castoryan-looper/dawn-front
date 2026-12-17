@@ -15,6 +15,19 @@ export function bankWidth(c, t) {
   );
 }
 export function basin(map) {
+  if (map.theater) {
+    const { coast, height, spans } = map.theater;
+    const depth = raster(coast, Int8Array);
+    const altitude = raster(height, Uint8Array);
+    const bridges = spans.map(([x, z, axis, half, width]) => ({
+      x,
+      z,
+      vertical: !!axis,
+      half,
+      width,
+    }));
+    return { depth, altitude, ...crossings(bridges) };
+  }
   const [X, Z] = map.size.map((v) => v / 2);
   const { channels, seed } = map;
   const outer = (x, z) =>
@@ -54,6 +67,9 @@ export function basin(map) {
       z = vertical ? mid : along;
     return { x, z, vertical, half: half + 5, width };
   });
+  return { depth, ...crossings(bridges) };
+}
+function crossings(bridges) {
   function deck(x, z) {
     for (const b of bridges) {
       if (
@@ -64,5 +80,26 @@ export function basin(map) {
     }
     return null;
   }
-  return { depth, bridges, deck };
+  return { bridges, deck };
+}
+
+// Both grids include their last column and row. Interpolate across each 16×16
+// patch so distant charts, close meshes, build checks and A* see the same shore.
+function raster(source, ArrayType) {
+  const pixels = atob(source);
+  const values = new ArrayType(289 * 177);
+  for (let i = 0; i < values.length; i++) values[i] = pixels.charCodeAt(i);
+  return (x, z) => {
+    const u = min(288, Math.max(0, x / 16 + 144));
+    const v = min(176, Math.max(0, z / 16 + 88));
+    const a = min(287, u | 0),
+      b = min(175, v | 0);
+    const i = b * 289 + a,
+      f = u - a,
+      g = v - b;
+    return (
+      (values[i] * (1 - f) + values[i + 1] * f) * (1 - g) +
+      (values[i + 289] * (1 - f) + values[i + 290] * f) * g
+    );
+  };
 }

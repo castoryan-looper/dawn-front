@@ -20,9 +20,7 @@ const js = require("esbuild").buildSync({
   write: false,
   define: { __MAPS__: JSON.stringify(maps), __AUDIO__: "{}" },
 }).outputFiles[0].text;
-const template = fs
-  .readFileSync("index.html", "utf8")
-  .replace("/*GAME*/", () => js);
+const template = require("./template.cjs").replace("/*GAME*/", () => js);
 async function run() {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -45,14 +43,13 @@ async function run() {
         if (msg.type() === "error" && !msg.text().includes("resource"))
           errors.push(msg.text().slice(0, 200));
       });
-      await page.goto(
-        require("node:url").pathToFileURL(process.cwd() + "/index.html").href,
-      );
       await page.setContent(template);
+      await page.click("#skirmish");
       await page.selectOption("#region", map.id);
       await page.selectOption("#rivals", String(map.spawns.length - 1));
       await page.click("#go");
       await page.waitForFunction(() => window.sim);
+      await page.keyboard.press("Space");
       if (process.env.CAPTURE && map.id === "10-tide") {
         await page.screenshot({ path: "preview.png" });
         await page.keyboard.press("m");
@@ -224,7 +221,7 @@ async function run() {
           Object.values(capture).every(({ a }) => a.s === 0),
           "public capture " + Object.values(capture).map(({ a }) => a.s),
         );
-        check(civic.income(0) === 7, "public income");
+        check(civic.income(0) === 20, "public income");
         const hp = capture.hospital.man.h;
         for (let i = 0; i < 302; i++) tick(0.05);
         check(capture.hospital.man.h > hp, "hospital");

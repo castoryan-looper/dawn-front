@@ -1,6 +1,7 @@
 import { civil } from "./roster.js";
 import * as T from "three";
 import art from "./art/meshes.json";
+import { truckWheels } from "./wheels.js";
 const source = {
   14: "person14",
   15: "person15",
@@ -131,6 +132,11 @@ export function imported(name, tint, team, trim = 0x434c3d) {
       geo.setAttribute(attr, new T.Float32BufferAttribute(array, 3));
     geo.setAttribute("surfaceID", new T.Float32BufferAttribute(ids, 1));
     geo.setIndex(index);
+    if (
+      key === "body" &&
+      (trucks.includes(name) || name === "cat777" || name === "hd785")
+    )
+      truckWheels(geo, name, Object.keys(art.colors));
     const mesh = new T.Mesh(geo, material);
     mesh.name = key;
     mesh.position.set(...pivot);
@@ -147,38 +153,4 @@ export function imported(name, tint, team, trim = 0x434c3d) {
 export function loadAsset(f, k, paint, team, trim) {
   let name = k === 2 ? trucks[f] : civil(f, k)?.[0] || source[k];
   return name ? imported(name, paint, team, trim) : null;
-}
-export function animate(u, time, dt) {
-  let { k, shell } = u;
-  let gait = time * 10 + u.pos.x * 0.08;
-  if ((k >= 14 && k <= 16) || (k >= 29 && k <= 31)) {
-    let stride = time - u.lastMoved < 0.105 ? 1 : 0;
-    for (let s of [-1, 1]) {
-      let cycle = Math.sin(gait) * s;
-      shell.getObjectByName("thigh" + s).rotation.z = 0.55 * cycle * stride;
-      shell.getObjectByName("shin" + s).rotation.z =
-        -0.55 * stride * Math.max(0, Math.cos(gait) * s);
-      shell.getObjectByName("arm" + s).rotation.z = -0.42 * stride * cycle;
-    }
-    shell.position.y = 0.033 * Math.abs(Math.cos(gait)) * stride;
-  }
-  if (k === 25) {
-    shell.getObjectByName("tail").rotation.z += dt * 41;
-    shell.getObjectByName("rotor").rotation.y += dt * 23;
-  }
-  if (k === 26) {
-    for (let part of shell.children)
-      if (part.name.startsWith("prop") || part.name === "noseProp")
-        part.rotation.x += dt * 35;
-  }
-  if (k === 28) {
-    const load = shell.getObjectByName("load");
-    load.visible = !!u.cargo;
-    load.position.y = -0.41 * (1 - (u.cargo || 0) / 100);
-  }
-  if (k === 19) shell.getObjectByName("array").rotation.y += dt * 0.76;
-  if (k === 23 || k === 24 || k === 27) {
-    shell.rotation.x = 0.042 * Math.sin(time * 2 + u.pos.x);
-    shell.position.y = 0.053 * Math.sin(time * 2.2 + u.pos.z);
-  }
 }

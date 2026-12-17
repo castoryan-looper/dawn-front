@@ -13,7 +13,9 @@ export function navigatorFor(X, Z, coast, blocked, stride, waterways) {
     if (!mask[i]) {
       const d = waterways.depth(x, z);
       mask[i] =
-        4 | (d >= 0.8 || waterways.deck(x, z) ? 1 : 0) | (d <= -1.6 ? 2 : 0);
+        4 |
+        ((d >= 0.8 && !waterways.cliff(x, z)) || waterways.deck(x, z) ? 1 : 0) |
+        (d <= -1.6 ? 2 : 0);
     }
     return !!(mask[i] & (boat ? 2 : 1));
   }

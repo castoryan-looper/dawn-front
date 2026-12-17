@@ -1,1714 +1,682 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><title>破晓战线 · DAWN FRONT</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      overflow: hidden;
-      color: #edf4f6;
-      background: #0b1720;
-      font:
-        14px "Microsoft YaHei",
-        sans-serif;
-      user-select: none;
-    }
-    button,
-    select {
-      font: inherit;
-      color: inherit;
-      background: #1c303c;
-      border: 1px solid #425662;
-      padding: 9px 12px;
-      cursor: pointer;
-    }
-    button:hover,
-    button.active {
-      background: #394b52;
-      border-color: #ffbc71;
-      color: #ffce88;
-    }
-    button:disabled {
-      opacity: 0.5;
-      cursor: default;
-    }
-    b {
-      color: #ffbe64;
-    }
-    small {
-      color: #97b0bd;
-      font: 12px monospace;
-      letter-spacing: 1px;
-    }
-    canvas {
-      display: block;
-    }
-    #menu {
-      position: fixed;
-      inset: 0;
-      background:
-        linear-gradient(90deg, #04142099, transparent 68%),
-        url(cover.png) center/cover;
-      z-index: 9;
-      display: flex;
-      align-items: center;
-      padding-left: 8vw;
-    }
-    main {
-      width: min(410px, 43vw);
-    }
-    h1 {
-      font-size: min(6.4vw, 9vh);
-      letter-spacing: 0.1em;
-      margin: 0;
-      font-style: italic;
-    }
-    h2 {
-      font: 700 15px monospace;
-      letter-spacing: 0.75em;
-      color: #ffb362;
-      margin: 4px 0 6vh;
-    }
-    main label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-top: 1px solid #7189995e;
-      padding: 9px 0;
-      font-weight: bold;
-    }
-    select {
-      width: 65%;
-      background: #0b1c28de;
-    }
-    #go {
-      width: 100%;
-      font-size: 18px;
-      font-weight: bold;
-      letter-spacing: 5px;
-      color: #181c22;
-      background: #ffad53;
-      margin: 16px 0;
-      padding: 15px;
-      clip-path: polygon(0 0, 100% 0, 100% 75%, 96% 100%, 0 100%);
-    }
-    #go:hover {
-      background: #ffe0a2;
-    }
-    details {
-      line-height: 2;
-      color: #d2e1ea;
-      background: #071622aa;
-      padding: 5px 10px;
-    }
-    summary {
-      cursor: pointer;
-    }
-    header,
-    aside,
-    #bar,
-    #msg {
-      position: fixed;
-      background: linear-gradient(110deg, #111e27fa, #101b24f5);
-      box-shadow: 0 3px 18px #0005;
-    }
-    header,
-    #bar,
-    nav {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    header {
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 54px;
-      padding: 0 16px;
-      border-bottom: 2px solid #d57741;
-    }
-    header strong {
-      font-size: 19px;
-      letter-spacing: 3px;
-    }
-    header span:first-of-type {
-      flex: 1;
-    }
-    aside {
-      right: 0;
-      top: 54px;
-      bottom: 0;
-      width: 226px;
-      padding: 10px;
-      overflow: auto;
-      scrollbar-width: thin;
-    }
-    #map {
-      width: 100%;
-      border: 1px solid #5b7380;
-      cursor: crosshair;
-    }
-    nav {
-      gap: 4px;
-      margin: 9px 0;
-    }
-    nav button {
-      flex: 1;
-    }
-    #build {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px;
-    }
-    #build button {
-      padding: 3px;
-      font-size: 13px;
-      background: linear-gradient(#324956, #13222c);
-      position: relative;
-    }
-    #build img {
-      display: block;
-      margin: auto;
-      height: clamp(32px, 6.6vh, 77px);
-    }
-    #build small {
-      display: block;
-      font-size: 11px;
-      margin: 3px;
-    }
-    #bar {
-      bottom: 14px;
-      left: 15px;
-      padding: 10px 16px;
-      border-left: 3px solid #ffad53;
-    }
-    #box,
-    #overlay {
-      position: fixed;
-      pointer-events: none;
-      top: 0;
-      left: 0;
-    }
-    #box {
-      background: #ffffff22;
-      border: 1px solid white;
-      display: none;
-    }
-    #msg {
-      top: 42%;
-      left: 38%;
-      transform: translateX(-50%);
-      font-size: 22px;
-      padding: 24px;
-    }
-    #msg:empty {
-      display: none;
-    }
-    #tip {
-      position: fixed;
-      top: 70px;
-      left: 16px;
-      background: #0a1a23cf;
-      padding: 9px 15px;
-      pointer-events: none;
-    }
-    #hp {
-      line-height: 2.3;
-    }
-    @media (max-height: 720px) {
-      aside {
-        padding: 6px;
-      }
-      #map {
-        height: 105px;
-      }
-      #build img {
-        height: 36px;
-      }
-      nav button {
-        padding: 6px;
-      }
-    }
-
-    #menu {
-      overflow: auto;
-    }
-    main {
-      margin: auto 0;
-      padding: 24px 0;
-    }
-    #bonus {
-      color: #edc88e;
-      font-size: 13px;
-      padding: 0 0 9px;
-    }
-    #build button {
-      font-size: 12px;
-    }
-    #build small {
-      letter-spacing: 0;
-    }
-    @media (max-height: 800px) {
-      main label {
-        padding: 4px 0;
-      }
-      h2 {
-        margin-bottom: 12px;
-      }
-      select {
-        padding: 6px;
-      }
-      #go {
-        margin: 8px 0;
-        padding: 10px;
-      }
-    }
-    @media (max-height: 590px) {
-      #menu {
-        align-items: start;
-      }
-    }
-
-    .buildSlot:not([hidden]) {
-      display: flex;
-      margin-bottom: 4px;
-      gap: 3px;
-    }
-    .buildSlot button {
-      font-size: 12px;
-      padding: 7px 4px;
-    }
-    .buildSlot button:first-child {
-      flex: 1;
-      background: linear-gradient(
-        90deg,
-        #546848 var(--done),
-        #202b34 var(--done)
-      );
-    }
-    .buildSlot button:last-child {
-      width: 25px;
-    }
-    #build button {
-      line-height: 1.35;
-    }
-    #build img {
-      height: clamp(30px, 5.5vh, 65px);
-    }
-    @media (max-height: 760px) {
-      #build img {
-        height: 31px;
-      }
-      #build small {
-        margin: 1px;
-      }
-      #build button {
-        padding: 2px;
-      }
-    }
-    @media (max-width: 1130px) {
-      header {
-        font-size: 12px;
-        gap: 7px;
-      }
-      header strong {
-        display: none;
-      }
-    }
-    #links {
-      display: flex;
-      align-items: flex-start;
-      gap: 14px;
-    }
-    #links details {
-      flex: 1;
-    }
-    #links button {
-      background: #122330cc;
-      white-space: nowrap;
-    }
-    #archive {
-      width: min(1200px, 94vw);
-      height: min(790px, 91vh);
-      border: 1px solid #506270;
-      padding: 0;
-      background: #0e1a23;
-      color: #e7f1f4;
-    }
-    #archive::backdrop {
-      background: #07121ee8;
-    }
-    #archiveHead {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 20px;
-      border-bottom: 1px solid #4d5a68;
-    }
-    #archiveHead strong {
-      font-size: 18px;
-      letter-spacing: 2px;
-    }
-    #switcher {
-      width: 230px;
-    }
-    #archiveBody {
-      height: calc(100% - 69px);
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 160px;
-    }
-    #stage {
-      position: relative;
-      cursor: grab;
-      touch-action: none;
-      overflow: hidden;
-      background: radial-gradient(ellipse at 50% 55%, #405664, #152732 76%);
-    }
-    #stage:active {
-      cursor: grabbing;
-    }
-    #catalog {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 9px;
-      overflow: auto;
-    }
-    #catalog button {
-      padding: 5px 8px;
-      flex: 1;
-    }
-    #catalog button.active {
-      background: #5b3f26;
-    }
-    .caption,
-    #legend {
-      position: absolute;
-      pointer-events: none;
-      left: 26px;
-      text-shadow: 0 1px 5px #12232b;
-    }
-    .caption {
-      top: 22px;
-    }
-    #modelName {
-      font: bold 32px monospace;
-      color: #ffd593;
-      padding-top: 5px;
-    }
-    #legend {
-      bottom: 18px;
-      color: #bdced4;
-      font-size: 13px;
-    }
-    #build button {
-      background: #283a46;
-      padding-left: 1px;
-      padding-right: 1px;
-      font-size: 11px;
-    }
-    #build small {
-      font-family: inherit;
-      color: #d2dee1;
-      font-size: 11px;
-    }
-    #build b {
-      font-weight: 500;
-    }
-    @media (max-height: 690px) {
-      #menu {
-        align-items: start;
-      }
-      main {
-        padding: 8px 0;
-      }
-      #bonus {
-        font-size: 12px;
-      }
-    }
-
-    nav button {
-      font-size: 13px;
-      padding: 7px 3px;
-    }
-    #tech {
-      font-size: 11px;
-      padding-bottom: 6px;
-      color: #a4bcc6;
-      text-align: center;
-    }
-    #build button:disabled {
-      opacity: 0.73;
-    }
-    #build button:disabled small {
-      color: #ffcb8f;
-    }
-    #build button {
-      padding-top: 2px;
-      line-height: 1.28;
-      overflow-wrap: anywhere;
-    }
-    #build img {
-      height: clamp(28px, 5.25vh, 60px);
-    }
-    #legend {
-      font-size: 12px;
-    }
-    #catalog {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      align-content: start;
-    }
-    #catalog button {
-      font-size: 12px;
-      padding: 7px 3px;
-      min-height: 34px;
-    }
-    #archiveBody {
-      grid-template-columns: minmax(0, 1fr) 235px;
-    }
-    @media (max-height: 790px) {
-      #build img {
-        height: 32px;
-      }
-      #build small {
-        margin: 2px;
-      }
-      #hp {
-        line-height: 1.9;
-      }
-      nav {
-        margin: 4px 0;
-      }
-    }
-    #briefing {
-      width: clamp(350px, 29vw, 472px);
-      margin: auto 6vw auto auto;
-      background: linear-gradient(125deg, #0d2029f7, #071520ef);
-      border: 1px solid #90a4ab77;
-      border-top: 3px solid #e6a954;
-      padding: 20px 22px;
-      box-shadow: 0 14px 48px #0005;
-    }
-    #briefing .line {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    #briefing h3 {
-      font-size: 25px;
-      letter-spacing: 2px;
-      margin: 10px 0;
-    }
-    #briefing #relief {
-      width: 100%;
-      height: auto;
-      border: 1px solid #8393926b;
-      margin: 2px 0 10px;
-    }
-    #briefing p {
-      font-size: 13px;
-      margin: 10px 0;
-      line-height: 1.6;
-      color: #c5d4d8;
-    }
-    #mapCredit,
-    #context {
-      font-size: 12px;
-      color: #94b0bb;
-    }
-    #briefing #opponents {
-      color: #aad4e7;
-      min-height: 2.6em;
-    }
-    #mapNote {
-      display: block;
-      color: #ffd196;
-      font: 12px/1.5 sans-serif;
-      overflow-wrap: anywhere;
-    }
-    #briefing button {
-      flex: 1;
-      padding: 7px 4px;
-      font-size: 13px;
-    }
-    #briefing hr {
-      border: none;
-      border-top: 1px solid #91acb336;
-      margin: 14px 0;
-    }
-    #briefing #extent {
-      font: 13px monospace;
-      color: #f1c787;
-    }
-    #briefing #date {
-      font: 14px monospace;
-      white-space: nowrap;
-      color: #ffc781;
-    }
-    @media (max-height: 780px) {
-      #briefing {
-        width: 354px;
-        padding: 13px 16px;
-      }
-      #briefing h3 {
-        font-size: 21px;
-      }
-      main label {
-        padding: 4px 0;
-      }
-      h2 {
-        margin-bottom: 16px;
-      }
-    }
-    @media (max-width: 920px) {
-      #menu {
-        padding: 0 4vw;
-      }
-      #briefing {
-        margin-right: 0;
-        width: 43vw;
-      }
-      main {
-        width: 43vw;
-      }
-    }
-    @media (max-width: 700px) {
-      #menu {
-        display: block;
-      }
-      #briefing,
-      main {
-        width: 100%;
-        margin: 10px auto;
-      }
-    }
-    #menu {
-      background-image:
-        linear-gradient(
-          90deg,
-          #05141fdb 2%,
-          #05172582 34%,
-          #09121822 61%,
-          #0b17224f
-        ),
-        url(cover.png);
-      padding-left: 7vw;
-    }
-    main {
-      width: min(456px, 42vw);
-    }
-    main h1 {
-      font-size: min(6.3vw, 8vh);
-      line-height: 1.4;
-    }
-    main h2 {
-      margin-bottom: clamp(12px, 3.9vh, 40px);
-    }
-    main label {
-      background: #071724c9;
-      padding: 9px 14px;
-      border-color: #7487974a;
-      font-weight: 500;
-    }
-    main select {
-      width: 71%;
-      font-weight: bold;
-      background: #132937;
-      border-color: #435c6c;
-    }
-    .pair,
-    #flagList {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    .pair {
-      margin: 0 0 14px;
-    }
-    .pair button,
-    #flagList button {
-      display: grid;
-      text-align: left;
-      align-items: center;
-      background: linear-gradient(125deg, #203643f5, #0a1c29f7);
-      border: 1px solid #516673;
-      gap: 8px 11px;
-      padding: 14px;
-    }
-    .pair button {
-      grid-template-columns: 40px 1fr;
-      position: relative;
-    }
-    .pair button::after {
-      content: "⌄";
-      position: absolute;
-      right: 13px;
-      top: 8px;
-      font: 17px sans-serif;
-      color: #abc3cb;
-    }
-    .pair button small,
-    .pair button em {
-      grid-column: 1/-1;
-    }
-    #sideCard {
-      border-top: 2px solid #ffb656;
-    }
-    #foeCard {
-      border-top: 2px solid #83cced;
-    }
-    #sideCard small {
-      color: #ffc175;
-    }
-    #foeCard small {
-      color: #a5d8ff;
-    }
-    .pair button:hover,
-    #flagList button:hover,
-    #flagList button:focus-visible {
-      background: #283f4f;
-      border-color: #e5ac66;
-    }
-    .pair strong,
-    #flagList strong {
-      font-size: 15px;
-    }
-    .pair em,
-    #flagList em {
-      display: block;
-      font:
-        12px/1.45 "Microsoft YaHei",
-        sans-serif;
-      color: #b4c8d1;
-    }
-    .flag {
-      display: inline-block;
-      position: relative;
-      width: 40px;
-      vertical-align: middle;
-      flex: none;
-      box-shadow:
-        0 0 0 1px #ffffff35,
-        0 2px 5px #0003;
-    }
-    .flag svg {
-      display: block;
-      width: 100%;
-    }
-    .flag::after {
-      position: absolute;
-      content: "";
-      inset: 0;
-      background: linear-gradient(100deg, #0001, transparent, #fff2, #0001);
-    }
-    #name .flag,
-    #archiveFlag .flag {
-      width: 28px;
-      margin-right: 10px;
-    }
-    #briefing {
-      margin-right: 7vw;
-      min-width: 370px;
-    }
-    #briefing #opponents {
-      display: flex;
-      flex-wrap: wrap;
-      align-content: start;
-      gap: 8px 14px;
-      min-height: 60px;
-      margin: 12px 0;
-    }
-    #opponents > span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: #dbe6ec;
-      font-size: 12px;
-    }
-    #opponents .flag {
-      width: 23px;
-    }
-    #matchInfo {
-      font-size: 12px;
-      color: #a4d8f1;
-      font-weight: 500;
-    }
-    .sheet {
-      background: #101f29;
-      color: #edf4f8;
-      border: 1px solid #536976;
-      padding: 23px;
-      width: min(700px, 94vw);
-      max-height: 94vh;
-    }
-    .sheet::backdrop {
-      background: #000b13cc;
-      backdrop-filter: blur(6px);
-    }
-    .sheetTitle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 20px;
-      margin-bottom: 20px;
-    }
-    .sheetTitle button {
-      padding: 3px 12px;
-      font-size: 20px;
-    }
-    .sheet p {
-      font-size: 13px;
-      color: #a8bcc7;
-      line-height: 1.6;
-      margin: 15px 0 0;
-    }
-    #flagList button {
-      grid-template-columns: 54px 1fr auto;
-      padding: 18px 14px;
-    }
-    #flagList .flag {
-      width: 52px;
-    }
-    #flagList em {
-      margin-top: 4px;
-    }
-    #flagList button[aria-pressed="true"] {
-      border-color: #ffba61;
-      background: #433827;
-    }
-    #flagList button small {
-      color: #ffca87;
-    }
-    @media (max-height: 800px) {
-      #briefing {
-        width: 364px;
-        min-width: 354px;
-        padding: 15px 17px;
-      }
-      #briefing #opponents {
-        min-height: 56px;
-        gap: 6px 10px;
-      }
-      #briefing p,
-      #briefing hr {
-        margin: 9px 0;
-      }
-      #menu main {
-        padding: 14px 0;
-      }
-      main label {
-        padding: 5px 12px;
-      }
-      main select {
-        padding: 7px 10px;
-      }
-      .pair button {
-        padding: 10px 12px;
-        gap: 6px 10px;
-      }
-      #go {
-        padding: 13px;
-        margin: 13px 0;
-      }
-      main h2 {
-        margin-bottom: 20px;
-      }
-    }
-    @media (max-width: 960px) {
-      #menu {
-        padding: 0 3vw;
-      }
-      #briefing {
-        margin-right: 0;
-        min-width: 0;
-        width: 42vw;
-      }
-      main {
-        width: 48vw;
-      }
-      .pair button {
-        padding: 8px;
-        gap: 6px;
-      }
-      .pair strong {
-        font-size: 13px;
-      }
-    }
-    @media (max-width: 700px) {
-      #menu main,
-      #menu #briefing {
-        width: 100%;
-      }
-      #flagList {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    #layout {
-      width: min(97vw, 1060px);
-      padding: 18px 22px;
-    }
-    #layout .sheetTitle {
-      margin-bottom: 12px;
-    }
-    #layout .sheetTitle button {
-      font-size: 16px;
-    }
-    #mapName {
-      font-size: 16px;
-      max-width: 32vw;
-      padding: 7px 10px;
-      background: #0b1622;
-      color: #e9f4fa;
-      border: 1px solid #617684;
-    }
-    #layoutChart {
-      width: 100%;
-      cursor: crosshair;
-      touch-action: none;
-    }
-    #editGrid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 204px;
-      gap: 18px;
-    }
-    #toolRow {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px;
-      margin-bottom: 10px;
-    }
-    #toolRow button {
-      padding: 9px 2px;
-      font-size: 13px;
-    }
-    #layoutMessage {
-      color: #ffbb82;
-      min-height: 48px;
-    }
-    #saveLayout {
-      background: #ffb553;
-      color: #161f26;
-      font-weight: bold;
-      width: 100%;
-      padding: 10px 0;
-      margin-top: 12px;
-    }
-    #coords {
-      display: block;
-      color: #a4becd;
-      font: 13px monospace;
-      margin: 9px 0;
-    }
-    #counts {
-      font-size: 12px;
-      color: #c8e7f5;
-    }
-    @media (max-height: 760px) {
-      #layout {
-        width: min(97vw, 975px);
-      }
-    }
-    @media (max-width: 820px) {
-      #editGrid {
-        display: block;
-      }
-    }
-    #menu {
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 6vw;
-      gap: 4vw;
-    }
-    #menu main {
-      width: min(50vw, 580px);
-      padding: 16px 0;
-    }
-    #brand {
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      justify-content: space-between;
-      margin-bottom: 18px;
-    }
-    #brand h1 {
-      font-size: clamp(28px, 4vw, 50px);
-      white-space: nowrap;
-    }
-    #brand h2 {
-      font-size: 12px;
-      margin: 0;
-      letter-spacing: 0.52em;
-    }
-    #brand small {
-      color: #d6e6ef;
-    }
-    #menu #briefing {
-      margin: auto 0;
-      width: clamp(364px, 33vw, 490px);
-      min-width: 0;
-    }
-    #briefing #region {
-      width: 100%;
-      margin: 14px 0 0;
-      background: #162b38;
-      color: #f3f8fa;
-      font-size: 15px;
-    }
-    #briefing h3 {
-      font-size: 20px;
-    }
-    #lobby {
-      background: #081721ed;
-      border: 1px solid #526774;
-      box-shadow: 0 14px 48px #0004;
-      padding: 13px 16px 10px;
-      border-top: 3px solid #efad61;
-    }
-    #seatsTop,
-    #lobbyFoot,
-    #spawnLegend {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    #seatsTop select {
-      color: #e1eaef;
-      width: 100%;
-      padding: 7px;
-      font-size: 13px;
-      min-width: 0;
-    }
-    #seatsTop button {
-      padding: 7px 10px;
-      white-space: nowrap;
-      font-size: 13px;
-    }
-    #seatsTop label {
-      background: transparent;
-      display: block;
-      padding: 0;
-      border: 0;
-      flex: 1;
-      min-width: 0;
-    }
-    #seatsTop label small {
-      display: block;
-      margin: 0 0 6px;
-    }
-    #seatsTop {
-      align-items: end;
-      margin-bottom: 12px;
-    }
-    .seat {
-      display: grid;
-      grid-template-columns: 18% minmax(0, 1fr) 20% 14%;
-      gap: 7px;
-      align-items: center;
-      min-height: 41px;
-      border-top: 1px solid #849aa029;
-      padding: 4px 0;
-    }
-    .seat:first-child {
-      background: #f5b7670a;
-    }
-    .seat > span:first-child {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .seat > span:first-child:before {
-      content: "";
-      display: block;
-      background: var(--seat);
-      height: 17px;
-      width: 5px;
-    }
-    .seat button,
-    .seat select {
-      font-size: 13px;
-      width: 100%;
-      padding: 4px 8px;
-      height: 33px;
-      min-width: 0;
-      border-color: #3b5362;
-      background: #142733;
-    }
-    .seat button {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      text-align: left;
-    }
-    .seat button:hover,
-    .seat select:hover {
-      border-color: #ffbd77;
-      background: #254252;
-    }
-    .seat button strong {
-      white-space: nowrap;
-      font-weight: 500;
-      text-overflow: ellipsis;
-      overflow: hidden;
-    }
-    .seat button::after {
-      content: "⌄";
-      margin-left: auto;
-      color: #abc2d0;
-    }
-    .seat .flag {
-      width: 29px;
-    }
-    .seat > span:nth-child(3) {
-      padding-left: 9px;
-      font-size: 13px;
-      color: #f9c37e;
-    }
-    .seat .startAt {
-      border-left: 3px solid var(--seat);
-    }
-    .seatHead {
-      min-height: 26px;
-      font-size: 12px;
-      color: #9ab4c4;
-      border-top: none;
-      letter-spacing: 1px;
-    }
-    .seatHead > span:first-child:before {
-      display: none;
-    }
-    .seatHead > span:nth-child(3) {
-      color: inherit;
-      padding: 0;
-      font-size: 12px;
-    }
-    #lobbyFoot {
-      font-size: 12px;
-      border-top: 1px solid #374854;
-      margin-top: 4px;
-      padding-top: 10px;
-    }
-    #lobbyFoot span {
-      color: #a8c4d3;
-    }
-    #spawnLegend {
-      margin: 10px 0 0;
-      color: #a4bfca;
-      font-size: 12px;
-    }
-    #briefing #matchInfo {
-      color: #ffd293;
-    }
-    #briefing #relief {
-      margin: 12px 0;
-    }
-    @media (max-height: 800px) {
-      #menu main {
-        padding: 10px 0;
-      }
-      #brand {
-        margin-bottom: 12px;
-      }
-      #brand h1 {
-        font-size: 35px;
-      }
-      #brand h2 {
-        font-size: 10px;
-      }
-      #lobby {
-        padding: 10px 14px;
-      }
-      #seatsTop {
-        margin-bottom: 6px;
-      }
-      .seat {
-        padding: 3px 0;
-        min-height: 36px;
-      }
-      .seatHead {
-        min-height: 24px;
-      }
-      .seat button,
-      .seat select {
-        height: 30px;
-        padding: 3px 7px;
-      }
-      #menu #briefing {
-        width: min(40vw, 402px);
-      }
-    }
-    @media (max-width: 1030px) {
-      #menu {
-        gap: 2vw;
-        padding: 0 2vw;
-      }
-      #menu main {
-        width: 54vw;
-      }
-      #menu #briefing {
-        width: 39vw;
-      }
-      .seat {
-        font-size: 12px;
-      }
-    }
-    @media (max-width: 800px) {
-      #menu {
-        display: block;
-      }
-      #menu main,
-      #menu #briefing {
-        width: 100%;
-        margin: 0 auto;
-        max-width: 580px;
-      }
-      .seat {
-        grid-template-columns: 16% minmax(0, 1fr) 22% 14%;
-        gap: 3px;
-      }
-      .seat .flag {
-        width: 22px;
-      }
-      #seatsTop button {
-        padding: 7px 3px;
-      }
-    }
-    #menu main {
-      width: min(56vw, 672px);
-    }
-    #menu {
-      padding: 0 4vw;
-      gap: 3vw;
-    }
-    #menu #briefing {
-      width: min(35vw, 468px);
-    }
-    #lobby .seat {
-      grid-template-columns: 14% minmax(0, 1fr) 15% 15% 12%;
-      gap: 6px;
-    }
-    #lobby .seat[data-friend="true"] .teamChoice {
-      color: #b0eeb7;
-      border-color: #52796a;
-    }
-    #lobby .seat[data-friend="false"] .teamChoice {
-      color: #ffc7a8;
-    }
-    #lobby .seatHead span {
-      white-space: nowrap;
-    }
-    #go:disabled {
-      color: #ffe6cf;
-      background: #784638;
-      letter-spacing: 1px;
-    }
-    #squads {
-      position: fixed;
-      bottom: 86px;
-      left: 16px;
-      padding: 10px;
-      background: #0b1721f5;
-      box-shadow: 0 8px 20px #0007;
-      border: 1px solid #516575;
-      z-index: 3;
-    }
-    #squads button {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      width: 100%;
-      font-size: 13px;
-      text-align: left;
-      margin: 3px 0;
-      border-left: 3px solid #dc8354;
-    }
-    #squads .friendly {
-      border-left-color: #86d5ad;
-    }
-    #squads .flag {
-      width: 28px;
-    }
-    #squads button:disabled {
-      opacity: 0.8;
-    }
-    #squads small {
-      margin-left: auto;
-    }
-    #map {
-      cursor: grab;
-      touch-action: none;
-    }
-    @media (max-width: 1100px) {
-      #menu {
-        padding: 0 2vw;
-        gap: 2vw;
-      }
-      #menu main {
-        width: 59vw;
-      }
-      #lobby {
-        padding: 9px;
-      }
-      #lobby .seat button,
-      #lobby select {
-        padding-left: 4px;
-        padding-right: 1px;
-      }
-      #lobby .seat {
-        gap: 4px;
-      }
-      .seat .flag {
-        width: 23px;
-      }
-    }
-    @media (max-width: 900px) {
-      #menu {
-        display: block;
-      }
-      #menu main,
-      #menu #briefing {
-        width: 100%;
-        margin: 0 auto;
-        max-width: 640px;
-      }
-      #lobby {
-        overflow: auto;
-      }
-      #seatsTop,
-      .seat,
-      #lobbyFoot {
-        min-width: 482px;
-      }
-    }
-    #attributes {
-      position: absolute;
-      bottom: 56px;
-      left: 26px;
-      right: 26px;
-      background: #0a151fc9;
-      padding: 9px 14px;
-      border-left: 3px solid #d8af64;
-      line-height: 1.65;
-      color: #dce8eb;
-      font-size: 13px;
-      pointer-events: none;
-    }
-    #skill {
-      color: #ffcf86;
-      border-color: #d9ac6a;
-    }
-    #bar {
-      gap: 7px;
-      padding: 8px 10px;
-      max-width: calc(100vw - 255px);
-      flex-wrap: wrap;
-    }
-    #bar button {
-      padding: 8px 9px;
-    }
-    #squads {
-      bottom: 84px;
-    }
-    #build button {
-      position: relative;
-      overflow: hidden;
-      background: linear-gradient(#273e4c, #192932);
-      border-color: #516770;
-    }
-    #build button:after {
-      content: "";
-      height: 3px;
-      width: var(--made, 0%);
-      background: #79d9a7;
-      position: absolute;
-      left: 0;
-      bottom: 0;
-    }
-    #build .unitLabel {
-      display: block;
-      white-space: nowrap;
-      font-size: 11px;
-      letter-spacing: -0.12px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    #build button b {
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      color: #ffdb91;
-      background: #071219cc;
-      font-variant-numeric: tabular-nums;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 1px 4px;
-      line-height: 16px;
-    }
-    #build .isQueued {
-      border-color: #e5af59;
-    }
-    #build .pending {
-      position: absolute;
-      right: 2px;
-      top: 2px;
-      padding: 0 5px;
-      color: #0e161d;
-      background: #ffce67;
-      line-height: 21px;
-      font-weight: 800;
-      font-size: 15px;
-      box-shadow: 0 2px 4px #0009;
-      border: 1px solid #ffe7ac;
-    }
-    #build img {
-      width: 100%;
-      object-fit: contain;
-      background: radial-gradient(ellipse, #39515e, #172933);
-    }
-    nav {
-      gap: 3px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-    }
-    nav button {
-      position: relative;
-    }
-    nav button:after {
-      content: "";
-      display: block;
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      background: #76d6a0;
-      height: 2px;
-      width: var(--line, 0%);
-    }
-    nav button.busy:before {
-      content: "";
-      display: block;
-      position: absolute;
-      top: 3px;
-      right: 3px;
-      background: #ffcf74;
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-    }
-    @media (max-height: 760px) {
-      aside nav button {
-        padding: 4px 1px;
-      }
-      aside #build img {
-        height: 33px;
-      }
-    }
-    nav button {
-      font-size: 12px;
-      flex: 1;
-      padding: 6px 1px;
-    }
-    #catalog button {
-      min-height: 29px;
-    }
-    #flagList button {
-      grid-template-columns: 44px 1fr auto;
-    }
-    #flagList .flag {
-      width: 43px;
-    }
-    #flagList button em {
-      font-size: 11px;
-    }
-    #attributes {
-      background: #0a151fd9;
-    }
-    #miners {
-      color: #efc177;
-    }
-    #build button[disabled] {
-      filter: saturate(0.56);
-    }
-    #build button:hover:not([disabled]) {
-      outline: 1px solid #ffbd69;
-      outline-offset: -1px;
-    }
-    #squads button {
-      margin: 1px 0;
-    }
-    #build .pending[hidden],
-    #skill[hidden] {
-      display: none;
-    }
-    #expand {
-      font-weight: bold;
-      background: #e9b257;
-      color: #14212a;
-      border: 1px solid #ffd798;
-    }
-    #orderHint,
-    #reply {
-      position: fixed;
-      pointer-events: none;
-      z-index: 18;
-      max-width: calc(100vw - 290px);
-      background: #081822ed;
-      padding: 9px 14px;
-      font-size: 13px;
-      color: #ffdd91;
-      letter-spacing: 0.3px;
-    }
-    #orderHint {
-      top: 111px;
-      left: 16px;
-      border-left: 3px solid #efb252;
-    }
-    #reply {
-      bottom: 81px;
-      left: 16px;
-      border-left: 3px solid #88d6b8;
-      color: #d3fbe9;
-    }
-    #expand[hidden],
-    #orderHint[hidden],
-    #reply[hidden] {
-      display: none;
-    }
-  </style>
-  <div id="menu">
-    <main>
-      <div id="brand">
-        <div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>破晓战线 · DAWN FRONT</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <div id="menu" inert>
+      <section id="mainHub" aria-label="主菜单">
+        <div class="hubTitle">
           <h1>破晓战线</h1>
-          <h2>DAWN FRONT</h2>
+          <div class="wordmark">DAWN FRONT</div>
         </div>
-        <small>遭遇战　 /　 SKIRMISH　 0.6</small>
-      </div>
-      <select hidden id="side" aria-label="我方阵营"></select>
-      <div id="lobby">
-        <div id="seatsTop">
-          <label
-            ><small>电脑数量</small
-            ><select id="rivals"></select
-          ></label>
-          <label
-            ><small>统一电脑难度</small
-            ><select id="level">
-              <option value="0">全部新兵</option>
-              <option value="1" selected>全部标准</option>
-              <option value="2">全部精锐</option>
-              <option value="mixed" disabled>分别设置</option>
-            </select></label
-          >
-          <label
-            ><small>组队方式</small
-            ><select id="preset">
-              <option value="solo">单挑联军</option>
-              <option value="balanced">均分两队</option>
-              <option value="pairs">两人一组</option>
-              <option value="free">自由混战</option>
-              <option value="custom">自定义</option>
-            </select></label
-          >
-          <button id="shuffle">随机阵营</button>
+        <nav id="frontModes" aria-label="游戏模式">
+          <button id="skirmish"><i></i>遭遇战<small>SKIRMISH</small></button>
+          <button id="campaign">
+            <i></i>单机任务<small>OPERATIONS</small>
+          </button>
+          <button id="network"><i></i>联网对战<small>VERSUS</small></button>
+          <button id="hubSettings">
+            <i></i>游戏设置<small>OPTIONS</small>
+          </button>
+        </nav>
+        <footer>
+          <button id="hubArsenal">装备图鉴</button
+          ><button id="hubGuide">操作指南</button>
+        </footer>
+      </section>
+      <small class="release">V 0.11.0</small>
+      <main hidden id="skirmishLobby">
+        <div id="brand">
+          <h1>破晓战线</h1>
+          <div class="wordmark" lang="en">DAWN FRONT</div>
         </div>
-        <div class="seat seatHead">
-          <span>指挥官</span><span>阵营　/　点击更换</span><span>难度</span
-          ><span>队伍</span><span>出生点</span>
+        <select hidden id="side" aria-label="我方阵营"></select>
+        <section id="briefing">
+          <div class="ribbon">
+            <h2>战区选择</h2>
+            <button
+              id="openTheaters"
+              aria-haspopup="dialog"
+              aria-controls="theaterAtlas"
+            >
+              <span class="ruleIcon theater">战区图册</span
+              ><b id="theaterCount"></b></button
+            ><span id="context"></span><span id="date"></span>
+            <button id="returnHub">‹　主菜单</button>
+          </div>
+          <div class="mapGrid">
+            <button
+              id="zoomMap"
+              title="放大战区地图"
+              aria-label="放大战区地图"
+              aria-haspopup="dialog"
+            >
+              <canvas width="577" height="353" id="relief"></canvas>
+            </button>
+            <div class="intel">
+              <select id="region" aria-label="战区地图"></select>
+              <span id="place" hidden></span>
+              <div id="spawnLegend">
+                <span id="extent"></span><b id="startInfo"></b>
+              </div>
+              <p id="feature"></p>
+              <span id="mapCredit"></span>
+              <div class="mapAccess">
+                <button id="mapTools" popovertarget="mapActions">
+                  地图工具
+                </button>
+                <div id="mapActions" class="mapActions" popover>
+                  <button id="editMap" aria-haspopup="dialog">编辑地图</button>
+                  <button id="importMap">导入地图</button>
+                  <button id="exportMap">导出 JSON</button>
+                </div>
+              </div>
+              <input
+                type="file"
+                accept=".json,application/json"
+                id="mapFile"
+                hidden
+              />
+            </div>
+          </div>
+          <span role="status" id="mapNote"></span>
+        </section>
+        <section id="lobby">
+          <div class="ribbon">
+            <h2>遭遇战</h2>
+            <small>SKIRMISH</small><b id="matchInfo"></b>
+            <button
+              id="openRules"
+              aria-haspopup="dialog"
+              aria-controls="battleRules"
+            >
+              <span class="ruleIcon tuning">战前设置</span>
+              <span class="ruleIcon credits" id="fundsSummary"></span>
+              <span class="ruleIcon escort" id="unitsSummary"></span>
+              <span class="ruleIcon tempo" id="speedSummary"></span>
+            </button>
+          </div>
+          <div id="seatsTop">
+            <label
+              ><small>电脑数量</small
+              ><select id="rivals"></select
+            ></label>
+            <label
+              ><small>电脑难度</small
+              ><select id="level">
+                <option value="0">全部新兵</option>
+                <option value="1" selected>全部标准</option>
+                <option value="2">全部精锐</option>
+                <option value="mixed" disabled>分别设置</option>
+              </select></label
+            >
+            <label
+              ><small>组队方式</small
+              ><select id="preset">
+                <option value="solo">单挑联军</option>
+                <option value="balanced">均分两队</option>
+                <option value="pairs">两人一组</option>
+                <option value="free">自由混战</option>
+                <option value="custom">自定义</option>
+              </select></label
+            >
+            <button id="shuffle">随机对手</button>
+          </div>
+          <div class="seat seatHead">
+            <span>指挥官</span><span>阵营</span><span>难度</span
+            ><span>队伍</span><span>出生点</span>
+          </div>
+          <div id="lobbyRows"></div>
+          <div id="lobbyFoot">
+            <b id="playerBonus"></b><span id="groupNote"></span>
+          </div>
+        </section>
+        <div id="links">
+          <button id="go">开始遭遇战</button>
+          <button id="inspect" aria-haspopup="dialog">装备图鉴</button>
+          <button id="guide" aria-haspopup="dialog">操作指南</button>
         </div>
-        <div id="lobbyRows"></div>
-        <div id="lobbyFoot">
-          <b id="playerBonus"></b><span id="groupNote"></span>
-        </div>
-      </div>
-      <button id="go">开始遭遇战　›</button>
-      <div id="links">
-        <button id="inspect">装备与建筑图鉴　↗</button>
-        <details>
-          <summary>操作指南</summary>
-          基地车右键移动，D
-          展开。点击生产建筑后左键设置集结点。步兵在公共建筑附近停留 5
-          秒可占领。左键框选，双击选中视野内同类，Shift
-          加选。右键移动或攻击。Ctrl + 数字编队，数字调用。按 A
-          后右键点地面进攻移动，S 停止，F 全选，H 回基地，M
-          切换全图与近景，全图左键定位。鼠标中键拖动画面，贴近战场边缘或方向键滚屏，滚轮缩放。左键拖动小地图可以快速定位，Tab
-          查看队伍。单选可查看感知圈，闲置时自动迎击，S 原地警戒。G
-          选中矿车并定位，右键金矿或钻石矿区采集，钻石价值翻倍，Q
-          启用技能或恢复自动采矿。六类生产可同时进行。Shift 点击单位连造 5
-          个，生产图标右键撤销一项，摧毁所有敌方指挥部或尚未展开的基地车获胜。建筑施工完成后点击部署，施工中点击暂停，右键图标退款。
-        </details>
-      </div>
-    </main>
-    <section id="briefing">
-      <div class="line">
-        <small>战区地图　 /　 MAP</small><b id="matchInfo"></b>
-      </div>
-      <select id="region" aria-label="战区地图"></select>
-      <div class="line">
-        <h3 id="place" style="display: none"></h3>
-        <span id="context" style="margin-top: 10px"></span>
-        <span id="date"></span>
-      </div>
-      <canvas width="577" height="353" id="relief"></canvas>
-      <div id="spawnLegend">
-        <span id="extent"></span><b id="startInfo"></b>
-      </div>
-      <p id="feature"></p>
-      <span id="mapCredit"></span>
-      <hr />
-      <div class="line">
-        <button id="importMap">导入地图</button
-        ><button id="editMap">编辑地图</button
-        ><button id="exportMap">导出 JSON</button>
-      </div>
-      <input
-        type="file"
-        accept=".json,application/json"
-        id="mapFile"
-        hidden
-      /><span role="status" id="mapNote"></span>
-    </section>
-  </div>
-  <dialog class="sheet" id="layout" aria-label="地图编辑器">
-    <div class="sheetTitle">
-      <strong>编辑地图</strong
-      ><input id="mapName" aria-label="地图名称" maxlength="26" /><button
-        id="cancelLayout"
-      >
-        取消
-      </button>
+      </main>
     </div>
-    <div id="editGrid">
-      <div>
-        <canvas
-          id="plainChart"
-          width="577"
-          height="353"
-          style="display: none"
-        ></canvas>
-        <canvas id="layoutChart" width="1154" height="706"></canvas
-        ><span id="coords">移动鼠标查看坐标</span>
+    <dialog id="theaterAtlas" aria-labelledby="atlasTitle">
+      <div class="sheetTitle">
+        <strong id="atlasTitle">战区图册</strong><small>FIELD ATLAS</small>
+        <span id="atlasCount" aria-live="polite"></span>
+        <button class="close" aria-label="关闭图册"></button>
       </div>
-      <div>
-        <div id="toolRow">
-          <button data-mode="spawns">■ 出生点</button
-          ><button data-mode="mines" data-mineral="gold" style="color: #ffcf63">
-            ◆ 金矿</button
-          ><button
-            data-mode="mines"
-            data-mineral="diamond"
-            style="color: #84edff"
-          >
-            ◆ 钻石矿</button
-          ><button data-mode="groves">● 林地岩石</button>
-          <button
-            data-mode="facilities"
-            data-mineral="hospital"
-            style="color: #a0db9a"
-          >
-            ✚ 医院
-          </button>
-          <button
-            data-mode="facilities"
-            data-mineral="airfield"
-            style="color: #67c6fd"
-          >
-            ✈ 空降机场
-          </button>
-          <button
-            data-mode="facilities"
-            data-mineral="refinery"
-            style="color: #f2bb59"
-          >
-            ◆ 精炼站</button
-          ><button id="undoPoint">↶ 撤销</button>
+      <div class="atlasTools">
+        <div id="terrainFilters" role="group" aria-label="按地形筛选"></div>
+        <input
+          type="search"
+          id="findTheater"
+          autocomplete="off"
+          placeholder="搜索战区、地点或年份"
+          aria-label="搜索战区、地点或年份"
+        />
+      </div>
+      <div id="atlasGrid"></div>
+      <div class="atlasFoot">
+        <span>4608 × 2816　/　2–8 方</span>
+        <span><b>◆</b> 战略要地　·　步兵驻守 5 秒接管</span>
+        <button id="drawTheater">随机选图</button>
+      </div>
+    </dialog>
+    <dialog id="battleRules" aria-labelledby="rulesTitle">
+      <div class="sheetTitle">
+        <strong id="rulesTitle">战前设置</strong><small>SKIRMISH RULES</small>
+        <button class="close" aria-label="取消更改"></button>
+      </div>
+      <div class="ruleContext">
+        <b class="ruleIcon theater" id="ruleMap"></b>
+        <span>玩家与电脑共用开局规则</span>
+      </div>
+      <div class="ruleBody">
+        <div class="ruleRow">
+          <label for="startFunds" class="ruleIcon credits">启动资金</label>
+          <output for="startFunds" id="fundsValue"></output>
+          <div class="adjustRule">
+            <button aria-label="减少启动资金">−</button>
+            <input
+              type="range"
+              id="startFunds"
+              min="1000"
+              max="50000"
+              step="1000"
+              aria-describedby="fundsNote"
+            />
+            <button aria-label="增加启动资金">+</button>
+          </div>
+          <p id="fundsNote"></p>
         </div>
-        <span id="counts"></span>
-        <p>选好类别后，左键添加，拖动调整，右键删除。修改会保存为新地图。</p>
+        <div class="ruleRow">
+          <div class="escortLabel">
+            <label for="startUnits" class="ruleIcon escort">初始部队</label>
+            <button id="autoUnits" aria-pressed="true">随地图</button>
+          </div>
+          <output for="startUnits" id="unitsValue"></output>
+          <div class="adjustRule">
+            <button aria-label="减少初始部队">−</button>
+            <input
+              type="range"
+              id="startUnits"
+              min="0"
+              max="36"
+              step="1"
+              aria-describedby="unitsNote"
+            />
+            <button aria-label="增加初始部队">+</button>
+          </div>
+          <p id="unitsNote"></p>
+        </div>
+        <div class="ruleRow">
+          <label for="gameSpeed" class="ruleIcon tempo">游戏速度</label>
+          <output for="gameSpeed" id="speedValue"></output>
+          <div class="adjustRule">
+            <button aria-label="降低游戏速度">−</button>
+            <input
+              type="range"
+              id="gameSpeed"
+              min="0.5"
+              max="2"
+              step="0.25"
+              aria-describedby="speedNote"
+            />
+            <button aria-label="提高游戏速度">+</button>
+          </div>
+          <p id="speedNote"></p>
+        </div>
+        <div class="ruleChoice" role="group" aria-labelledby="oreTitle">
+          <span class="ruleIcon minerals" id="oreTitle">矿石再生</span>
+          <div class="ruleOptions">
+            <label><input type="radio" name="oreRate" value="0" />关闭</label>
+            <label><input type="radio" name="oreRate" value="1" />标准</label>
+            <label><input type="radio" name="oreRate" value="2" />双倍</label>
+          </div>
+        </div>
+        <div class="ruleChoice" role="group" aria-labelledby="intelTitle">
+          <span class="ruleIcon intelIcon" id="intelTitle">初始视野</span>
+          <div class="ruleOptions">
+            <label
+              ><input type="radio" name="explored" value="0" />自行探索</label
+            >
+            <label
+              ><input type="radio" name="explored" value="1" />地形已知</label
+            >
+          </div>
+          <p id="intelNote"></p>
+        </div>
+      </div>
+      <div class="ruleActions">
+        <button id="resetRules" class="ruleIcon undoRules">恢复默认</button>
+        <button id="cancelRules">取消</button>
+        <button id="applyRules">应用设置</button>
+      </div>
+    </dialog>
+    <div id="startup" hidden>
+      <div class="sigil">
+        <svg viewBox="0 0 240 184" aria-hidden="true">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            class="pulseRings"
+          >
+            <circle cx="120" cy="84" r="72" stroke-dasharray="4 9" />
+            <circle cx="120" cy="84" r="82" stroke-dasharray="56 18 10 45" />
+          </g>
+          <g fill="currentColor" class="sun">
+            <path d="M68 85a52 52 0 0 1 104 0h-13a39 39 0 0 0-78 0z" />
+            <path d="M120 38l8 32 26 13-28 2-6 19-6-19-28-2 26-13z" />
+          </g>
+          <path
+            class="wings"
+            fill="currentColor"
+            d="M0 93h96l24 20 24-20h96l-17 18h-70l-33 28-33-28H17zm34 28h47l39 32 39-32h47l-14 14h-28l-44 38-44-38H48z"
+          />
+        </svg>
+        <strong>破晓战线</strong><span>DAWN FRONT</span>
+      </div>
+      <button id="skipBoot">跳过　Space</button>
+    </div>
+    <dialog id="operations" aria-label="单机任务">
+      <div class="sheetTitle">
+        <strong>单机任务</strong><small>OPERATIONS</small
+        ><button class="close" aria-label="返回"></button>
+      </div>
+      <div id="sorties"></div>
+    </dialog>
+    <dialog id="linkRoom" aria-label="联网对战">
+      <div class="sheetTitle">
+        <strong>联网对战</strong><small>LAN　/　1 V 1</small
+        ><button class="close" aria-label="返回"></button>
+      </div>
+      <section>
+        <h3>松岭前线　 /　 双人对决</h3>
         <p>
-          数字对应大厅的出生点编号，首个点为默认玩家位置。保留 2 至 8 个出生点。
+          同一局域网的两位指挥官各领一支固定编队。摧毁对方指挥部或全歼部队即可获胜。本模式没有生产和增援。
         </p>
-        <p>靠海的基地建议距海岸 14 至 17 格，方便部署船厂。</p>
-        <p id="layoutMessage" role="status"></p>
-        <button id="saveLayout">应用为新地图</button>
-      </div>
-    </div>
-  </dialog>
-  <dialog id="chooseSide" class="sheet" aria-labelledby="chooserTitle">
-    <div class="sheetTitle">
-      <strong id="chooserTitle"></strong
-      ><button id="closeChooser" aria-label="关闭">×</button>
-    </div>
-    <div id="flagList"></div>
-    <p>
-      每个阵营只出现一次。选择其他指挥官使用的阵营时，双方交换阵营，难度和出生点保持不变。
-    </p>
-  </dialog>
-  <dialog id="archive">
-    <div id="archiveHead">
-      <strong>装备与建筑图鉴</strong><span id="archiveFlag"></span
-      ><select id="switcher"></select
-      ><button id="exitArchive">返回菜单　×</button>
-    </div>
-    <div id="archiveBody">
-      <section id="stage">
-        <div class="caption">
-          <small id="modelType"></small>
-          <div id="modelName"></div>
+        <div class="peerRow">
+          <button id="hostMatch">创建房间</button
+          ><button id="joinMatch">加入房间</button>
         </div>
-        <div id="attributes"></div>
-        <div id="legend">
-          拖动旋转　 /　 滚轮缩放　 ·　 民用型号参考与原创单位
+        <div id="signalForm" hidden>
+          <label id="inputLabel"
+            ><span></span
+            ><textarea
+              id="receiveCode"
+              rows="2"
+              maxlength="16000"
+              spellcheck="false"
+            ></textarea>
+          </label>
+          <button id="acceptCode">确认</button>
+          <label id="sendLabel" hidden
+            ><span></span
+            ><textarea
+              id="sendCode"
+              rows="2"
+              readonly
+              spellcheck="false"
+            ></textarea>
+          </label>
+          <button id="copyCode" hidden>复制连接码</button>
+        </div>
+        <p id="peerStatus" role="status">
+          双方打开相同版本，按提示互换连接码。仅与信任的朋友交换，连接信息可能包含局域网地址。
+        </p>
+      </section>
+    </dialog>
+    <dialog id="overviewMap" aria-labelledby="zoneName">
+      <div class="sheetTitle">
+        <strong id="zoneName"></strong><small>TACTICAL MAP</small
+        ><button class="close" aria-label="关闭"></button>
+      </div>
+      <canvas id="zoneChart" width="577" height="353"></canvas>
+      <p id="zoneNotes"></p>
+    </dialog>
+    <dialog id="manual" aria-label="操作指南">
+      <div class="sheetTitle">
+        <strong>操作指南</strong><small>FIELD MANUAL</small
+        ><button class="close" aria-label="关闭"></button>
+      </div>
+      <div class="chapters">
+        <section>
+          <h3>基地部署</h3>
+          <p>
+            右键移动基地车，在开阔陆地按
+            <kbd>D</kbd> 展开。先建发电站，再建矿石精炼厂，接收第一辆矿车。
+          </p>
+          <p>
+            点击在建项目可暂停或继续，完工后点击部署。右键建筑图标可取消工程并退款。
+          </p>
+        </section>
+        <section>
+          <h3>采矿与生产</h3>
+          <p>
+            <kbd>G</kbd> 定位矿车，右键矿区采集，<kbd>Q</kbd>
+            恢复自动采矿。部署精炼厂时按
+            <kbd>R</kbd>
+            转动卸货口。右键精炼厂可提前交货。矿车倒车入位后卸货，满车金矿
+            700，钻石 1,400。标准再生模式下停采 4 秒后再生，每片矿区每秒最多恢复
+            10 单位金矿或 5 单位钻石。
+          </p>
+          <p>
+            遭遇战大厅的「战前设置」可调启动资金、初始部队、游戏速度、矿石再生和初始视野。部队无人口上限。六类生产可同时进行。按住
+            <kbd>Shift</kbd> 点击单位连造 5 个，右键撤销一项。
+          </p>
+        </section>
+        <section>
+          <h3>部队指挥</h3>
+          <p>
+            左键框选，双击选中视野内同类，<kbd>Shift</kbd> 加选。<kbd>Ctrl</kbd>
+            + 数字编队，数字键调用。<kbd>F</kbd>
+            全选作战单位。生产建筑自带集结点，点击建筑后左键可改设。
+          </p>
+          <p>
+            右键移动或攻击。<kbd>A</kbd> 后右键地面进攻移动，<kbd>S</kbd>
+            原地警戒，<kbd>Q</kbd> 施放技能。单选显示感知圈，闲置时自动迎击。
+          </p>
+        </section>
+        <section>
+          <h3>驻防与视野</h3>
+          <p>
+            选中步兵，右键民房进驻。守军自动射击。左键选中驻防点，按
+            <kbd>E</kbd> 撤出。
+          </p>
+          <p>
+            中键拖动画面，贴边或方向键滚屏，滚轮缩放。小地图左键拖动定位。<kbd
+              >M</kbd
+            >
+            切换全图，左键跳转。<kbd>H</kbd> 回基地，<kbd>Tab</kbd>
+            查看队伍，<kbd>P</kbd> 暂停或继续。<kbd>Esc</kbd>
+            取消指令或打开战局菜单，可调整音量、画面和滚屏。
+          </p>
+          <p>
+            步兵在公共建筑附近停留 5 秒可占领。◆
+            标记强化要地，深色陡坡阻断陆路。按
+            <kbd>Tab</kbd>
+            查看电脑累计生产数。摧毁所有敌方指挥部或尚未展开的基地车即可获胜。
+          </p>
+        </section>
+      </div>
+    </dialog>
+    <dialog class="sheet" id="layout" aria-label="地图编辑器">
+      <div class="sheetTitle">
+        <strong>地图编辑器</strong><small>MAP EDITOR</small>
+        <input id="mapName" aria-label="地图名称" maxlength="26" /><button
+          id="cancelLayout"
+        >
+          取消
+        </button>
+      </div>
+      <div id="editGrid">
+        <div>
+          <canvas
+            id="plainChart"
+            width="577"
+            height="353"
+            style="display: none"
+          ></canvas>
+          <canvas id="layoutChart" width="1154" height="706"></canvas
+          ><span id="coords">移动鼠标查看坐标</span>
+        </div>
+        <div>
+          <div id="toolRow">
+            <button data-mode="spawns">出生点</button
+            ><button
+              data-mode="mines"
+              data-mineral="gold"
+              style="color: #ffcf63"
+            >
+              金矿</button
+            ><button
+              data-mode="mines"
+              data-mineral="diamond"
+              style="color: #84edff"
+            >
+              钻石矿</button
+            ><button data-mode="groves">林地岩石</button>
+            <button
+              data-mode="facilities"
+              data-mineral="hospital"
+              style="color: #a0db9a"
+            >
+              医院
+            </button>
+            <button
+              data-mode="facilities"
+              data-mineral="airfield"
+              style="color: #67c6fd"
+            >
+              空降机场
+            </button>
+            <button
+              data-mode="facilities"
+              data-mineral="refinery"
+              style="color: #f2bb59"
+            >
+              精炼站</button
+            ><button id="undoPoint">撤销</button>
+          </div>
+          <span id="counts"></span>
+          <p>选好类别后，左键添加，拖动调整，右键删除。修改会保存为新地图。</p>
+          <p>
+            数字对应大厅的出生点编号，首个点为默认玩家位置。保留 2 至 8
+            个出生点。
+          </p>
+          <p>靠海的基地建议距海岸 14 至 17 格，方便部署船厂。</p>
+          <p id="layoutMessage" role="status"></p>
+          <button id="saveLayout">应用为新地图</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="chooseSide" class="sheet" aria-labelledby="chooserTitle">
+      <div class="sheetTitle">
+        <strong id="chooserTitle"></strong><small>FACTIONS</small>
+        <button id="closeChooser" aria-label="关闭"></button>
+      </div>
+      <div id="flagList"></div>
+      <div id="factionDetails" role="status"></div>
+      <p>选择已被占用的阵营将与对方交换，难度和出生点不变。</p>
+    </dialog>
+    <dialog id="archive" aria-label="装备与建筑图鉴">
+      <div id="archiveHead">
+        <strong>装备与建筑图鉴</strong><small>ARSENAL</small
+        ><span id="archiveFlag"></span
+        ><select id="switcher" aria-label="图鉴阵营"></select
+        ><button id="exitArchive">返回</button>
+      </div>
+      <div id="archiveBody">
+        <section id="stage">
+          <div class="caption">
+            <small id="modelType"></small>
+            <div id="modelName"></div>
+            <p id="modelPerk"></p>
+          </div>
+          <div id="attributes"></div>
+          <div id="legend">
+            拖动旋转　 /　 滚轮缩放　 ·　 民用型号参考与原创单位
+          </div>
+        </section>
+        <div id="catalog"></div>
+      </div>
+    </dialog>
+
+    <canvas id="overlay"></canvas>
+    <header>
+      <div id="mission">
+        <span id="name"></span><span id="time"></span
+        ><span id="battleSpeed" hidden></span>
+      </div>
+      <div id="resources"><b id="cash"></b><span id="count"></span></div>
+      <div id="system">
+        <button id="mute" aria-pressed="false" title="切换声音">静音</button>
+        <button id="pause" aria-pressed="false" title="暂停或继续 P">
+          暂停 P
+        </button>
+        <button id="menuReturn" title="战局菜单 Esc">菜单</button>
+      </div>
+    </header>
+    <aside id="production" aria-label="战术地图与生产">
+      <div class="radar">
+        <canvas
+          id="map"
+          aria-label="战术地图"
+          width="206"
+          height="126"
+        ></canvas>
+      </div>
+      <small id="hp"></small>
+      <section id="objectives" hidden>
+        <strong></strong>
+        <p></p>
+        <small></small>
+      </section>
+      <section id="detachment" hidden>
+        <h3>快速编队</h3>
+        <small>点击选择存活队员<br />F 全选　A 进攻　Q 技能</small>
+      </section>
+      <div id="dispatch"><span>生产指挥</span><b id="workload"></b></div>
+      <section class="buildSlot" id="construction" hidden>
+        <button id="job"></button
+        ><button
+          id="cancelBuild"
+          aria-label="取消建筑工程"
+          title="取消并全额退款"
+        ></button>
+      </section>
+      <section class="buildSlot" id="fortification" hidden>
+        <button id="fortJob"></button>
+        <button
+          id="cancelFort"
+          aria-label="取消防御工程"
+          title="取消防御工程并全额退款"
+        ></button>
+      </section>
+      <nav>
+        <button id="sites">基地</button><button id="defense">防御</button>
+        <button id="troops">步兵</button><button id="vehicles">车辆</button>
+        <button id="fleet">舰船</button><button id="flight">飞机</button>
+      </nav>
+      <div id="tech"></div>
+      <div id="build"></div>
+    </aside>
+    <div id="cardHint" hidden>
+      <small></small><strong></strong>
+      <p></p>
+      <b></b>
+    </div>
+    <div id="tip"></div>
+    <div id="reply" hidden role="status"></div>
+    <div id="orderHint" hidden></div>
+    <div id="bar">
+      <section id="selection">
+        <img id="portrait" alt="" hidden />
+        <div>
+          <span id="sel"></span><small id="condition"></small
+          ><i id="integrity"></i>
         </div>
       </section>
-      <div id="catalog"></div>
+      <button id="evacuate" hidden title="撤出并选中这栋民房里的所有守军">
+        撤出驻军 E
+      </button>
+      <button id="expand" title="基地车在当前位置展开，展开后不能再移动">
+        展开基地 D</button
+      ><button id="skill" hidden>技能 Q</button
+      ><button id="miners">矿车 G</button><button id="all">全选 F</button
+      ><button id="attack">进攻 A</button><button id="stop">停止 S</button
+      ><button id="home">基地 H</button
+      ><button id="teamToggle">队伍 Tab</button>
     </div>
-  </dialog>
-  <canvas id="overlay"></canvas>
-  <header>
-    <strong><b>◢◢</b> 破晓战线</strong><span id="name"></span><b id="cash"></b
-    ><span id="count"></span><span id="time"></span
-    ><button id="mute">静音</button><button id="pause">暂停 P</button
-    ><button onclick="location.reload()">主菜单</button>
-  </header>
-  <aside>
-    <canvas id="map" width="206" height="126"></canvas><small id="hp"></small>
-    <section class="buildSlot" id="construction" hidden>
-      <button id="job"></button
-      ><button id="cancelBuild" title="取消并全额退款">×</button>
-    </section>
-    <section class="buildSlot" id="fortification" hidden>
-      <button id="fortJob"></button>
-      <button id="cancelFort" title="取消防御工程并全额退款">×</button>
-    </section>
-    <nav>
-      <button id="sites">基地</button><button id="defense">防御</button>
-      <button id="troops">步兵</button><button id="vehicles">车辆</button>
-      <button id="fleet">舰船</button><button id="flight">飞机</button>
-    </nav>
-    <div id="tech"></div>
-    <div id="build"></div>
-  </aside>
-  <div id="tip"></div>
-  <div id="reply" hidden role="status"></div>
-  <div id="orderHint" hidden></div>
-  <div id="bar">
-    <span id="sel"></span
-    ><button id="expand" title="基地车在当前位置展开，展开后不能再移动">
-      展开基地 D</button
-    ><button id="skill" hidden>技能 Q</button><button id="miners">矿车 G</button
-    ><button id="all">全选 F</button><button id="attack">进攻 A</button
-    ><button id="stop">停止 S</button><button id="home">基地 H</button
-    ><button id="teamToggle">队伍 Tab</button>
-  </div>
-  <div id="squads" hidden></div>
-  <div id="box"></div>
-  <div id="msg"></div>
-  <script>
-    /*GAME*/
-  </script>
+    <div id="squads" hidden></div>
+    <div id="box"></div>
+
+    <div id="arrival" hidden>
+      <div class="coordinates">
+        <b>DAWN FRONT</b><span id="insertion"></span>
+      </div>
+      <div class="arrivalName">
+        <small>OPERATION</small><strong id="operation"></strong
+        ><span id="callSign"></span>
+      </div>
+      <button id="skipArrival">跳过　Space</button>
+    </div>
+    <div
+      id="msg"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="signalTitle"
+      hidden
+    >
+      <div class="signal">
+        <small id="signalType"></small>
+        <strong id="signalTitle"></strong>
+        <p id="signalBrief"></p>
+        <button id="signalAction"></button>
+        <div class="pauseTools">
+          <button id="openSettings">游戏设置</button>
+          <button id="fieldGuide">操作指南</button>
+          <button id="leaveMatch">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+    <dialog id="confirmExit" aria-labelledby="leaveTitle">
+      <div class="sheetTitle">
+        <strong id="leaveTitle">退出当前战局？</strong
+        ><small>END MISSION</small>
+      </div>
+      <p>返回主菜单后，本局进度和未导出的自定义地图将丢失。</p>
+      <div>
+        <button id="stay" autofocus>取消</button
+        ><button id="leaveNow">确认退出</button>
+      </div>
+    </dialog>
+    <dialog id="preferences" aria-label="游戏设置">
+      <div class="sheetTitle">
+        <strong>游戏设置</strong><small>OPTIONS</small
+        ><button class="close" aria-label="关闭"></button>
+      </div>
+      <section>
+        <h3>音效</h3>
+        <label
+          >主音量<input type="range" id="master" min="0" max="100" /><output
+            for="master"
+          ></output
+        ></label>
+        <label
+          >战场音效<input type="range" id="effects" min="0" max="100" /><output
+            for="effects"
+          ></output
+        ></label>
+        <label
+          >部队语音<input type="range" id="radio" min="0" max="100" /><output
+            for="radio"
+          ></output
+        ></label>
+        <h3>画面与操作</h3>
+        <label
+          >渲染比例<select id="resolution">
+            <option value="0.7">70%　流畅</option>
+            <option value="1">100%　标准</option>
+            <option value="1.3">130%　精细</option>
+          </select></label
+        >
+        <label>动态阴影<input id="shadows" type="checkbox" /></label>
+        <label>鼠标贴边滚屏<input id="edge" type="checkbox" /></label>
+        <label>启动片头<input id="opening" type="checkbox" /></label>
+        <label>战区入场动画<input id="intro" type="checkbox" /></label>
+        <div class="preferenceActions">
+          <button id="defaults">恢复默认</button><small id="saveState"></small
+          ><button id="closeSettings">完成</button>
+        </div>
+      </section>
+    </dialog>
+    <script>
+      /*GAME*/
+    </script>
+  </body>
 </html>

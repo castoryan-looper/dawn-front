@@ -21,12 +21,15 @@ export function landscape({
     return (
       (waterways
         ? waterways.depth(x, z) > 6 &&
+          !waterways.cliff(x, z) &&
           !waterways.bridges.some(
             (b) =>
               Math.abs(x - b.x) < (b.vertical ? 7 : b.half + 54) &&
               Math.abs(z - b.z) < (b.vertical ? b.half + 54 : 7),
           )
-        : Math.abs(x) < 284 && z > -171 && z < coast(x) - 5) &&
+        : Math.abs(x) < config.size[0] / 2 - 4 &&
+          z > -config.size[1] / 2 + 5 &&
+          z < coast(x) - 5) &&
       !(config.facilities || []).some(
         ([, a, b]) => Math.hypot(x - a, z - b) < 7,
       ) &&
@@ -133,9 +136,41 @@ export function landscape({
     put(0x624d41, 0, h + 0.755, 0, w + 0.54, 0.113, 0.138);
     put(0x675346, -w * 0.33, h + 0.59, 0.37, 0.341, 0.973, 0.29);
     put(0x46413d, -w * 0.33, h + 1.08, 0.37, 0.388, 0.098, 0.349);
-    const o = { pos: V(x, z), radius: 2.46, shelter: true };
+    const o = {
+      pos: V(x, z),
+      radius: 2.46,
+      shelter: true,
+      w,
+      roof: h + 0.78,
+      style,
+    };
     obstacles.push(o);
     shelters.push(o);
+  }
+  if (config.size[0] === 108) {
+    for (const [i, [a, b]] of config.spawns.entries()) {
+      const sign = a > 0 ? -1 : 1;
+      let placed = 0;
+      for (const [dx, dz] of [
+        [12, 2],
+        [13, 5],
+        [13, -13],
+        [18, 7],
+        [22, -13],
+        [23, -23],
+        [4, -17],
+        [15, -22],
+        [-7, 10],
+      ]) {
+        const x = a + dx * sign,
+          z = b + dz;
+        if (!clear(x, z, 11.5)) continue;
+        house(x, z, (placed + i * 2) % 4);
+        if (++placed >= 3) break;
+      }
+    }
+    for (const x of [-11, 11]) if (clear(x, 2, 15)) house(x, 2, 1);
+    return shelters;
   }
   for (const [i, [a, b]] of config.spawns.entries()) {
     const sign = i ? -1 : 1;
@@ -213,6 +248,7 @@ export function neighbourhood() {
   function index(units) {
     grid.clear();
     for (const u of units) {
+      if (u.inside || u.h <= 0) continue;
       let key = id(Math.floor(u.pos.x / 23), Math.floor(u.pos.z / 23));
       if (!grid.has(key)) grid.set(key, []);
       grid.get(key).push(u);
@@ -222,8 +258,9 @@ export function neighbourhood() {
     const x = Math.floor(u.pos.x / 23),
       z = Math.floor(u.pos.z / 23),
       result = [];
-    for (let i = x - 1; i <= x + 1; i++)
-      for (let j = z - 1; j <= z + 1; j++) {
+    const cells = u.k === 36 || u.k === 37 ? 2 : 1;
+    for (let i = x - cells; i <= x + cells; i++)
+      for (let j = z - cells; j <= z + cells; j++) {
         const bin = grid.get(id(i, j));
         if (bin) result.push(...bin);
       }

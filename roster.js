@@ -1,3 +1,4 @@
+import { nations, signature, advanced } from "./nations.js";
 import { sections, building } from "./rules.js";
 const roles = [
   "装甲战车",
@@ -155,6 +156,8 @@ export const catalog = [
   ...sections.defense,
 ];
 export function role(f, k) {
+  if (k >= 33) return advanced[k - 33][0];
+  f = nations[f].style;
   if (k === 32) return "基地车";
   if (k === 0)
     return [
@@ -175,9 +178,11 @@ export function role(f, k) {
   return roles[k];
 }
 export function designation(f, k) {
-  if (k === 2) return trucks[f];
-  if (building(k) && k < 14) return facilities[f][k === 3 ? 0 : k - 7];
-  return civil(f, k)?.[1] || role(f, k);
+  if (k >= 33) return signature(f, k) || role(f, k);
+  const style = nations[f].style;
+  if (k === 2) return trucks[style];
+  if (building(k) && k < 14) return facilities[style][k === 3 ? 0 : k - 7];
+  return civil(style, k)?.[1] || role(f, k);
 }
 export function label(f, k) {
   const n = designation(f, k),

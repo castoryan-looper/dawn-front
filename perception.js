@@ -4,7 +4,8 @@ import { building, compatible, air, naval } from "./rules.js";
 // pulling units from the other side of the map. Distances are in game cells.
 export const awareness = [
   11, 18, 9, 9, 15, 10, 16, 13, 9, 10, 13, 9, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4,
-  8, 13, 15, 19, 12, 17, 10, 8, 14, 9.5, 16, 17,
+  8, 13, 15, 19, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 22, 27, 14, 18, 12,
+  14, 16, 17,
 ];
 export function decide(u, nearby, allied, objective, now, coast, waterways) {
   const repair = u.a[6] < 0,
@@ -14,11 +15,13 @@ export function decide(u, nearby, allied, objective, now, coast, waterways) {
   const distance = (v) => u.pos.distanceTo(v.pos) - margin(v);
   const eligible = (v) =>
     v !== u &&
+    !v.inside &&
     v.h > 0 &&
     compatible(u.k, v.k) &&
     (repair
       ? allied(u.s, v.s) && v.h < v.a[3]
-      : !allied(u.s, v.s) && (u.s !== 0 || v.g.visible));
+      : !allied(u.s, v.s) &&
+        (u.peerVision ? u.peerVision(v) : u.s !== 0 || v.g.visible));
   if (u.target && !eligible(u.target)) u.target = null;
   const manual = u.goal && !u.advance;
   let target = null,
@@ -31,9 +34,12 @@ export function decide(u, nearby, allied, objective, now, coast, waterways) {
     for (const v of nearby) {
       if (!eligible(v)) continue;
       const d = distance(v);
-      if (d > limit || d > best) continue;
+      if (d > limit) continue;
+      // Interceptors favour airborne contacts but still obey manual orders.
+      const score = d - (u.k === 35 && air(v.k) && d <= reach ? limit : 0);
+      if (score > best) continue;
       if (d <= reach) {
-        best = d;
+        best = score;
         target = v;
         chase = null;
       } else if (!manual && !building(u.k) && !u.stationary) {

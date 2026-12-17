@@ -1,5 +1,5 @@
 import { bodyType } from "./balance.js";
-import { height } from "./rules.js";
+import { height, human, building, air } from "./rules.js";
 import * as T from "three";
 // Instanced world-space particles with a generated smoke and flash atlas.
 function particleMap() {
@@ -144,14 +144,26 @@ export function effects(scene, camera, audio) {
       depthWrite: false,
       blending: glow ? T.AdditiveBlending : T.NormalBlending,
       uniforms: { sheet: { value: atlas } },
-      vertexShader: `attribute vec4 extra;varying vec2 st;varying vec4 tint;
- void main(){st=vec2((uv.x+extra.x)*.25,uv.y);tint=vec4(instanceColor,extra.y);
+      vertexShader: `attribute vec4 extra;varying vec2 st;varying vec4 tint;varying float glint;
+ void main(){glint=max(0.,extra.x-3.);st=mix(vec2((uv.x+extra.x)*.25,uv.y),uv,min(1.,glint));tint=vec4(instanceColor,extra.y);
  vec4 p=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
  float c=cos(extra.z),s=sin(extra.z);
  p.xy+=mat2(c,s,-s,c)*vec2(position.x,position.y*extra.w)*instanceMatrix[0][0];
  gl_Position=projectionMatrix*p;}`,
-      fragmentShader: `uniform sampler2D sheet;varying vec2 st;varying vec4 tint;
- void main(){gl_FragColor=texture2D(sheet,st)*tint;}`,
+      fragmentShader: `uniform sampler2D sheet;varying vec2 st;varying vec4 tint;varying float glint;
+ void main(){
+   if(glint>1.5){
+     vec2 p=st*2.-1.;
+     float crystal=1.-smoothstep(.38,.54,abs(p.x)+abs(p.y)*.84);
+     float halo=exp(-dot(p,p)*3.);
+     gl_FragColor=vec4(tint.rgb,tint.a*(crystal*(.76+.23*step(0.,p.y))+.26*halo));
+   }else if(glint>.5){
+     vec2 p=abs(st*2.-1.);
+     float r=length(p);
+     float crossLight=exp(-min(p.x,p.y)*19.)*max(0.,1.-r);
+     gl_FragColor=vec4(tint.rgb,tint.a*(crossLight+exp(-6.*r)));
+   }else gl_FragColor=texture2D(sheet,st)*tint;
+ }`,
     });
     let mesh = new T.InstancedMesh(geo, mat, limit);
     mesh.frustumCulled = false;
@@ -206,6 +218,71 @@ export function effects(scene, camera, audio) {
   }
   function flash(p, size) {
     add(1, p, vec(), 0.136, size, 0.54, 1.47, 0xffffff);
+  }
+  function glint(cell, color) {
+    const p = cell.pos
+      .clone()
+      .add(vec(rnd(0.32), cell.y + 0.28 + cell.last * 0.43, rnd(0.32)));
+    add(4, p, vec(0, 0.52, 0), 0.63, 0.78, -0.47, 1.18, color, 0, 0.16);
+  }
+  function gather(u, ground) {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const p = vec(-0.52 + rnd(0.62), 0.32, side * 1.43)
+      .multiplyScalar(u.size)
+      .applyQuaternion(u.g.quaternion)
+      .add(ground);
+    const into = vec(-0.6 + rnd(0.4), 1.68, rnd(0.36))
+      .multiplyScalar(u.size)
+      .applyQuaternion(u.g.quaternion)
+      .add(ground);
+    const duration = 0.52;
+    const velocity = into.sub(p).divideScalar(duration);
+    velocity.y += 0.5 * 31 * duration;
+    add(5, p, velocity, duration, 0.26, -0.055, 1.05, u.deposit.color, 31);
+    add(0, p, vec(rnd(0.22), 0.33, rnd(0.22)), 0.45, 0.25, 0.54, 0.4, 0xc2aa79);
+  }
+  function foundation(origin, size, k) {
+    const dock = k === 18;
+    audio.event("foundation", origin, camera, k === 20 ? 0.45 : 1, k);
+    const count = k === 20 ? 6 : 18;
+    for (let i = 0; i < count; i++) {
+      const a = (i * Math.PI * 2) / count;
+      const dir = vec(Math.cos(a), 0, Math.sin(a));
+      const p = origin.clone().addScaledVector(dir, size * 0.85);
+      p.y += 0.15;
+      dir.multiplyScalar(size * (0.86 + rnd(0.23))).y = 0.33 + rnd(0.22);
+      add(
+        0,
+        p,
+        dir,
+        0.91 + rnd(0.12),
+        0.46 * size,
+        0.77 * size,
+        0.53,
+        dock ? 0xb3e5ef : 0xd4b889,
+      );
+    }
+  }
+  function weld(p, small) {
+    add(4, p, vec(), 0.16, small ? 0.51 : 1.11, -0.3, 1.55, 0xc5ecff, 0, 0.2);
+    sparks(p, small ? 1 : 3, small ? 0.23 : 0.44);
+  }
+  function latch(p, kind) {
+    audio.event("latch", p, camera, kind === 20 ? 0.4 : 1, kind);
+  }
+  function dust(p, drift, size, color, water = false) {
+    // Ground contact produces short, low puffs. Keep space for combat effects.
+    if (clouds.length > limit * 0.45) return;
+    add(
+      0,
+      p,
+      drift,
+      (water ? 0.56 : 0.87) + rnd(0.12),
+      size * 0.56,
+      size * 1.31,
+      water ? 0.59 : 0.41,
+      color,
+    );
   }
   function sparks(p, count, power) {
     for (let i = 0; i < count; i++)
@@ -370,27 +447,66 @@ export function effects(scene, camera, audio) {
       );
     }
   }
+  function lost(u, p) {
+    if (air(u.k)) {
+      const center = aim(u);
+      flash(center, 2.7);
+      sparks(center, 9, 1.24);
+      for (let i = 0; i < 5; i++)
+        add(
+          0,
+          center,
+          vec(rnd(1.6), rnd(0.7), rnd(1.6)),
+          0.9 + i * 0.12,
+          0.73,
+          1.25,
+          0.59,
+          0x79776d,
+        );
+      audio.event("destroy", center, camera, 0.77);
+    } else if (human(u.k)) puff(p, 1, 0xaba492);
+    else destroy(p, building(u.k));
+  }
   function aim(u) {
     let p = u.pos.clone();
     p.y += height(u.k) * u.size + u.mount.position.y;
     return p;
   }
-  function launch(u, target, damage) {
-    let start = aim(u),
+  function launch(u, target, damage, muzzle, delay = 0) {
+    let start = muzzle || aim(u),
       finish = aim(target);
     if (u.k === 0 || u.k === 5) start.y = 1.15 * u.size + u.mount.position.y;
+    const rocket = u.k === 38 || u.k === 43;
+    if (u.k === 38 || u.k === 39) start.y = u.mount.position.y + 1.57 * u.size;
+    if (u.k === 39 || u.k === 43) {
+      u.pod = -(u.pod || 1);
+      const yaw = u.g.rotation.y + (u.upper?.rotation.y || 0);
+      const offset = u.size * u.pod * (u.k === 43 ? 0.9 : 0.46);
+      start.x += Math.sin(yaw) * offset;
+      start.z += Math.cos(yaw) * offset;
+    }
+    if ([38, 41, 42].includes(u.k)) u.kick = 1;
     let dir = finish.clone().sub(start),
-      heavy = u.k === 5 || u.k === 6,
-      light = u.k === 7 || u.k === 1;
+      heavy = [5, 6, 33, 36, 37].includes(u.k),
+      light = [1, 7, 40, 41, 42].includes(u.k);
     let length = dir.length();
     dir.normalize();
-    start.addScaledVector(
-      dir,
-      Math.min(
-        0.4 * length,
-        u.k === 5 ? 2.16 : u.k === 6 ? 0.92 : u.k === 0 ? 1.63 : 0.64,
-      ),
-    );
+    if (!muzzle)
+      start.addScaledVector(
+        dir,
+        Math.min(
+          0.4 * length,
+          u.k === 33
+            ? 2.77 * u.size
+            : u.k === 5
+              ? 2.16
+              : u.k === 6
+                ? 0.92
+                : u.k === 0
+                  ? 1.63
+                  : 0.64,
+        ),
+      );
     if (damage < 0) {
       for (let j = 0; j < 3; j++)
         add(
@@ -420,10 +536,15 @@ export function effects(scene, camera, audio) {
       target,
       damage,
       finish,
-      elapsed: 0,
+      elapsed: -delay,
       heavy,
       light,
-      duration: Math.max(0.085, length / (heavy ? 36 : 53)),
+      rocket,
+      tracer: u.k === 39,
+      duration: Math.max(
+        rocket ? 0.16 : 0.085,
+        length / (rocket ? 32 : heavy ? 36 : 53),
+      ),
     });
   }
   function step(dt) {
@@ -431,9 +552,10 @@ export function effects(scene, camera, audio) {
     for (let i = flights.length - 1; i >= 0; i--) {
       let f = flights[i];
       f.elapsed += dt;
+      if (f.elapsed < 0) continue;
       let t = Math.min(1, f.elapsed / f.duration),
         p = f.start.clone().lerp(aim(f.target), t);
-      p.y += f.heavy ? 2.7 * t * (1 - t) : 0;
+      p.y += f.heavy || f.rocket ? 2.7 * t * (1 - t) : 0;
       if (t >= 1) {
         flights.splice(i, 1);
         if (f.target.h <= 0) continue;
@@ -454,6 +576,10 @@ export function effects(scene, camera, audio) {
         );
       } else {
         if (!f.visible) continue;
+        if (f.rocket) {
+          add(0, p, vec(0.04, 0.21, 0), 0.47, 0.158, 0.38, 0.51, 0xe3e6dd);
+          add(1, p, vec(), 0.082, 0.62, 0.27, 1.19, 0xffca6a);
+        }
         let a = f.start.clone().project(camera),
           b = p.clone().project(camera);
         let angle = Math.atan2(
@@ -468,7 +594,7 @@ export function effects(scene, camera, audio) {
           f.heavy ? 0.94 : 0.64,
           0,
           1.64,
-          0xffe4aa,
+          f.tracer ? 0xb7eafd : 0xffe4aa,
           0,
           angle,
         );
@@ -511,7 +637,10 @@ export function effects(scene, camera, audio) {
       args.setXYZW(
         i,
         c.tile,
-        c.alpha * (1 - age) ** (c.tile === 0 ? 1 : 1.35),
+        c.alpha *
+          (c.tile === 5
+            ? 1 - age ** 5
+            : (1 - age) ** (c.tile === 0 ? 1 : 1.35)),
         theta + (c.tile === 0 ? age * 0.57 : 0),
         c.tile === 2 ? 0.76 : c.tile === 3 ? 1.31 + age * 0.62 : 1,
       );
@@ -523,5 +652,19 @@ export function effects(scene, camera, audio) {
           true;
     }
   }
-  return { launch, step, destroy, draw, puff, burn };
+  return {
+    launch,
+    step,
+    destroy,
+    lost,
+    draw,
+    puff,
+    burn,
+    glint,
+    gather,
+    foundation,
+    weld,
+    latch,
+    dust,
+  };
 }

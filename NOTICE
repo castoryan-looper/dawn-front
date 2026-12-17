@@ -33,11 +33,14 @@ using Windows voices Huihui, Yaoyao and Kangkang. Trimmed, filtered and
 packed as one 16 kHz mono file. Offsets and lengths in audio/offsets.json.
 Other effects are synthesized in sound.js and voices.js.
 
-Topography for Omaha, Anzac Cove and Marathon
-Mapzen Terrain Tiles on AWS, Terrarium zoom 12
+Topography for Omaha, Anzac Cove, Marathon and 22 theater maps (14 and 17-37)
+Mapzen Terrain Tiles on AWS, Terrarium (zoom 12 for the original three,
+variable zoom for modern surveys of the new theaters).
 https://registry.opendata.aws/terrain-tiles/
 https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 Cropped, rotated and resampled. Coastlines estimated from modern elevations.
+Theaters use normalized elevation, widened waterways, artificial passes and
+crossings. South China Sea reefs and Midway are hand-authored game layouts.
 * ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and
   funded under National Science Foundation awards 1043681, 1559691, and 1542736;
 * Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;

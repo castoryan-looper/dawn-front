@@ -1,0 +1,56 @@
+// Run real game logic with a manual clock. These hooks are never bundled into play.html.
+const { chromium } = require("playwright-core");
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const source = fs
+  .readFileSync("game.js", "utf8")
+  .replaceAll("requestAnimationFrame(frame);", "")
+  .replace(
+    "let last = performance.now()",
+    `
+  window.battle = {opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
+    waterways,delivered,nodes,units:()=>units,clock:()=>t,stats,missing,
+    advance(seconds) { for(let i=0;i<20*seconds && !end;i++)tick(.05) }
+  };
+  let last = performance.now()`,
+  )
+  .replace(
+    "terrain.png",
+    "data:image/png;base64," +
+      fs.readFileSync("terrain.png").toString("base64"),
+  );
+const maps = require("./maps/read.cjs");
+const bundle = require("esbuild").buildSync({
+  stdin: { contents: source, resolveDir: process.cwd() },
+  bundle: true,
+  write: false,
+  define: { __MAPS__: maps, __AUDIO__: "{}" },
+}).outputFiles[0].text;
+const template = require("./template.cjs").replace("/*GAME*/", () => bundle);
+exports.maps = JSON.parse(maps);
+exports.withBrowser = async (test) => {
+  const b = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL || "chrome",
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  try {
+    const errors = [];
+    await test(async () => {
+      const p = await b.newPage({
+        viewport: { width: 1366, height: 768 },
+        reducedMotion: "reduce",
+        offline: true,
+      });
+      p.on("pageerror", (e) => {
+        console.error(e.message);
+        errors.push(e.message);
+      });
+      await p.setContent(template);
+      await p.click("#skirmish");
+      return p;
+    });
+    assert.deepEqual(errors, []);
+  } finally {
+    await b.close();
+  }
+};

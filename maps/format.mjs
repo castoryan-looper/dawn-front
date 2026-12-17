@@ -47,7 +47,44 @@ export function validate(map) {
     Math.abs(p[0]) <= X + border &&
     Math.abs(p[1]) <= Z + border;
   const mega = X === 2304;
-  if (mega) {
+  if (map.theater !== undefined) {
+    const t = map.theater;
+    check(
+      mega &&
+        t &&
+        ["海岸", "山地", "港湾", "河网", "陆战", "海岛"].includes(t.kind) &&
+        typeof t.tint === "string" &&
+        /^[0-9a-f]{6}$/.test(t.tint) &&
+        typeof t.landmark === "string" &&
+        t.landmark.length <= 18,
+      "战区资料无效",
+    );
+    for (const layer of [t.coast, t.height])
+      check(
+        typeof layer === "string" &&
+          layer.length === ((289 * 177) / 3) * 4 &&
+          atob(layer).length === 289 * 177,
+        "战区地形网格无效",
+      );
+    check(
+      list(t.spans, 32) &&
+        t.spans.every((b) => {
+          if (!list(b, 5) || b.length !== 5 || !b.every(Number.isFinite))
+            return false;
+          const [x, z, axis, r, w] = b;
+          return (
+            [0, 1].includes(axis) &&
+            r >= 8 &&
+            r <= 300 &&
+            w >= 8 &&
+            w <= 18 &&
+            Math.abs(x) + (axis ? w / 2 : r) < X &&
+            Math.abs(z) + (axis ? r : w / 2) < Z
+          );
+        }),
+      "战区桥跨无效",
+    );
+  } else if (mega) {
     check(
       list(map.channels, 10) &&
         map.channels.length > 0 &&
@@ -103,7 +140,10 @@ export function validate(map) {
         map.coast.every((v) => Number.isFinite(v) && v >= -Z + 12 && v <= Z),
       "岸线数据无效",
     );
-  const distance = mega ? basin(map).depth : (x, z) => edgeAt(map, x) - z;
+  const grid = mega && basin(map);
+  const distance = mega
+    ? (x, z) => (grid.altitude?.(x, z) >= 200 ? 0 : grid.depth(x, z))
+    : (x, z) => edgeAt(map, x) - z;
   check(list(map.spawns, 8) && map.spawns.length >= 2, "需要 2 至 8 个出生点");
   for (let [i, p] of map.spawns.entries()) {
     check(
@@ -130,6 +170,8 @@ export function validate(map) {
       ),
     "请检查公共建筑类别和位置",
   );
+  if (map.theater?.landmark)
+    check(map.facilities?.length > 0, "请放置战略要地");
   for (let k of ["mines", "groves"]) {
     check(
       list(map[k], k === "mines" ? 64 : 540) &&

@@ -1,33 +1,46 @@
 // IDs 0–13 preserve the existing roster. Indexes are shared by gallery,
 // production, simulation and AI. The first requirement is the production site.
-export const air = (k) => [1, 4, 25, 26].includes(k);
-export const naval = (k) => [23, 24, 27].includes(k);
-export const human = (k) => (k >= 14 && k <= 16) || (k >= 29 && k <= 31);
+export const air = (k) => [1, 4, 25, 26, 34, 35, 40, 43].includes(k);
+export const naval = (k) => [23, 24, 27, 36, 37].includes(k);
+export const human = (k) =>
+  (k >= 14 && k <= 16) || (k >= 29 && k <= 31) || [38, 41, 42].includes(k);
 export const building = (k) =>
   k === 3 || (k >= 8 && k <= 13) || (k >= 17 && k <= 22);
 export const height = (k) =>
-  k === 26
-    ? 3.4
-    : k === 25
-      ? 2.6
-      : air(k)
-        ? 1.88
-        : k === 3
-          ? 2.7
-          : k === 20
-            ? 0.56
-            : building(k)
-              ? 1.55
-              : human(k)
-                ? 0.96
-                : naval(k)
-                  ? 1
-                  : 0.85;
+  k === 40
+    ? 3.28
+    : k === 43
+      ? 2.26
+      : k === 39
+        ? 1.22
+        : k === 34 || k === 35
+          ? 2.6
+          : k === 36 || k === 37
+            ? 1.14
+            : k === 33
+              ? 1.08
+              : k === 26
+                ? 3.4
+                : k === 25
+                  ? 2.6
+                  : air(k)
+                    ? 1.88
+                    : k === 3
+                      ? 2.7
+                      : k === 20
+                        ? 0.56
+                        : building(k)
+                          ? 1.55
+                          : human(k)
+                            ? 0.96
+                            : naval(k)
+                              ? 1
+                              : 0.85;
 export const sections = {
-  troops: [14, 15, 16, 29, 30, 31],
-  vehicles: [7, 0, 2, 5, 6, 28],
-  fleet: [23, 24, 27],
-  flight: [1, 4, 25, 26],
+  troops: [14, 15, 16, 38, 40, 41, 42, 29, 30, 31],
+  vehicles: [7, 0, 2, 5, 6, 28, 33, 39],
+  fleet: [23, 24, 27, 36, 37],
+  flight: [1, 4, 25, 26, 34, 35, 43],
   sites: [12, 8, 17, 9, 10, 18, 19, 13],
   defense: [20, 21, 11, 22],
 };
@@ -66,6 +79,17 @@ export const requirements = {
   29: [17, 8],
   30: [17, 13],
   31: [17, 19],
+  33: [9, 19, 13],
+  34: [10, 19],
+  35: [10, 19, 13],
+  36: [18, 19, 9],
+  37: [18, 19, 10],
+  38: [17, 12],
+  39: [9, 12],
+  40: [17, 10],
+  41: [17, 19],
+  42: [17, 19, 13],
+  43: [10, 9],
 };
 export const duration = {
   8: 9,
@@ -88,22 +112,25 @@ export function compatible(k, other) {
     return !building(other) && !human(other) && !naval(other) && !air(other);
   if (k === 27) return naval(other) || other === 18;
   if (k === 25) return human(other) || air(other);
-  if (k === 22) return air(other);
-  if ([14, 21, 5, 6, 23, 24].includes(k)) return !air(other);
+  if ([22, 38, 39].includes(k)) return air(other);
+  if ([14, 21, 5, 6, 23, 24, 33, 36, 37, 41, 42, 43].includes(k))
+    return !air(other);
   return true;
 }
 
 export const radius = (k) =>
-  k === 3
-    ? 3.65
-    : k === 20
-      ? 1.13
-      : k === 18
-        ? 2.88
-        : building(k)
-          ? 2.55
-          : human(k)
-            ? 0.48
-            : naval(k)
-              ? 1.74
-              : 0.91;
+  k === 36 || k === 37
+    ? 3.12
+    : k === 3
+      ? 3.65
+      : k === 20
+        ? 1.13
+        : k === 18
+          ? 2.88
+          : building(k)
+            ? 2.55
+            : human(k)
+              ? 0.48
+              : naval(k)
+                ? 1.74
+                : 0.91;

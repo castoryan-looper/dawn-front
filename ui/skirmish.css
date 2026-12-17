@@ -1,0 +1,376 @@
+/* Match rules share the lobby ribbon to keep all eight player rows visible. */
+#lobby {
+  container-type: inline-size;
+}
+#lobby .ribbon {
+  white-space: nowrap;
+  gap: 11px;
+}
+#matchInfo {
+  margin-right: auto;
+}
+#lobby .ribbon small {
+  margin-right: 0;
+}
+@container (max-width:690px) {
+  #lobby .ribbon small {
+    display: none;
+  }
+}
+@container (max-width:760px) {
+  #lobby:has(.seat:nth-child(3)) .ribbon small {
+    display: none;
+  }
+}
+.ruleIcon {
+  display: inline-flex;
+  gap: 0.44em;
+  align-items: center;
+}
+.ruleIcon::before {
+  content: "";
+  flex: none;
+  width: 1.06em;
+  height: 1.06em;
+  mask: var(--mark) center/contain no-repeat;
+  background: var(--amber);
+}
+.tuning {
+  --mark: url("icons/settings-2.svg");
+}
+.credits {
+  --mark: url("icons/coins.svg");
+}
+.escort {
+  --mark: url("icons/users-round.svg");
+}
+.tempo {
+  --mark: url("icons/gauge.svg");
+}
+.theater {
+  --mark: url("icons/map-pinned.svg");
+}
+.minerals {
+  --mark: url("icons/gem.svg");
+}
+.intelIcon {
+  --mark: url("icons/radar.svg");
+}
+.undoRules {
+  --mark: url("icons/undo-2.svg");
+}
+#openRules {
+  font: 600 14px var(--numbers);
+  height: calc(100% - 6px);
+  gap: 15px;
+  padding: 0 12px 0 0;
+  background: #13170ed9;
+  border: 1px solid #cc995056;
+}
+#openRules .tuning {
+  align-self: stretch;
+  padding: 0 11px;
+  font: 16px var(--display);
+  letter-spacing: 0.05em;
+  background: #a952212f;
+  color: #ffc386;
+  border-right: 1px solid #b9874f63;
+}
+#openRules:hover,
+#openRules:focus-visible {
+  border-color: var(--amber);
+  background: #413529;
+}
+#openRules:hover .tuning {
+  background: #b9602b63;
+  color: white;
+}
+#openRules:after {
+  content: "";
+  width: 13px;
+  height: 13px;
+  background: var(--amber);
+  mask: url("icons/chevrons-right.svg") center/contain no-repeat;
+}
+#battleRules {
+  width: 650px;
+  background: linear-gradient(102deg, #191c14f7, #191b16d9);
+  overflow: auto;
+}
+.ruleContext,
+.ruleActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px var(--pad);
+}
+.ruleContext {
+  color: #c7cbbd;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, #49513b55, transparent);
+}
+.ruleContext b {
+  font: 18px var(--display);
+  color: var(--text);
+  margin-right: auto;
+  word-break: break-word;
+}
+.ruleBody {
+  padding: 0 var(--pad);
+}
+.ruleRow,
+.ruleChoice {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 33% 1fr 116px;
+  row-gap: 6px;
+  padding: clamp(13px, 2.15vh, 22px) 0;
+  border-bottom: 1px solid var(--line);
+}
+.ruleRow .ruleIcon,
+.ruleChoice .ruleIcon {
+  font: 21px var(--display);
+  letter-spacing: 0.045em;
+}
+.ruleRow output {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+  font:
+    24px Stencil,
+    var(--numbers);
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+.escortLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#autoUnits {
+  font: 13px var(--numbers);
+  padding: 4px 7px;
+  background: transparent;
+  color: var(--muted);
+}
+#autoUnits[aria-pressed="true"] {
+  color: #bedd91;
+  border-color: #a6cc713f;
+  background: #839c4026;
+}
+#autoUnits:hover {
+  color: white;
+  border-color: var(--amber);
+}
+#battleRules p {
+  grid-column: 2/-1;
+  padding: 0;
+  margin: 0;
+  color: #bdc3b3;
+  font:
+    13px/1.55 "Microsoft YaHei",
+    sans-serif;
+}
+.adjustRule {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.adjustRule button {
+  height: 32px;
+  width: 32px;
+  flex: none;
+  padding: 0;
+  font: 22px/1 var(--numbers);
+  color: var(--text);
+  background: #34382d;
+}
+.adjustRule button:disabled {
+  opacity: 0.38;
+}
+.adjustRule input {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  height: 32px;
+  flex: 1;
+  cursor: pointer;
+  background: linear-gradient(
+      90deg,
+      var(--signal) var(--fill),
+      #575d4d var(--fill)
+    )
+    center/100% 6px no-repeat;
+}
+.adjustRule input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 23px;
+  background: linear-gradient(90deg, #ff954e 38%, #753814 38% 56%, #ff954e 56%);
+  border: 2px solid #ffb172;
+  box-shadow: 0 1px 5px #080a07;
+}
+.adjustRule input::-moz-range-thumb {
+  width: 12px;
+  height: 20px;
+  border: 1px solid #ffb172;
+  background: var(--signal);
+  border-radius: 0;
+}
+.adjustRule input:hover::-webkit-slider-thumb {
+  filter: brightness(1.2);
+}
+.adjustRule input:focus-visible {
+  outline-offset: 3px;
+}
+.ruleChoice:last-child {
+  border-bottom: 0;
+}
+.ruleOptions {
+  grid-column: 2/-1;
+  display: flex;
+  gap: 4px;
+}
+.ruleOptions label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+  text-align: center;
+  line-height: 34px;
+  font-weight: 600;
+  color: #c8ccbf;
+  border: 1px solid var(--line);
+  background: #282c23;
+}
+.ruleOptions input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.ruleOptions label:has(:checked) {
+  color: #ffe0b5;
+  border-color: #de783e;
+  background: linear-gradient(180deg, #e76c221f, #e76c2244);
+  box-shadow: inset 0 -2px var(--signal);
+}
+.ruleOptions label:hover {
+  background-color: #47493c;
+}
+.ruleOptions label:has(:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: -4px;
+}
+.ruleActions {
+  border-top: 1px solid var(--line);
+  background: #10130e9c;
+  padding-block: 16px;
+}
+.ruleActions button {
+  height: 43px;
+  min-width: 98px;
+  font: 19px var(--display);
+  letter-spacing: 0.065em;
+}
+#resetRules {
+  margin-right: auto;
+  color: #d2d6cb;
+  background: none;
+  border: 0;
+  font-size: 16px;
+  padding: 0;
+  min-width: 0;
+}
+#resetRules:hover {
+  color: var(--amber);
+}
+#applyRules {
+  background: var(--signal);
+  color: var(--ink);
+  min-width: 155px;
+  clip-path: var(--cut);
+}
+#applyRules:hover {
+  background: #ff984e;
+}
+#battleSpeed {
+  color: var(--amber);
+  font: 16px var(--numbers);
+  white-space: nowrap;
+}
+@media (max-height: 740px) {
+  #battleRules .sheetTitle {
+    min-height: 52px;
+    padding-block: 8px;
+  }
+  .ruleRow,
+  .ruleChoice {
+    padding-block: 10px;
+    row-gap: 4px;
+  }
+  .ruleActions,
+  .ruleContext {
+    padding-block: 9px;
+  }
+  .ruleActions button {
+    height: 38px;
+  }
+}
+@media (max-width: 750px) {
+  #openRules {
+    gap: 7px;
+    padding-right: 6px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 620px) {
+  #battleRules .sheetTitle small,
+  #openRules .ruleIcon:not(.tuning) {
+    display: none;
+  }
+  #battleRules .sheetTitle strong {
+    margin-right: auto;
+  }
+  .ruleContext {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ruleRow,
+  .ruleChoice {
+    grid-template-columns: 1fr auto;
+  }
+  .ruleRow output {
+    grid-column: 2;
+    font-size: 20px;
+  }
+  .adjustRule,
+  .ruleOptions,
+  #battleRules p {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  .ruleActions {
+    gap: 7px;
+  }
+  .ruleActions button,
+  #applyRules {
+    min-width: 0;
+    font-size: 16px;
+    padding-inline: 10px;
+  }
+  #applyRules {
+    flex: 1;
+  }
+  .ruleRow .ruleIcon,
+  .ruleChoice .ruleIcon {
+    font-size: 18px;
+  }
+}

@@ -20,9 +20,7 @@ const js = require("esbuild").buildSync({
   write: false,
   define: { __MAPS__: JSON.stringify(maps), __AUDIO__: "{}" },
 }).outputFiles[0].text;
-const template = fs
-  .readFileSync("index.html", "utf8")
-  .replace("/*GAME*/", () => js);
+const template = require("./template.cjs").replace("/*GAME*/", () => js);
 async function run() {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -38,10 +36,8 @@ async function run() {
       console.log(e.message);
     });
     page.setDefaultTimeout(12000);
-    await page.goto(
-      require("node:url").pathToFileURL(process.cwd() + "/index.html").href,
-    );
     await page.setContent(template);
+    await page.click("#skirmish");
     await page.selectOption("#region", "04-omaha");
     await page.selectOption("#rivals", "7");
     await page.selectOption("#preset", "balanced");
@@ -170,11 +166,11 @@ async function run() {
         "independent mining cells",
       );
       truck.pos.copy(spot.pos);
-      for (let i = 0; i < 32; i++) mining.step(truck, 0.05);
+      for (let i = 0; i < 63; i++) mining.step(truck, 0.05);
       check(
         spot.stock < 0.001 &&
-          Math.abs(truck.value - 100) < 0.01 &&
-          diamond.stock < stock - 49,
+          Math.abs(truck.value - 1400) < 0.01 &&
+          diamond.stock < stock - 99,
         "cell exhausted and diamond value",
       );
       const survey = spawn(29, 0, diamond.pos.x, diamond.pos.z);
@@ -193,7 +189,7 @@ async function run() {
         "game modifiers",
       );
       check(
-        awareness.length === 33 && awareness.every((r) => r > 0),
+        awareness.length === 44 && awareness.every((r) => r > 0),
         "all have awareness",
       );
       const watch = spawn(14, 0, -101, -99),

@@ -1,12 +1,13 @@
 import * as T from "three";
-import { human, building } from "./rules.js";
+import { human } from "./rules.js";
 
 const specs = {
-  refinery: [8, "公共精炼站", "每秒收入 +7", "#f6c075", "◆"],
+  refinery: [8, "公共精炼站", "每秒收入 +20", "#f6c075", "◆"],
   hospital: [13, "野战医院", "18 格内治疗步兵", "#99e9bc", "✚"],
   airfield: [10, "空降机场", "每 75 秒空降 4 人", "#99d7ff", "✈"],
 };
 export function publicSites({
+  explored = false,
   scene,
   config,
   obstacles,
@@ -18,7 +19,6 @@ export function publicSites({
   tip,
   spawn,
   units,
-  population,
   free,
   credit,
 }) {
@@ -27,8 +27,14 @@ export function publicSites({
   const pole = new T.CylinderGeometry(0.046, 0.083, 3.72, 8);
   const flag = new T.BoxGeometry(1.18, 0.73, 0.048);
   const metal = new T.MeshStandardMaterial({ color: 0x494f50 });
-  for (const [type, x, z] of config.facilities || []) {
-    const [k, name, text, tint, icon] = specs[type];
+  const bonusText = {
+    refinery: "每秒收入 +40",
+    hospital: "36 格内强化治疗步兵",
+    airfield: "每 40 秒空降 4 人",
+  };
+  for (const [index, [type, x, z]] of (config.facilities || []).entries()) {
+    const [k, label, description, tint, icon] = specs[type];
+    const landmark = index === 0 && config.theater?.landmark;
     const pos = V(x, z);
     if (obstacles.some((o) => o.pos.distanceTo(pos) < o.radius + 2.3)) continue;
     const group = getModel(1, k, 0xc4b692);
@@ -41,13 +47,15 @@ export function publicSites({
     cloth.position.set(2.45, 3.24, 1.88);
     group.add(post, cloth);
     group.position.set(x, elev(x, z), z);
-    group.visible = false;
+    group.visible = explored;
     scene.add(group);
     const site = {
       type,
       k,
-      name,
-      text,
+      landmark,
+      name: landmark || label,
+      text: landmark ? bonusText[type] : description,
+      rate: landmark ? 40 : 20,
       tint,
       icon,
       pos,
@@ -56,7 +64,8 @@ export function publicSites({
       s: -1,
       captor: -1,
       progress: 0,
-      known: false,
+      known: explored || !!landmark,
+      last: -1,
       next: 0,
       rally: null,
     };
@@ -65,7 +74,7 @@ export function publicSites({
   }
   const income = (s) =>
     all.reduce(
-      (sum, a) => sum + (a.s === s && a.type === "refinery" ? 7 : 0),
+      (sum, a) => sum + (a.s === s && a.type === "refinery" ? a.rate : 0),
       0,
     );
   function ownership(a, s, now) {
@@ -91,10 +100,8 @@ export function publicSites({
     flatShading: true,
   });
   function drop(a, now) {
-    const limit =
-      population - units().filter((u) => u.s === a.s && !building(u.k)).length;
     let added = 0;
-    for (let i = 0; i < 42 && added < Math.min(limit, 4); i++) {
+    for (let i = 0; i < 42 && added < 4; i++) {
       const p = (a.rally || a.pos).clone();
       const r = (a.rally ? 1.6 : 4.6) + i * 0.128;
       p.x = Math.round(p.x + Math.cos(i * 2.4) * r);
@@ -125,11 +132,11 @@ export function publicSites({
       added++;
     }
     if (added && !a.s) tip("空降增援抵达 · 步兵 ×" + added);
-    a.next = now + (added ? 75 : 5);
+    a.next = now + (added ? (a.landmark ? 40 : 75) : 5);
   }
   function step(dt, now, fog, bases) {
     const troops = units().filter(
-      (u) => human(u.k) && u.h > 0 && !u.descending,
+      (u) => human(u.k) && u.h > 0 && !u.descending && !u.inside,
     );
     for (const a of all) {
       if (a.s >= 0 && bases[a.s].h <= 0) ownership(a, -1, now);
@@ -137,8 +144,13 @@ export function publicSites({
         disputed = false;
       for (const u of troops) {
         const d = a.pos.distanceToSquared(u.pos);
-        if (a.type === "hospital" && a.s >= 0 && allied(a.s, u.s) && d <= 324)
-          u.h = Math.min(u.a[3], u.h + dt * 6);
+        if (
+          a.type === "hospital" &&
+          a.s >= 0 &&
+          allied(a.s, u.s) &&
+          d <= (a.landmark ? 1296 : 324)
+        )
+          u.h = Math.min(u.a[3], u.h + dt * (a.landmark ? 10 : 6));
         if (d > 36) continue;
         if (candidate === -1) candidate = u.s;
         else if (!allied(candidate, u.s)) disputed = true;
@@ -155,7 +167,7 @@ export function publicSites({
       }
       if (a.s >= 0) {
         if (a.type === "airfield" && now >= a.next) drop(a, now);
-        if (a.type === "refinery" && a.s) credit(a.s, dt * 7);
+        if (a.type === "refinery" && a.s) credit(a.s, dt * a.rate);
       }
       if (fog.visible(a.pos)) {
         a.known = true;
@@ -187,6 +199,19 @@ export function publicSites({
       const color =
         a.last < 0 ? a.tint : "#" + team[a.last].toString(16).padStart(6, "0");
       mc.fillStyle = color;
+      if (a.landmark) {
+        mc.strokeStyle = "#ffcd64";
+        mc.lineWidth = 1.5;
+        mc.beginPath();
+        mc.arc(
+          103 + (a.pos.x * 206) / config.size[0],
+          63 + (a.pos.z * 126) / config.size[1],
+          5.5,
+          0,
+          Math.PI * 2,
+        );
+        mc.stroke();
+      }
       mc.fillRect(
         101 + (a.pos.x * 206) / config.size[0],
         61 + (a.pos.z * 126) / config.size[1],
@@ -200,7 +225,7 @@ export function publicSites({
       const detail =
         zoom < 119 && (active || Math.hypot(mouse[0] - x, mouse[1] - y) < 80);
       const badge =
-        zoom < 140
+        zoom < 140 || a.landmark
           ? a.icon + " " + a.name + (a.last === 0 ? " · 我方" : "")
           : a.icon;
       ctx.save();
@@ -218,7 +243,7 @@ export function publicSites({
           ctx.measureText(badge).width,
           detail ? ctx.measureText(note).width : 0,
         ) + 16;
-      ctx.fillStyle = "#08181ce8";
+      ctx.fillStyle = "#131810e8";
       ctx.fillRect(x - w / 2, y - 15, w, detail ? 40 : 21);
       ctx.fillStyle = color;
       ctx.fillText(badge, x, y);

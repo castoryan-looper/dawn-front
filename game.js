@@ -1,11 +1,24 @@
+import { synchronize, detachment, detachmentControls } from "./duel.js";
+import { front, advanceMission, showObjective } from "./front.js";
+import {
+  setupSkirmish,
+  defaultRules,
+  startingCount,
+  deployEscorts,
+  speedLabel,
+} from "./skirmish.js";
+import { baseIncome, transitIncome, trainTime } from "./market.js";
+import { commandAI } from "./strategy.js";
 import { islandScene, wildlands } from "./archipelago.js";
+import { garrisons } from "./garrison.js";
 import { publicSites } from "./civic.js";
 import { rallyOrders } from "./rally.js";
 import { awareness, decide } from "./perception.js";
 import { landscape, neighbourhood } from "./landscape.js";
-import { oreFields } from "./ore-fields.js";
+import { oreFields, drawOreLabel } from "./ore-fields.js";
+import { chooseDoor, coversLane, lane, drawLane } from "./loading-bay.js";
 import { economy } from "./economy.js";
-import { traits, cardInfo, multiplier, skills } from "./balance.js";
+import { multiplier, skills } from "./balance.js";
 import { cameraControls } from "./camera-controls.js";
 import { alliesOf, summary, teamLabel, setupRoster } from "./teams.js";
 import { createLobby, colors, flag } from "./faction-menu.js";
@@ -23,7 +36,8 @@ import {
   radius,
 } from "./rules.js";
 import { water, sight } from "./world.js";
-import { imported, animate } from "./blender.js";
+import { imported } from "./blender.js";
+import { motion as unitMotion } from "./motion.js";
 import {
   maps,
   battlefield,
@@ -35,57 +49,74 @@ import { edgeAt } from "./maps/format.mjs";
 import { navigatorFor } from "./navigation.js";
 import { designation, role, label } from "./roster.js";
 import { gallery } from "./gallery.js";
+import { briefing, showSignal } from "./interface.js";
+import { controls, commandDeck, arrival } from "./command.js";
+import { doctrine, factor } from "./doctrine.js";
 import { makeModels } from "./models.js";
 import { effects } from "./effects.js";
+import { scramble, updateWing, aimBatteries, salvo } from "./naval-wing.js";
+import { assemble } from "./construction.js";
 import { createAudio } from "./sound.js";
 import * as T from "three";
 const el = (id) => document.getElementById(id);
 
-const factions = [
-  ["中国", 0x919873, 0, "轮式步兵战车", "车辆耐久 +15%"],
-  ["北约联合部队", 0x81909b, 4, "多用途无人机", "空中单位速度 +20%"],
-  ["俄罗斯", 0x777954, 5, "重型履带战车", "重型战车耐久 +25%"],
-  ["朝鲜", 0x918463, 6, "履带式支援车", "支援车生产耗时 −25%"],
-  ["非洲联军", 0xc4a475, 7, "沙地巡逻车", "巡逻车速度 +30%"],
-  ["欧洲防务联盟", 0x789287, 2, "工兵抢修车", "维修效率 +35%"],
-  ["印度", 0xbca67e, 1, "轻型无人机", "轻型无人机耐久 +35%"],
-  ["南美联盟", 0x688367, 0, "丛林装甲车", "地面车辆速度 +12%"],
-];
-for (let i = 0; i < factions.length; i++)
-  factions[i][4] += " · " + traits[i] + " +6%";
-for (let f of factions) el("side").add(new Option(f[0]));
+import { nations as factions, advanced, specialize } from "./nations.js";
+for (const f of factions) el("side").add(new Option(f.name));
 const lobby = createLobby(el, factions);
-setupMaps(el, lobby);
+const skirmish = setupSkirmish(el);
+setupMaps(el, lobby, skirmish.setMap);
+briefing(el);
 gallery(factions);
-el("go").onclick = async () => {
-  const region = el("region").selectedIndex,
-    players = lobby.snapshot();
+let engine, settings;
+function getAudio() {
+  if (!engine) {
+    engine = createAudio();
+    engine.mix(settings);
+  }
+  engine.resume();
+  return engine;
+}
+settings = controls(
+  el,
+  {
+    mix: (values) => engine?.mix(values),
+    ui: (pitch) => getAudio().ui(pitch),
+    acknowledge: (...args) => getAudio().acknowledge(...args),
+  },
+  () => window.onresize?.(),
+);
+front(el, { settings, factions, launch, getAudio });
+el("go").onclick = () => launch(el("region").selectedIndex, lobby.snapshot());
+async function launch(mapId, players, mission = null, duel = null) {
+  const region = Number.isInteger(mapId)
+    ? mapId
+    : maps.findIndex((m) => m.id === mapId);
+  if (region < 0) return;
+  const rules = mission || duel ? defaultRules : skirmish.snapshot();
   el("go").disabled = true;
+  el("menu").inert = true;
   el("go").textContent = "正在载入战区…";
-  const sound = createAudio();
-  sound.resume();
+  const sound = getAudio();
   const terrain = new Image();
   terrain.src = "terrain.png";
   await terrain.decode();
-
-  run(region, players, terrain, sound);
-};
-function run(region, players, terrain, sound) {
+  run(region, players, terrain, sound, mission, duel, rules);
+}
+function run(region, players, terrain, sound, mission, duel, rules) {
   const config = maps[region],
     field = battlefield(region),
     zone = config.theme;
   const [X, Z] = config.size.map((n) => n / 2),
     stride = X * 2 + 5;
   const waterways = field?.waterways;
-  const homeZoom = waterways ? 72 : field ? 63 : 37,
-    population = field ? 144 : 60,
-    maxQueue = field ? 36 : 18;
+  const homeZoom = waterways ? 72 : field ? 63 : 37;
   const nearbyUnits = neighbourhood();
   const coast = field?.coast || ((x) => edgeAt(config, x));
   const elev = field?.elevation || (() => 0);
   const distanceToCoast = (x, z) =>
     waterways ? waterways.depth(x, z) : coast(x) - z;
-  const dry = (x, z, r = 0.85) => distanceToCoast(x, z) >= r;
+  const dry = (x, z, r = 0.85) =>
+    distanceToCoast(x, z) >= r && !waterways?.cliff(x, z);
   const canTravel = (x, z, k) =>
     air(k) ||
     (naval(k)
@@ -112,12 +143,14 @@ function run(region, players, terrain, sound) {
     S = new T.Scene(),
     C = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, waterways ? 40000 : 6000);
   document.body.append(R.domElement);
+
+  let approach = 0;
   R.shadowMap.enabled = true;
   R.shadowMap.type = T.PCFSoftShadowMap;
   S.background = new T.Color(waterways ? 0x050b11 : 0xe7bc89);
   S.add(new T.HemisphereLight(0xeaf2ff, 0xc6bba5, 1.81));
   const allied = alliesOf(players),
-    fog = sight(X, Z, allied),
+    fog = sight(X, Z, allied, rules.explored),
     waves = waterways ? () => {} : water(S, X, Z, coast);
   const sun = new T.DirectionalLight(0xffefd6, 2.52);
   sun.position.set(-58, 89, 46);
@@ -399,7 +432,7 @@ function run(region, players, terrain, sound) {
     obstacles.push({ pos: V(x, z), radius: 2.6 });
     grove(x, z, 1.62);
   }
-  const shelters = field
+  const shelters = !duel
     ? landscape({
         config,
         waterways,
@@ -499,39 +532,40 @@ function run(region, players, terrain, sound) {
   forest.clear();
 
   const stats = [
-    ["履带装甲车", "装甲突击", 160, 230, 3, 6, 12, 0.42],
-    ["侦察无人机", "快速侦察", 90, 72, 6, 5, 5, 0.22],
-    ["机动维修车", "伴随维修", 120, 120, 3.7, 6, -14, 0.65],
+    ["履带装甲车", "装甲突击", 700, 230, 3, 6, 12, 0.42],
+    ["侦察无人机", "快速侦察", 450, 72, 6, 5, 5, 0.22],
+    ["机动维修车", "伴随维修", 600, 120, 3.7, 6, -14, 0.65],
     ["指挥部", "", 0, 1100, 0, 9, 10, 0.45],
-    ["固定翼无人机", "空中支援", 145, 108, 7, 7, 9, 0.36],
-    ["重型战车", "重型装甲", 285, 410, 2.6, 6, 24, 0.72],
-    ["火力支援车", "远程支援", 245, 112, 3, 11, 19, 0.84],
-    ["轻型巡逻车", "高速机动", 65, 82, 6.5, 4, 3, 0.16],
-    ["精炼厂", "赠送 1 辆矿车", 240, 460, 0, 0, 0, 1],
-    ["重工厂", "基础车辆", 270, 540, 0, 0, 0, 1],
-    ["机场", "训练飞行单位", 210, 410, 0, 0, 0, 1],
-    ["警戒塔", "自动防御", 190, 360, 0, 9, 8, 0.33],
-    ["发电站", "加速生产", 155, 350, 0, 0, 0, 1],
-    ["维修站", "范围修复", 185, 340, 0, 8, -16, 0.75],
-    ["步兵", "地面作战", 50, 88, 3.55, 5, 4, 0.25],
-    ["战地医护兵", "治疗步兵", 65, 70, 3.62, 5, -8, 0.43],
-    ["工程兵", "维修建筑", 85, 82, 3.43, 6, -20, 0.51],
-    ["兵营", "训练步兵", 125, 480, 0, 0, 0, 1],
-    ["造船厂", "沿岸建造", 235, 640, 0, 0, 0, 1],
-    ["雷达站", "扩视野 · 解锁高级", 205, 380, 0, 0, 0, 1],
-    ["混凝土围墙", "阻挡地面单位", 30, 510, 0, 0, 0, 1],
-    ["防御碉堡", "对地防御", 145, 610, 0, 8, 12, 0.4],
-    ["防空阵地", "仅对空", 180, 415, 0, 13, 19, 0.32],
-    ["近岸巡逻艇", "海岸巡逻", 160, 225, 6.3, 11, 12, 0.44],
-    ["护卫舰", "近岸支援", 330, 495, 3.7, 17, 22, 0.6],
-    ["救援直升机", "救助步兵与飞行器", 170, 145, 7.8, 6, -11, 0.42],
-    ["运输机", "空运补给 +4/秒", 255, 210, 8.6, 0, 0, 1],
-    ["港作拖轮", "维修船舶与船厂", 125, 172, 4.1, 6, -15, 0.5],
-    ["矿车", "自动采矿 · 可指定矿区", 190, 208, 4.15, 0, 0, 1],
-    ["勘探员", "矿脉勘探", 85, 74, 3.9, 0, 0, 1],
-    ["消防救援兵", "应急抢修", 115, 107, 3.6, 0, 0, 1],
-    ["通信兵", "集体急行", 105, 80, 3.65, 0, 0, 1],
+    ["固定翼无人机", "空中支援", 800, 108, 7, 7, 9, 0.36],
+    ["重型战车", "重型装甲", 950, 410, 2.6, 6, 24, 0.72],
+    ["火力支援车", "远程支援", 1000, 112, 3, 11, 19, 0.84],
+    ["轻型巡逻车", "高速机动", 450, 82, 6.5, 4, 3, 0.16],
+    ["精炼厂", "赠送 1 辆矿车", 2000, 460, 0, 0, 0, 1],
+    ["重工厂", "基础车辆", 2000, 540, 0, 0, 0, 1],
+    ["机场", "训练飞行单位", 1000, 410, 0, 0, 0, 1],
+    ["警戒塔", "自动防御", 500, 360, 0, 9, 8, 0.33],
+    ["发电站", "加速生产", 800, 350, 0, 0, 0, 1],
+    ["维修站", "范围修复", 800, 340, 0, 8, -16, 0.75],
+    ["步兵", "地面作战", 150, 88, 3.55, 5, 4, 0.25],
+    ["战地医护兵", "治疗步兵", 300, 70, 3.62, 5, -8, 0.43],
+    ["工程兵", "维修建筑", 500, 82, 3.43, 6, -20, 0.51],
+    ["兵营", "训练步兵", 500, 480, 0, 0, 0, 1],
+    ["造船厂", "沿岸建造", 1000, 640, 0, 0, 0, 1],
+    ["雷达站", "扩视野 · 解锁高级", 1000, 380, 0, 0, 0, 1],
+    ["混凝土围墙", "阻挡地面单位", 100, 510, 0, 0, 0, 1],
+    ["防御碉堡", "对地防御", 500, 610, 0, 8, 12, 0.4],
+    ["防空阵地", "仅对空", 750, 415, 0, 13, 19, 0.32],
+    ["近岸巡逻艇", "海岸巡逻", 600, 225, 6.3, 11, 12, 0.44],
+    ["护卫舰", "近岸支援", 1300, 495, 3.7, 17, 22, 0.6],
+    ["救援直升机", "救助步兵与飞行器", 950, 145, 7.8, 6, -11, 0.42],
+    ["运输机", "空运补给 +12/秒", 1500, 210, 8.6, 0, 0, 1],
+    ["港作拖轮", "维修船舶与船厂", 600, 172, 4.1, 6, -15, 0.5],
+    ["矿车", "自动采矿 · 可指定矿区", 1200, 208, 5.35, 0, 0, 1],
+    ["勘探员", "矿脉勘探", 400, 74, 3.9, 0, 0, 1],
+    ["消防救援兵", "应急抢修", 600, 107, 3.6, 0, 0, 1],
+    ["通信兵", "集体急行", 500, 80, 3.65, 0, 0, 1],
     ["基地车", "移动后按 D 展开", 0, 925, 2.85, 0, 0, 1],
+    ...advanced,
   ];
   const unitName = (k) => designation(sides[0], k);
   const sitePoint = (k, p) => {
@@ -540,7 +574,7 @@ function run(region, players, terrain, sound) {
     return V(a.x, a.z);
   };
   let units = [],
-    money = field ? 2450 : 1550,
+    money = rules.funds,
     t = 0,
     paused = false,
     end = "",
@@ -549,7 +583,8 @@ function run(region, players, terrain, sound) {
     cz = homeZ;
 
   const getModel = makeModels(),
-    fx = effects(S, C, sound);
+    fx = effects(S, C, sound),
+    animation = unitMotion(S, elev, fx, zone);
   const ghostMaterials = [0xbf503e, 0x7ef7b3].map(
     (color) =>
       new T.MeshBasicMaterial({
@@ -563,8 +598,6 @@ function run(region, players, terrain, sound) {
 
   const jobs = { sites: null, defense: null };
   const queues = { troops: [], vehicles: [], fleet: [], flight: [] };
-  const queuedCount = () =>
-    Object.values(queues).reduce((sum, line) => sum + line.length, 0);
 
   function displayGhost() {
     if (ghost && (!plan || ghost.userData.kind !== plan)) {
@@ -579,8 +612,9 @@ function run(region, players, terrain, sound) {
     }
     let raw = groundAt(...mouse),
       p = sitePoint(plan, raw);
-    ghost.visible = mouse[0] < W && mouse[1] > 54;
+    ghost.visible = mouse[0] < W && mouse[1] > 0;
     ghost.position.copy(above(p));
+    if (plan === 8) ghost.rotation.y = doorAt(p, 0) ?? 0;
     if (plan === 18) {
       ghost.rotation.y = shorePoint(p.x, p.z).angle;
       ghost.position.y = 0;
@@ -598,6 +632,7 @@ function run(region, players, terrain, sound) {
       c = team[s],
       a = [...stats[k]];
     a[0] = label(sides[s], k);
+    specialize(sides[s], k, a);
     if (!building(k) && k !== 32) {
       if (sides[s] === 0 && !air(k) && !naval(k) && !human(k))
         a[3] = Math.round(a[3] * 1.15);
@@ -642,26 +677,36 @@ function run(region, players, terrain, sound) {
     ring.position.y = 0.09;
     g.add(ring);
     ring.visible = false;
-    ring.scale.setScalar(human(k) ? 0.79 : naval(k) ? 1.61 : 1);
+    ring.scale.setScalar(
+      human(k) ? 0.79 : k === 36 || k === 37 ? 2.85 : naval(k) ? 1.61 : 1,
+    );
     const size =
       k === 32
         ? 0.89
-        : human(k)
-          ? field
-            ? 0.305
-            : 0.39
-          : field && !building(k)
-            ? naval(k)
-              ? 0.69
-              : k === 28
-                ? 0.65
-                : 0.61
-            : building(k)
-              ? 1
-              : 0.79;
+        : k === 40
+          ? 0.57
+          : k === 42
+            ? 0.56
+            : k === 41 || k === 38
+              ? 0.47
+              : human(k)
+                ? field
+                  ? 0.305
+                  : 0.39
+                : field && !building(k)
+                  ? naval(k)
+                    ? 0.69
+                    : k === 28
+                      ? 0.65
+                      : 0.61
+                  : building(k)
+                    ? 1
+                    : 0.79;
     g.scale.setScalar(size);
     if (!building(k)) a[4] *= 0.71;
     let u = {
+      createdAt: t,
+      perk: doctrine(teams[s], k),
       size,
       k,
       s,
@@ -671,6 +716,7 @@ function run(region, players, terrain, sound) {
       mount,
       shell,
       upper,
+      motion: null,
       dust: 0,
       h: a[3],
       cd: 0,
@@ -687,13 +733,19 @@ function run(region, players, terrain, sound) {
     units.push(u);
     return u;
   }
+  let preferredDoor = null;
+  const doorAt = (p, s) =>
+    chooseDoor(p, s, free, obstacles, units, nodes, s ? null : preferredDoor);
+  const blocksTraffic = (p, r) =>
+    units.some((u) => u.k === 8 && u.h > 0 && coversLane(u, p, r));
   function supplyTruck(refinery) {
     const { s, pos } = refinery;
     for (let i = 0; i < 100; i++) {
       const a = i * 2.4,
         r = 3.85 + i * 0.064;
-      const x = pos.x + (s ? -1 : 1) * (i ? r * Math.cos(a) : 5);
-      const z = pos.z + (i ? r * Math.sin(a) : -1);
+      const { x, z } = i
+        ? lane(refinery, r * Math.cos(a), r * Math.sin(a))
+        : lane(refinery, 4.56);
       if (Math.abs(x) > X - 1 || z < 1 - Z || !dry(x, z, 1.3)) continue;
       const p = V(x, z);
       if (
@@ -701,7 +753,8 @@ function run(region, players, terrain, sound) {
         units.some((b) => !air(b.k) && b.pos.distanceTo(p) < radius(b.k) + 0.97)
       )
         continue;
-      spawn(28, s, x, z);
+      const u = spawn(28, s, x, z);
+      u.g.rotation.y = refinery.g.rotation.y - Math.PI / 2;
       refinery.pendingTruck = false;
       return;
     }
@@ -710,28 +763,37 @@ function run(region, players, terrain, sound) {
   }
   // Thumbnail previews and construction ghosts never call deploy.
   function deploy(k, s, x, z) {
+    const door = k === 8 ? doorAt(V(x, z), s) : null;
     const b = spawn(k, s, x, z);
+    if (k === 8) b.g.rotation.y = door ?? 0;
+    if (allied(0, s) || fog.visible(b.pos)) assemble(b, t, fx);
     if (k === 8) supplyTruck(b);
+    if (!duel && !s && [9, 10, 17, 18].includes(k))
+      rally.seed(b, false, bases[0]);
     return b;
   }
-  let bases = starts.map(([x, z], s) => spawn(32, s, x, z));
+  let bases = starts.map(([x, z], s) => spawn(duel ? 3 : 32, s, x, z));
   for (let [s, [x, z]] of starts.entries()) {
-    let sign = s ? -1 : 1;
-
-    for (let [i, k] of [0, 14, 2, 15, 7, 14].entries()) {
-      const a = x + sign * (i === 2 ? 5 : 8);
-      const u = spawn(k, s, a, Math.min(coast(a) - 1, z + (i - 2.5) * 1.79));
-      if (s) u.holdUntil = starts.length > 2 ? 24 + 8 * s : 38;
+    if (duel) {
+      const sign = players[s].start ? -1 : 1;
+      detachment.forEach((k, i) =>
+        spawn(
+          k,
+          s,
+          x + sign * (5.1 + (i % 4) * 2.68),
+          z + (Math.floor(i / 4) - 1.5) * 3.3,
+        ),
+      );
+      continue;
     }
-    if (field) {
-      const column = [14, 14, 16, 14, 14, 14, 15, 14, 14, 7, 0, 7];
-      column.forEach((k, i) => {
-        const a = x + sign * (i < 9 ? 10.4 + (i % 3) * 0.92 : 14.51);
-        const b =
-          z + (i < 9 ? Math.floor(i / 3) * 1.25 - 0.84 : (i - 10) * 2.36 + 1.4);
-        const u = spawn(k, s, a, Math.min(b, coast(a) - 1.51));
-        if (s) u.holdUntil = 24 + 8 * s;
-      });
+    if (mission && s === 0) {
+      const teamList =
+        mission.kind === "strike"
+          ? [41, 41, 42, 39]
+          : mission.kind === "hold"
+            ? [33, 38, 38, 2]
+            : [38, 14];
+      teamList.forEach((k, i) => spawn(k, 0, x + 4 + i * 1.88, z + 7.9));
     }
   }
 
@@ -777,7 +839,8 @@ function run(region, players, terrain, sound) {
   }
   const civic = publicSites({
     scene: S,
-    config,
+    explored: rules.explored,
+    config: duel ? { ...config, facilities: [] } : config,
     obstacles,
     V,
     elev,
@@ -787,30 +850,35 @@ function run(region, players, terrain, sound) {
     tip,
     spawn,
     units: () => units,
-    population,
     free,
     credit: (s, v) => (delivered[s] += v),
   });
-  const nodes = oreFields({
-    scene: S,
-    config,
-    coast,
-    waterways,
-    elev,
-    obstacles,
-    V,
-  });
-  const army = () => units.filter((u) => !u.s && !building(u.k)),
+  const nodes = duel
+    ? []
+    : oreFields({
+        scene: S,
+        explored: rules.explored,
+        oreRate: rules.oreRate,
+        config,
+        coast,
+        waterways,
+        elev,
+        obstacles,
+        V,
+      });
+  const army = () => units.filter((u) => !u.s && !building(u.k) && !u.inside),
     selected = () => army().filter((u) => u.ring.visible),
     dist = (a, b) => a.pos.distanceTo(b.pos),
     count = (k) => units.filter((u) => !u.s && u.k === k).length;
-  const income = () => (spectator ? 0 : 5 + count(26) * 4 + civic.income(0));
+  const income = () =>
+    spectator ? 0 : baseIncome + count(26) * transitIncome + civic.income(0);
   const delivered = players.map(() => 0);
   let receipt = null;
   const mining = economy({
     nodes,
     allied,
     move,
+    free,
     tip,
     units: () => units,
     time: () => t,
@@ -833,7 +901,9 @@ function run(region, players, terrain, sound) {
   const beep = (pitch) => sound.ui(pitch);
   $("mute").onclick = () => {
     sound.resume();
-    $("mute").textContent = sound.toggle() ? "开启声音" : "静音";
+    const muted = sound.toggle();
+    $("mute").textContent = muted ? "开启声音" : "静音";
+    $("mute").setAttribute("aria-pressed", String(muted));
   };
   function tip(str) {
     $("tip").textContent = str;
@@ -846,7 +916,7 @@ function run(region, players, terrain, sound) {
   let key = new T.DirectionalLight(0xfff1da, 2.4);
   key.position.set(6, 8, 3);
   studio.add(key);
-  studio.background = new T.Color(0x283a46);
+  studio.background = new T.Color(0x31332e);
   R.setSize(168, 104);
   for (let k = 0; k < stats.length; k++) {
     let u = spawn(k, 0, 0, 0);
@@ -858,17 +928,25 @@ function run(region, players, terrain, sound) {
     cam.position.set(6, 6 + y, 8);
     cam.lookAt(0, y, 0);
     cam.zoom =
-      k === 3
-        ? 0.53
-        : k === 26 || k === 18
-          ? 0.61
-          : building(k) || naval(k) || k === 25
-            ? 0.81
-            : human(k)
-              ? 1.86
-              : k === 5
-                ? 1.28
-                : 1.5;
+      k === 36 || k === 37
+        ? 0.46
+        : human(k) || k === 40
+          ? 1.78
+          : k === 39
+            ? 1.11
+            : k >= 32
+              ? 0.85
+              : k === 3
+                ? 0.53
+                : k === 26 || k === 18 || k === 8
+                  ? 0.61
+                  : building(k) || naval(k) || k === 25
+                    ? 0.81
+                    : human(k)
+                      ? 1.86
+                      : k === 5
+                        ? 1.28
+                        : 1.5;
     cam.updateProjectionMatrix();
     R.render(studio, cam);
     thumbs[k] = R.domElement.toDataURL();
@@ -876,6 +954,7 @@ function run(region, players, terrain, sound) {
     u.ring.geometry.dispose();
     u.ring.material.dispose();
   }
+  const deck = commandDeck($, sides[0], thumbs, stats);
   const missing = (k, s = 0) =>
     (requirements[k] || []).filter(
       (id) => !units.some((u) => u.s === s && u.k === id && u.h > 0),
@@ -883,7 +962,7 @@ function run(region, players, terrain, sound) {
   const needText = (k) => missing(k).map(unitName).join("、");
 
   function order(k) {
-    if (paused || end || spectator) return;
+    if (duel || paused || end || spectator) return;
     if (missing(k).length) return tip("需要 " + needText(k));
     const line = lineFor[k],
       job = jobs[line],
@@ -896,6 +975,7 @@ function run(region, players, terrain, sound) {
       }
       rally.cancel();
       plan = k;
+      preferredDoor = null;
       attack = false;
       if (k === 18) {
         const choices = units
@@ -913,10 +993,14 @@ function run(region, players, terrain, sound) {
       tip(
         k === 18
           ? "靠近己方海岸点击部署 · 右键取消预览"
-          : "左键部署 · 右键收起预览",
+          : k === 8
+            ? "R 切换卸货口朝向 · 左键部署 · 右键收起"
+            : "左键部署 · 右键收起预览",
       );
       return;
     }
+    if (k === 42 && (count(42) || queue.some((q) => q.k === 42)))
+      return tip("突击英雄已在场或正在训练");
     if (money < stats[k][2]) return tip("资金不足");
     if (building(k)) {
       let total = duration[k];
@@ -927,14 +1011,10 @@ function run(region, players, terrain, sound) {
       tip(unitName(k) + " 施工中 · 完成后点击部署");
       return;
     }
-    if (queue.length >= maxQueue || army().length + queuedCount() >= population)
-      return tip("队列或部队已满");
     money -= stats[k][2];
-    queue.push({
-      k,
-      total: (stats[k][2] / 54) * (sides[0] === 3 && k === 6 ? 0.75 : 1),
-      remaining: (stats[k][2] / 54) * (sides[0] === 3 && k === 6 ? 0.75 : 1),
-    });
+    const total =
+      trainTime(k, stats[k][2]) * (sides[0] === 3 && k === 6 ? 0.75 : 1);
+    queue.push({ k, total, remaining: total });
     beep(780);
   }
   function refund(line) {
@@ -978,6 +1058,7 @@ function run(region, players, terrain, sound) {
     $(id).classList.toggle("active", job.left === 0);
   }
   function panel(type) {
+    deck.hide();
     tab = type;
     $("tech").textContent = {
       sites: "先展开基地 · 再建发电站",
@@ -996,7 +1077,6 @@ function run(region, players, terrain, sound) {
         b = document.createElement("button");
       b.dataset.k = k;
       b.disabled = missing(k).length > 0;
-      b.title = label(sides[0], k) + " · " + stats[k][1];
       b.innerHTML =
         '<img src="' +
         thumbs[k] +
@@ -1024,29 +1104,13 @@ function run(region, players, terrain, sound) {
           queue.splice(i, 1);
           money += stats[k][2];
         };
-      if (!sites)
-        b.title +=
-          " · " + cardInfo(k, sides[0]) + " · Shift 连造 5 个 · 右键撤销一项";
       if (sites) {
-        b.title =
-          stats[k][1] +
-          " · 基础工期 " +
-          duration[k] +
-          " 秒 · 左键暂停或继续 · 右键取消退款";
         b.oncontextmenu = (e) => {
           e.preventDefault();
           if (jobs[type]?.k === k) refund(type);
         };
       }
-      if (sites) b.title += " · 感知 " + awareness[k] + " 格";
-      b.title += " · 前置：" + (requirements[k] || []).map(unitName).join("、");
-      b.onmouseenter = () =>
-        tip(
-          label(sides[0], k) +
-            " · " +
-            stats[k][1] +
-            (missing(k).length ? " · 缺少 " + needText(k) : ""),
-        );
+      deck.attach(b, k, missing);
       $("build").append(b);
     }
   }
@@ -1065,6 +1129,17 @@ function run(region, players, terrain, sound) {
     for (let u of units) u.path = null;
   }
   rebuild();
+  if (!duel)
+    deployEscorts(startingCount(rules, config), {
+      starts,
+      spawn,
+      units,
+      free,
+      nodes,
+      obstacles,
+      small: !field,
+      V,
+    });
   const pathTo = navigatorFor(X, Z, coast, blocked, stride, waterways);
   function move(u, v, dt) {
     if (u.retry > t && !u.path) return;
@@ -1087,19 +1162,23 @@ function run(region, players, terrain, sound) {
       Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 12);
     let length = dir.length();
     u.lastMoved = t;
-    u.pos.addScaledVector(
-      dir.normalize(),
-      Math.min(length, dt * u.a[4] * (u.fastUntil > t ? 1.35 : 1)),
+    // Long routes use travel speed outside contact, including automated sorties.
+    // Use remaining path length so a long detour around a fjord also benefits.
+    const cruising =
+      config.theater &&
+      !u.contact &&
+      u.k !== 28 &&
+      (air(u.k) ? u.pos.distanceTo(v) > 95 : u.path.length > 48);
+    u.stepLength = Math.min(
+      length,
+      dt * u.a[4] * (u.fastUntil > t ? 1.35 : 1) * (cruising ? 3 : 1),
     );
-    if (u.g.visible && !air(u.k) && !human(u.k) && u.dust <= 0) {
-      u.dust = 0.2;
-      let p = u.pos.clone().addScaledVector(dir, -1);
-      p.y = elev(p.x, p.z) + 0.23;
-      fx.puff(p, naval(u.k) ? 1.03 : 0.44, naval(u.k) ? 0xc9f2ff : 0xb0a585);
-    }
+    u.pos.addScaledVector(dir.normalize(), u.stepLength);
   }
   // Both sides use the same facility gate and the same terrain checks.
   function produce(k, s) {
+    if (k === 42 && units.some((u) => u.k === 42 && u.s === s && u.h > 0))
+      return false;
     let site =
       (!s && rally.site(requirements[k][0])) ||
       units.find((u) => u.h > 0 && u.s === s && u.k === requirements[k][0]);
@@ -1127,7 +1206,37 @@ function run(region, players, terrain, sound) {
       )
         continue;
       let u = spawn(k, s, x, z);
-      rally.send(site, u);
+      if (human(k)) u.salute = t;
+      if (!s) rally.send(site, u);
+      else if (
+        !mission &&
+        k !== 28 &&
+        k !== 26 &&
+        !naval(k) &&
+        destinations[s]
+      ) {
+        // Clear factory exits and form a loose screen on the threatened side.
+        const home = bases[s].pos;
+        const axis = destinations[s].pos.clone().sub(home).normalize();
+        for (let j = 0; j < 32; j++) {
+          const flank = ((j * 7 + units.length) % 21) - 10;
+          const guard = home.clone().addScaledVector(axis, 10 + (j % 7));
+          guard.x -= axis.z * flank;
+          guard.z += axis.x * flank;
+          if (
+            !free(guard, k) ||
+            blocksTraffic(guard, 1.3) ||
+            units.some(
+              (v) =>
+                v.pos.distanceTo(guard) < 2 || v.goal?.distanceTo(guard) < 2,
+            )
+          )
+            continue;
+          u.goal = guard;
+          u.advance = true;
+          break;
+        }
+      }
       return true;
     }
     return false;
@@ -1140,6 +1249,7 @@ function run(region, players, terrain, sound) {
       Math.abs(p.x) < X - 4 &&
       Math.abs(p.z) < Z - 4 &&
       dry(p.x, p.z, 4) &&
+      !blocksTraffic(p, 3.55) &&
       !waterways?.deck(p.x, p.z) &&
       nodes.every((n) => n.distance(p) > 4.1) &&
       obstacles.every((o) => o.pos.distanceTo(p) > o.radius + 3.55) &&
@@ -1155,6 +1265,9 @@ function run(region, players, terrain, sound) {
     }
     const oldHealth = u.h / u.a[3],
       next = spawn(3, u.s, u.pos.x, u.pos.z);
+    const rig = u.shell;
+    rig.rotation.y = u.g.rotation.y - next.g.rotation.y;
+    rig.scale.setScalar(u.size);
     units.pop();
     S.remove(u.mount);
     u.ring.material.dispose();
@@ -1164,11 +1277,13 @@ function run(region, players, terrain, sound) {
       path: null,
       anchor: null,
     });
+    if (allied(0, u.s) || fog.visible(u.pos)) assemble(u, t, fx, rig);
     rebuild();
     if (!u.s) {
       clear();
       panel("sites");
       beep(820);
+      rally.seed(u, true);
       tip("基地已展开 · 先建发电站，再建精炼厂获得矿车");
     }
     return true;
@@ -1186,7 +1301,47 @@ function run(region, players, terrain, sound) {
       pulse = { p, time: t, color: "#86fcb4" };
     },
   });
-  let replyUntil = 0;
+  const bunkers = garrisons({
+    houses: shelters,
+    scene: S,
+    fog,
+    elev,
+    free,
+    move,
+    fx,
+    tip,
+    project,
+    allied,
+    units: () => units,
+    bases,
+    team,
+    colors,
+    sides,
+    config,
+    select,
+    button: $("evacuate"),
+  });
+  let replyUntil = 0,
+    priority = 0,
+    lastVoice = -1000,
+    lastBase = 0,
+    lastContact = 0,
+    lastReady = -20;
+  function speak(group, action, rank = 1) {
+    const now = performance.now();
+    if (
+      (now < replyUntil && rank < priority) ||
+      (rank === priority && now - lastVoice < 360)
+    )
+      return;
+    const voice = sound.acknowledge(group, action);
+    if (!voice) return;
+    priority = rank;
+    lastVoice = now;
+    $("reply").textContent =
+      "◖ " + (voice[0] < 0 ? "指挥部" : unitName(voice[0])) + "　" + voice[1];
+    replyUntil = now + Math.max(1160, voice[2] * 1000 + 180);
+  }
   const schedule = [
     [9, 12, 0, 9],
     [17, 8, 0, -9],
@@ -1197,36 +1352,50 @@ function run(region, players, terrain, sound) {
     [59, 19, 8, -15],
     [67, 21, -8, 7],
     [75, 22, -8, -8],
+    [83, 13, -13, 4],
   ];
   const opponents = bases.slice(1).map((base, i) => ({
     s: i + 1,
     base,
-    step: 0,
-    wave: 0,
+    buildAt: 0,
+    retryBuild: new Map(),
     difficulty: players[i + 1].difficulty,
-    next: [53, 39, 29][players[i + 1].difficulty] + i * 9,
+    // Independent training and sortie clocks are initialised by the commander.
   }));
   const hostiles = opponents.filter((b) => !allied(0, b.s)),
     friends = opponents.filter((b) => allied(0, b.s));
   let spectator = false;
   const destinations = Array(players.length);
+  const commander = commandAI({
+    funds: rules.funds,
+    teams,
+    units: () => units,
+    allied,
+    missing,
+    produce,
+    stats,
+    delivered,
+    mission,
+    sites: civic.all,
+    free,
+    waterways,
+    pathTo,
+  });
+  opponents.forEach(commander.start);
   function objective(u) {
-    const dest = destinations[u.s];
-    if (!dest) return null;
+    const dest = u.task;
+    if (!dest || (dest.type && u.pos.distanceTo(dest.pos) < 5)) return null;
     if (naval(u.k)) {
       if (waterways) {
         const p = shorePoint(dest.pos.x, dest.pos.z);
         return p.distance < 90
-          ? V(p.x + 5 * Math.sin(p.angle), p.z + 5 * Math.cos(p.angle))
+          ? V(p.x + 2.8 * Math.sin(p.angle), p.z + 2.8 * Math.cos(p.angle))
           : null;
       }
       return V(dest.pos.x, Math.min(Z - 1, coast(dest.pos.x) + 4));
     }
     return dest.pos;
   }
-  const allianceCap = field
-    ? Math.max(40, Math.ceil(73 / Math.sqrt(opponents.length)))
-    : 36;
   function manage(bot) {
     const { base, s, difficulty } = bot;
     if (base.h <= 0) return;
@@ -1243,79 +1412,69 @@ function run(region, players, terrain, sound) {
           destinations[s] = b;
         }
     }
-    const event = schedule[bot.step];
-    if (event && t > event[0] + (s - 1) * 2) {
-      const [, kind, dx, dz] = event;
-      bot.step++;
-      if (!missing(kind, s).length) {
-        for (let i = 0; i < 130; i++) {
-          let x = base.pos.x + dx,
-            z = base.pos.z + dz;
-          if (i) {
-            x = base.pos.x + Math.cos(i * 2.4) * (7 + i * 0.086);
-            z = base.pos.z + Math.sin(i * 2.4) * (7 + i * 0.086);
-          }
-          if (kind === 18) {
-            const shore = shorePoint(x, z);
-            if (shore.distance > 20) continue;
-            x = shore.x;
-            z = shore.z;
-          }
-          const p = V(x, z);
-          if (
-            Math.abs(x) > X - 3 ||
-            Math.abs(z) > Z - 3 ||
-            (kind !== 18 && !dry(x, z, 3)) ||
-            waterways?.deck(x, z) ||
-            obstacles.some(
-              (o) => o.pos.distanceTo(p) < o.radius + radius(kind),
-            ) ||
-            nodes.some((n) => n.distance(p) < radius(kind) + 0.6) ||
-            units.some(
-              (v) =>
-                !air(v.k) &&
-                v.pos.distanceTo(p) <
-                  radius(kind) + radius(v.k) + (building(v.k) ? 1 : 0),
-            )
-          )
-            continue;
-          deploy(kind, s, x, z);
-          rebuild();
-          if (kind === 18) produce(23, s);
-          break;
+    // Retry unbuilt or destroyed prerequisites. An inland dock cannot block
+    // radar or the barracks, and a failed placement never spends money.
+    if (t < bot.thinkAt) return;
+    const due = schedule.find(
+      ([at, k]) =>
+        t >= at + (s - 1) * 2 &&
+        !(bot.retryBuild.get(k) > t) &&
+        !units.some((u) => u.h > 0 && u.s === s && u.k === k) &&
+        !missing(k, s).length,
+    );
+    commander.plan(bot, t, destinations[s], due ? stats[due[1]][2] : 0);
+    if (due && t >= bot.buildAt) {
+      const [, kind, dx, dz] = due;
+      if (bot.funds < stats[kind][2]) return;
+      bot.retryBuild.set(kind, t + (kind === 18 ? 60 : 6));
+      for (let i = 0; i < 205; i++) {
+        const phase = Math.floor(t / 5) * 0.61;
+        let x = base.pos.x + dx,
+          z = base.pos.z + dz;
+        if (i) {
+          const r = 6.4 + i * 0.052;
+          x = base.pos.x + Math.cos(i * 2.4 + phase) * r;
+          z = base.pos.z + Math.sin(i * 2.4 + phase) * r;
         }
+        if (kind === 18) {
+          const shore = shorePoint(x, z);
+          if (shore.distance > 20) continue;
+          x = shore.x;
+          z = shore.z;
+        }
+        const p = V(x, z);
+        if (
+          Math.abs(x) > X - 3 ||
+          Math.abs(z) > Z - 3 ||
+          (kind !== 18 && !dry(x, z, 3)) ||
+          waterways?.deck(x, z) ||
+          blocksTraffic(p, radius(kind)) ||
+          (kind === 8 && doorAt(p, s) === null) ||
+          obstacles.some(
+            (o) => o.pos.distanceTo(p) < o.radius + radius(kind),
+          ) ||
+          nodes.some((n) => n.distance(p) < radius(kind) + 0.6) ||
+          units.some(
+            (v) =>
+              !air(v.k) &&
+              v.pos.distanceTo(p) <
+                radius(kind) + radius(v.k) + (building(v.k) ? 1 : 0),
+          )
+        )
+          continue;
+        commander.charge(bot, kind);
+        bot.buildAt = t + (kind === 8 || kind === 9 ? 7 : 5);
+        deploy(kind, s, x, z);
+        rebuild();
+        break;
       }
     }
-    if (t < bot.next) return;
-    if (!units.some((u) => u.s === s && u.k === 28)) produce(28, s);
-    if (
-      delivered[s] >= 200 &&
-      units.filter((u) => u.s === s).length < allianceCap &&
-      produce(14, s)
-    )
-      delivered[s] -= 200;
-    bot.next += [35, 27, 21][difficulty] * (1 + 0.13 * (opponents.length - 1));
-    const pool = [14, 0, 7, 1, 4, 5, 6, 25, 31].filter(
-      (k) => !missing(k, s).length,
+  }
+  function inView(p) {
+    return (
+      Math.hypot(p.x - cx, p.z - cz) <
+      Math.max(zoom, (zoom * H) / W) * 1.42 + 12
     );
-    let size = units.filter((u) => u.s === s).length;
-    for (
-      let i = 0;
-      i < (opponents.length > 3 ? 1 : 2) + difficulty && size < allianceCap;
-      i++
-    ) {
-      const type =
-        i === 0 && !missing(teams[s][2], s).length
-          ? teams[s][2]
-          : pool[Math.floor(rand() * pool.length)];
-      if (type !== undefined && produce(type, s)) size++;
-    }
-    if (
-      (bot.wave++ % 2 === 0 || !units.some((u) => u.s === s && naval(u.k))) &&
-      size < allianceCap &&
-      units.filter((u) => u.s === s && naval(u.k)).length < 3
-    )
-      produce(bot.wave > 1 && !missing(24, s).length ? 24 : 23, s);
   }
   function tick(dt) {
     t += dt;
@@ -1328,7 +1487,7 @@ function run(region, players, terrain, sound) {
           beep(970);
         }
       }
-    for (let bot of opponents) manage(bot);
+    if (!duel) for (let bot of opponents) manage(bot);
     for (const queue of Object.values(queues))
       if (queue.length && !missing(queue[0].k).length) {
         let q = queue[0];
@@ -1340,6 +1499,10 @@ function run(region, players, terrain, sound) {
           queue.shift();
           beep(940);
           tip(unitName(q.k) + " 已就绪");
+          if (t - lastReady > 15) {
+            lastReady = t;
+            speak([{ k: q.k }], "ready", 0);
+          }
         }
       }
     for (let n of nodes) {
@@ -1348,20 +1511,30 @@ function run(region, players, terrain, sound) {
         (fog.visible(n.pos, 10) && n.cells.some((c) => fog.visible(c.pos)));
       if (seen) n.known = true;
       n.mesh.visible = n.known;
-      if (n.stock < 0.01 && !n.restock) n.restock = t + 25;
-      if (n.restock && t >= n.restock) {
-        n.replenish(150);
-        n.restock = 0;
-      }
+      n.regenerate(t, dt);
       if (seen && n.dirty) n.update();
+      if (seen && n.growth && zoom < 95 && !(n.glintAt > t)) {
+        n.glintAt = t + 0.36;
+        for (const c of n.growing)
+          if (fog.visible(c.pos) && inView(c.pos)) fx.glint(c, n.color);
+      }
     }
     money += income() * dt;
     fog.update(units, t);
-    civic.step(dt, t, fog, bases);
-    nearbyUnits.index(units);
+    if (!duel) civic.step(dt, t, fog, bases);
+    bunkers.step(t);
+    nearbyUnits.index(
+      bunkers.active.size ? units.concat(bunkers.postList()) : units,
+    );
+    bunkers.fire(dt, nearbyUnits);
     for (let u of units) {
       if (u.h <= 0) continue;
-      if (u.descending) continue;
+      if (u.descending || u.inside) continue;
+      if (u.entering) {
+        bunkers.walkIn(u, t, dt);
+        continue;
+      }
+      if (u.assembly) u.assembly(t, u.g.visible && zoom < 155 && inView(u.pos));
       if (u.k === 32) {
         if (u.goal) move(u, u.goal, dt);
         continue;
@@ -1383,7 +1556,6 @@ function run(region, players, terrain, sound) {
         p.y += building(u.k) ? 1.96 : air(u.k) ? 1.8 : 1;
         fx.puff(p, building(u.k) ? 2 : 1.1, 0x383636);
       }
-      animate(u, t, dt);
       if (u.k === 28) {
         if (u.toRally && !u.goal) {
           u.toRally = false;
@@ -1391,6 +1563,16 @@ function run(region, players, terrain, sound) {
         }
         const old = u.cargo;
         mining.step(u, dt);
+        if (
+          u.cargo > old &&
+          u.g.visible &&
+          zoom < 105 &&
+          inView(u.pos) &&
+          !(u.scoopAt > t)
+        ) {
+          u.scoopAt = t + 0.085;
+          fx.gather(u, above(u.pos));
+        }
         if (u.g.visible && u.cargo > old && (!u.grinding || u.grinding < t)) {
           u.grinding = t + 0.71;
           sound.event("load", above(u.pos), C, 0.6, u.deposit.rate);
@@ -1422,18 +1604,13 @@ function run(region, players, terrain, sound) {
             clamp(u.orbit.z + 4.4 * Math.sin(a), Z - 1),
           );
           u.g.rotation.y = -a - Math.PI / 2;
-          u.shell.rotation.x = 0.151;
         }
         continue;
       }
       if (!u.a[6]) continue;
+      if (!duel && u.s && skills[u.k] && u.k >= 40 && u.contact && u.ready <= t)
+        mining.cast(u);
       u.cd = Math.max(-dt, u.cd - dt);
-      if (air(u.k)) u.shell.position.y = 0.09 * Math.sin(t * 3 + u.pos.x);
-
-      if (u.k === 1)
-        for (let rotor of u.shell.children)
-          if (rotor.name === "rotor")
-            rotor.rotation.y += dt * (rotor.position.z > 0 ? 36 : -36);
       const repair = u.a[6] < 0;
       const { dest, target } = decide(
         u,
@@ -1445,6 +1622,15 @@ function run(region, players, terrain, sound) {
         waterways,
       );
       if (dest && !building(u.k)) move(u, dest, dt);
+      if ([34, 35, 40, 41, 42, 43, 38].includes(u.k) && target && !dest) {
+        const delta =
+          Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
+          u.g.rotation.y;
+        u.g.rotation.y +=
+          Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 5);
+      }
+      if (u.k === 37) updateWing(u, t, fx);
+      if (u.k === 36 && !aimBatteries(u, target, dt, !!dest)) continue;
       if (u.upper) {
         let desired = target
           ? Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
@@ -1455,19 +1641,34 @@ function run(region, players, terrain, sound) {
           Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 18);
       }
       if (target && u.cd <= 0) {
+        if (!repair && target === bases[0] && t > lastBase) {
+          lastBase = t + 23;
+          speak([], "base", 4);
+        } else if (
+          !repair &&
+          !u.s &&
+          u.g.visible &&
+          target.g.visible &&
+          t > lastContact
+        ) {
+          lastContact = t + 40;
+          speak([], "contact", 0);
+        }
         u.cd = u.a[7] + u.cd;
         const covered =
           human(target.k) &&
           shelters.some((o) => o.pos.distanceToSquared(target.pos) < 23.04);
-        fx.launch(
-          u,
-          target,
-          repair
-            ? u.a[6]
-            : u.a[6] *
-                multiplier(u.k, target.k, sides[u.s]) *
-                (covered ? 0.84 : 1),
-        );
+        const damage = repair
+          ? u.a[6]
+          : u.a[6] *
+            multiplier(u.k, target.k, sides[u.s]) *
+            factor(u, target, t) *
+            (u.furyUntil > t ? 1.4 : 1) *
+            (covered ? 0.84 : 1);
+        if (!repair) session?.shot(u, target);
+        if (u.k === 37) scramble(u, target, damage, t);
+        else if (u.k === 36) salvo(u, target, damage, fx);
+        else fx.launch(u, target, damage);
       }
     }
     if (bases[0].h <= 0 && !spectator) {
@@ -1491,7 +1692,7 @@ function run(region, players, terrain, sound) {
     for (let bot of opponents)
       if (bot.base.h <= 0 && !bot.eliminated) {
         bot.eliminated = true;
-        tip(teams[bot.s][0] + " 已退出战斗");
+        tip(teams[bot.s].name + " 已退出战斗");
         for (let u of units)
           if (u.s === bot.s && u !== bot.base) {
             u.h = 0;
@@ -1500,23 +1701,26 @@ function run(region, players, terrain, sound) {
       }
     for (let u of units)
       if (u.h <= 0) {
+        if (u.k === 28) mining.stop(u);
         S.remove(u.mount);
         u.ring.geometry.dispose();
         u.ring.material.dispose();
         if (u.g.visible) {
-          if (human(u.k)) fx.puff(above(u.pos), 1, 0xaba492);
-          else fx.destroy(above(u.pos), building(u.k));
+          fx.lost(u, above(u.pos));
         }
+      } else if (!u.descending && u.g.visible && zoom < 390 && inView(u.pos)) {
+        animation.animate(u, t, dt, zoom < 115);
       }
     let changed = units.some((u) => u.h <= 0 && building(u.k));
     units = units.filter((u) => u.h > 0);
     if (changed) rebuild();
     for (let u of units)
-      if (!building(u.k) && !u.descending) {
+      if (!building(u.k) && !u.descending && !u.inside && !u.lockedToBay) {
         for (let v of nearbyUnits.around(u))
           if (
             u !== v &&
             !building(v.k) &&
+            !v.inside &&
             air(u.k) === air(v.k) &&
             naval(u.k) === naval(v.k)
           ) {
@@ -1538,7 +1742,8 @@ function run(region, players, terrain, sound) {
             (u.safePosition ??= u.pos.clone()).copy(u.pos);
           else if (
             u.safePosition &&
-            distanceToCoast(u.pos.x, u.pos.z) * (naval(u.k) ? -1 : 1) < -0.15
+            (waterways.cliff(u.pos.x, u.pos.z) ||
+              distanceToCoast(u.pos.x, u.pos.z) * (naval(u.k) ? -1 : 1) < -0.15)
           ) {
             u.pos.copy(u.safePosition);
             u.path = null;
@@ -1562,6 +1767,11 @@ function run(region, players, terrain, sound) {
         : hostiles.every((bot) => bot.base.h <= 0)
           ? "行动胜利"
           : "";
+    if (
+      mission &&
+      advanceMission(mission, t, delivered[0], bases[0], end === "行动胜利", $)
+    )
+      end = "行动胜利";
   }
 
   const canvas = R.domElement,
@@ -1577,14 +1787,23 @@ function run(region, players, terrain, sound) {
   function view() {
     cx = clamp(cx, X - 3);
     cz = clamp(cz, Z - 3);
-    let w = zoom / 2,
+    const battleWidth = innerWidth - 226;
+    let w = (zoom * (1 + approach * 0.78) * W) / (2 * battleWidth),
       h = (w * H) / W;
-    Object.assign(C, { left: -w, right: w, top: h, bottom: -h });
+    // Extend the view under the floating header without moving existing click targets.
+    const shift = (54 * w) / W,
+      offset = ((W - battleWidth) * w) / W;
+    Object.assign(C, {
+      left: -w + offset,
+      right: w + offset,
+      top: h + shift,
+      bottom: -h + shift,
+    });
     const k = Math.max(1, zoom / 46, (zoom * H) / W / 46);
     C.position.set(cx + 19 * k, 37 * k, cz + 39 * k);
     sun.position.set(cx - 58, 89, cz + 46);
     sun.target.position.set(cx, 0, cz);
-    sun.castShadow = zoom < 155;
+    sun.castShadow = settings.shadows && zoom < 155;
     C.lookAt(cx, 0, cz);
     C.updateProjectionMatrix();
     C.updateMatrixWorld();
@@ -1596,12 +1815,16 @@ function run(region, players, terrain, sound) {
     }
   }
   window.onresize = () => {
-    W = innerWidth - 226;
-    H = innerHeight - 54;
-    R.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const inserting = document.body.classList.contains("inserting");
+    if (!inserting) approach = 0;
+    W = innerWidth - (inserting ? 0 : 226);
+    H = innerHeight;
+    R.setPixelRatio(
+      Math.min(devicePixelRatio * Number(settings.resolution), 2),
+    );
     R.setSize(W, H);
     canvas.style.cssText =
-      "position:fixed;left:0;top:54px;z-index:-1;width:" +
+      "position:fixed;left:0;top:0;z-index:-1;width:" +
       W +
       "px;height:" +
       H +
@@ -1613,7 +1836,7 @@ function run(region, players, terrain, sound) {
   window.onresize();
   function groundAt(x, y, flat = false) {
     let ray = new T.Raycaster();
-    ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - ((y - 54) / H) * 2 }, C);
+    ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, C);
     let p = ray.ray.intersectPlane(
       new T.Plane(new T.Vector3(0, 1, 0)),
       new T.Vector3(),
@@ -1631,7 +1854,7 @@ function run(region, players, terrain, sound) {
     let v = p.clone();
     v.y += h + (flat ? 0 : elev(p.x, p.z));
     v.project(C);
-    return [((1 + v.x) * W) / 2, 54 + ((1 - v.y) * H) / 2];
+    return [((1 + v.x) * W) / 2, ((1 - v.y) * H) / 2];
   }
   const screen = (u) => project(u.pos, height(u.k) * u.size, naval(u.k));
   function pick(x, y) {
@@ -1647,7 +1870,15 @@ function run(region, players, terrain, sound) {
           Math.max(
             10,
             (W / zoom) *
-              (building(u.k) ? 2.4 : human(u.k) ? 0.39 : naval(u.k) ? 1.6 : 1),
+              (building(u.k)
+                ? 2.4
+                : human(u.k)
+                  ? 0.39
+                  : u.k === 36 || u.k === 37
+                    ? 3.2
+                    : naval(u.k)
+                      ? 1.6
+                      : 1),
           )
       ) {
         closest = d;
@@ -1657,12 +1888,18 @@ function run(region, players, terrain, sound) {
     return result;
   }
   function select(list) {
+    list = list.filter((u) => u.h > 0 && !u.inside);
+    const members = new Set(list);
+    bunkers.clear();
     rally.cancel();
-    for (let u of army()) u.ring.visible = list.includes(u);
-    if (list.length) sound.call(list[0].k, "select");
-    else beep(540);
+    for (let u of army()) u.ring.visible = members.has(u);
+    if (list.length) {
+      sound.call(list[0].k, "select");
+      speak(list, "select", 1);
+    } else beep(540);
   }
   function clear() {
+    bunkers.clear();
     rally.cancel();
     attack = false;
     plan = null;
@@ -1674,8 +1911,10 @@ function run(region, players, terrain, sound) {
     let group = selected(),
       cols = Math.ceil(Math.sqrt(group.length));
     if (!cols) return;
+    const combatOrder = !!enemy || attack;
     group.sort((a, b) => a.pos.z - b.pos.z);
     group.forEach((u, i) => {
+      u.entering = null;
       u.path = null;
       u.retry = 0;
       if (u.k === 28) {
@@ -1708,14 +1947,11 @@ function run(region, players, terrain, sound) {
           ? Math.min(Z - 1, Math.max(u.goal.z, coast(u.goal.x) + 2))
           : Math.min(u.goal.z, coast(u.goal.x) - 1);
     });
+    session?.order(group, "move");
     pulse = { p, time: t, color: enemy ? "#ff835e" : "#aaff7e" };
     attack = false;
     sound.call(group[0].k, "order");
-    const voice = sound.acknowledge(group);
-    if (voice) {
-      $("reply").textContent = "◖ " + unitName(voice[0]) + "　" + voice[1];
-      replyUntil = performance.now() + 1900;
-    }
+    speak(group, combatOrder ? "attack" : "move", 3);
   }
   function valid(raw) {
     if (
@@ -1731,7 +1967,9 @@ function run(region, players, terrain, sound) {
       p.z > Z - 3 ||
       (plan !== 18 && !dry(p.x, p.z, radius(plan))) ||
       !!waterways?.deck(p.x, p.z) ||
-      !fog.visible(p)
+      !fog.visible(p) ||
+      blocksTraffic(p, radius(plan)) ||
+      (plan === 8 && doorAt(p, 0) === null)
     )
       return false;
     return (
@@ -1777,7 +2015,34 @@ function run(region, players, terrain, sound) {
         return;
       }
       let v = pick(e.clientX, e.clientY);
-      command(groundAt(e.clientX, e.clientY), v && !allied(0, v.s) ? v : null);
+      const house = bunkers.pick(e.clientX, e.clientY, zoom);
+      if (house && !v) {
+        if (house.s > 0 && !allied(0, house.s)) {
+          command(house.pos, house.post);
+          return;
+        }
+        if (house.s > 0) {
+          tip("这栋民房由友军驻防");
+          return;
+        }
+        const foot = selected().filter((u) => human(u.k));
+        if (foot.length) {
+          if (house.health <= 0) {
+            tip("民房修缮中");
+            return;
+          }
+          if (bunkers.assign(house, foot)) {
+            speak(foot, "guard", 3);
+            sound.call(foot[0].k, "order");
+          }
+          attack = false;
+          return;
+        }
+      }
+      command(
+        v?.k === 8 && !v.s ? v.pos.clone() : groundAt(e.clientX, e.clientY),
+        v && !allied(0, v.s) ? v : null,
+      );
       return;
     }
     if (e.button === 0) {
@@ -1814,7 +2079,12 @@ function run(region, players, terrain, sound) {
     let p = groundAt(x, y),
       v = pick(x, y);
     if (plan) {
-      if (!valid(p)) return tip("位置不可用 · 靠近基地并避开其他物体");
+      if (!valid(p))
+        return tip(
+          plan === 8
+            ? "需留出一条 7 格长的卸货车道"
+            : "靠近基地并避开障碍与卸货车道",
+        );
       const line = lineFor[plan],
         job = jobs[line];
       if (!job || job.k !== plan || job.left > 0) return;
@@ -1827,10 +2097,11 @@ function run(region, players, terrain, sound) {
           (plan === 8
             ? built.pendingTruck
               ? " · 等待空地发车"
-              : " · 获赠一辆矿车"
+              : " · 矿车已出发，返厂自动倒车卸货"
             : " 建造完成"),
       );
       clear();
+      if (built.rally) rally.seed(built, true, bases[0]);
       beep(820);
       return;
     }
@@ -1861,6 +2132,16 @@ function run(region, players, terrain, sound) {
         return;
       }
       rally.set(p);
+      return;
+    }
+    const shelter = !v && bunkers.pick(x, y, zoom);
+    if (shelter) {
+      if (attack && shelter.s > 0 && !allied(0, shelter.s)) {
+        command(shelter.pos, shelter.post);
+        return;
+      }
+      select([]);
+      bunkers.inspect(shelter);
       return;
     }
     const publicSite = civic.all.find(
@@ -1918,14 +2199,22 @@ function run(region, players, terrain, sound) {
     select(
       army().filter((u) => {
         let [x, y] = screen(u);
-        return u.k === v.k && x > 0 && x < W && y > 54 && y < innerHeight;
+        return u.k === v.k && x > 0 && x < W && y > 0 && y < innerHeight;
       }),
     );
   };
+  $("menuReturn").onclick = () => {
+    if (!paused && !end) $("pause").click();
+  };
   $("pause").onclick = () => {
+    if (end) return;
     paused = !paused;
+    keys = {};
+    camera.reset();
     clear();
     $("pause").textContent = paused ? "继续 P" : "暂停 P";
+    $("pause").setAttribute("aria-pressed", String(paused));
+    showSignal($, end, paused);
   };
   $("expand").onclick = () => {
     if (!paused && !end && !spectator && bases[0].k === 32) expand(bases[0]);
@@ -1945,7 +2234,9 @@ function run(region, players, terrain, sound) {
     if (end || paused || spectator) return;
     const active = selected().filter((u) => skills[u.k] && mining.cast(u));
     if (active.length) {
+      session?.order(active, "skill");
       sound.call(active[0].k, "skill");
+      speak(active, active.every((a) => a.k >= 40) ? "special" : "skill", 3);
       tip(
         active.length === 1
           ? skills[active[0].k][0] + " 已执行"
@@ -1960,13 +2251,16 @@ function run(region, players, terrain, sound) {
     tip("进攻移动 · 右键指定地点");
   };
   $("stop").onclick = () => {
+    if (selected().length) speak(selected(), "guard", 3);
+    session?.order(selected(), "stop");
     clear();
     for (let u of selected()) {
       u.stationary = true;
+      u.entering = null;
       u.anchor = u.goal = u.target = u.path = null;
       if (u.k === 28) {
         u.toRally = false;
-        u.auto = false;
+        mining.stop(u);
       }
     }
   };
@@ -1978,6 +2272,14 @@ function run(region, players, terrain, sound) {
   };
   let overview = null;
   window.onkeydown = (e) => {
+    if (document.querySelector("dialog[open]")) return;
+    if (paused || end) {
+      if (paused && !e.repeat && ["KeyP", "Escape"].includes(e.code)) {
+        e.preventDefault();
+        $("pause").click();
+      }
+      return;
+    }
     keys[e.code] = true;
     if (e.code === "Tab") {
       e.preventDefault();
@@ -1996,7 +2298,25 @@ function run(region, players, terrain, sound) {
         H: "home",
         P: "pause",
       }[key];
+    if (key === "R" && plan === 8) {
+      const p = sitePoint(8, groundAt(...mouse));
+      const angle = doorAt(p, 0),
+        options = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+      for (let j = 1; j <= 4; j++) {
+        preferredDoor = options[(options.indexOf(angle) + j) % 4];
+        if (doorAt(p, 0) === preferredDoor) break;
+      }
+      if (angle === null) preferredDoor = null;
+      tip(
+        angle === null
+          ? "附近无通畅车道"
+          : preferredDoor === angle
+            ? "此处仅一个方向可通车"
+            : "已转动卸货口 · R 继续转向",
+      );
+    }
     if (action) $(action).click();
+    if (key === "E" && !$("evacuate").hidden) $("evacuate").click();
     if (key === "M") {
       if (overview) {
         [cx, cz, zoom] = overview;
@@ -2012,7 +2332,18 @@ function run(region, players, terrain, sound) {
       }
       view();
     }
-    if (key === "Escape") clear();
+    if (key === "Escape") {
+      if (
+        plan !== null ||
+        attack ||
+        rally.active() ||
+        start ||
+        bunkers.focused()
+      )
+        clear();
+      else if (!$("squads").hidden) $("teamToggle").click();
+      else $("pause").click();
+    }
     if (key.startsWith("Digit")) {
       e.preventDefault();
       if (e.ctrlKey) {
@@ -2075,21 +2406,73 @@ function run(region, players, terrain, sound) {
     if (!paused && !end && !plan) command(locate(e), null);
   };
   $("name").textContent =
-    teams[0][0] +
+    teams[0].name +
     (opponents.length === 1 ? " vs " : "　") +
     (opponents.length === 1
-      ? teams[1][0]
+      ? teams[1].name
       : summary(players) + " · " + teamLabel(players[0].group)) +
     "　 /　" +
     config.name;
   $("name").prepend(flag(sides[0]));
+  $("battleSpeed").textContent = speedLabel(rules.speed);
+  $("battleSpeed").hidden = rules.speed === 1;
   tip(
     field
       ? "中键拖动 · 贴边滚屏 · M 全图 · H 基地"
       : "右键移动 · D 展开基地 · 先建发电站",
   );
   fog.update(units, 0);
-  bases[0].ring.visible = true;
+  if (!duel) {
+    bases[0].ring.visible = true;
+    rally.seed(bases[0], true);
+  }
+  let session, refreshGroups;
+  if (duel) {
+    refreshGroups = detachmentControls($, army, select, clear, thumbs);
+    document.body.classList.add("dueling");
+    showObjective(
+      $,
+      "双人对决",
+      "消灭对方部队或摧毁指挥部。菜单不会暂停对战。",
+    );
+    $("objectives").querySelector("small").textContent = duel.host
+      ? "房主　/　中国"
+      : "访客　/　美国";
+    session = synchronize({
+      duel,
+      units,
+      bases,
+      fx,
+      V,
+      cast: mining.cast,
+      tip,
+      release(u) {
+        if (u.g.visible) fx.lost(u, above(u.pos));
+        S.remove(u.mount);
+        units = units.filter((v) => v !== u);
+      },
+      draw(clock, dt) {
+        t = clock;
+        fx.step(dt);
+        for (const u of units) {
+          const prev = u.pos.clone();
+          if (u.to) u.pos.lerp(u.to, Math.min(1, dt * 18));
+          u.stepLength = u.pos.distanceTo(prev);
+          if (u.stepLength > 0.001) u.lastMoved = t;
+          if (!u.absent) animation.animate(u, t, dt, zoom < 115);
+        }
+        fog.update(units, t);
+        for (const u of units) if (u.absent) u.g.visible = false;
+      },
+      finish(result) {
+        end = result;
+        paused = false;
+      },
+    });
+  } else if (mission) {
+    showObjective($, mission.name, mission.goal);
+  }
+
   function draw() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     if (waterways) mc.drawImage(ground, 0, 0, 206, 126);
@@ -2147,8 +2530,8 @@ function run(region, players, terrain, sound) {
     fog.draw(ctx, mc, (p) => project(p, 0, true));
     mc.beginPath();
     for (let [x, y] of [
-      [0, 54],
-      [W, 54],
+      [0, 0],
+      [W, 0],
       [W, innerHeight],
       [0, innerHeight],
     ]) {
@@ -2162,7 +2545,7 @@ function run(region, players, terrain, sound) {
     rally.draw(
       ctx,
       mc,
-      mouse[0] > 0 && mouse[0] < W && mouse[1] > 54 ? groundAt(...mouse) : null,
+      mouse[0] > 0 && mouse[0] < W && mouse[1] > 0 ? groundAt(...mouse) : null,
       zoom,
     );
     if (waterways && zoom >= 155) {
@@ -2184,6 +2567,19 @@ function run(region, players, terrain, sound) {
         }
     }
     const selection = selected();
+    const hoveredHouse = bunkers.draw(ctx, mc, zoom, mouse, selection);
+    const hover = pick(...mouse);
+    if (!plan && zoom < 85) {
+      const miners = selection.some((u) => u.k === 28);
+      for (const site of units)
+        if (
+          site.k === 8 &&
+          !site.s &&
+          site.mount.visible &&
+          (miners || hover === site || site.berthTruck)
+        )
+          drawLane(ctx, site, project);
+    }
     if (selection.length === 1 && zoom < 115) {
       const u = selection[0];
       ctx.save();
@@ -2208,17 +2604,7 @@ function run(region, players, terrain, sound) {
       if (fog.visible(n.pos)) {
         const [x, y] = project(n.pos, field ? 4.2 : 3.2);
         if (zoom < 83 && y > 90 && y < innerHeight && x > 0 && x < W) {
-          ctx.fillStyle = "#0b151ddd";
-          ctx.fillRect(x - 55, y - 14, 110, 20);
-          ctx.fillStyle = n.boost > t ? "#b1efaf" : n.color;
-          ctx.font = "12px Microsoft YaHei";
-          ctx.textAlign = "center";
-          ctx.fillText(
-            n.resource + " " + Math.floor(n.stock) + (n.boost > t ? " ↑" : ""),
-            x,
-            y,
-          );
-          ctx.textAlign = "left";
+          drawOreLabel(ctx, n, x, y, t);
         }
       }
     for (let u of units)
@@ -2235,6 +2621,13 @@ function run(region, players, terrain, sound) {
         }
         ctx.stroke();
       }
+    // Keep the selection rings readable when the projected bars would overlap.
+    const compactBars = selection.length > 32 && W / zoom < 36;
+    const unitBar = compactBars
+      ? Math.max(12, Math.min(field ? 17 : 26, Math.round((0.87 * W) / zoom)))
+      : field
+        ? 17
+        : 30;
     for (let u of units) {
       if (!u.g.visible) continue;
       if (waterways && zoom > 360) continue;
@@ -2245,7 +2638,12 @@ function run(region, players, terrain, sound) {
         ctx.fillStyle = "#ffbf42";
         ctx.fillRect(x - 25, y + 1, u.cargo * 0.5, 4);
       }
-      if (!u.ring.visible && u.h === u.a[3] && u.k !== 3) continue;
+      if (
+        u.h === u.a[3] &&
+        u.k !== 3 &&
+        (!u.ring.visible || (compactBars && u !== hover))
+      )
+        continue;
       let [x, y] = project(
           u.pos,
           u.k === 3
@@ -2254,7 +2652,7 @@ function run(region, players, terrain, sound) {
               ? 4.2
               : height(u.k) * u.size + (field ? 0.74 : 1.29),
         ),
-        w = building(u.k) ? 52 : field ? 17 : 30;
+        w = building(u.k) ? 52 : unitBar;
       ctx.fillStyle = "#0e1720";
       ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6);
       ctx.fillStyle =
@@ -2275,10 +2673,13 @@ function run(region, players, terrain, sound) {
       );
       ctx.stroke();
     }
-    if (plan && mouse[0] < W && mouse[1] > 54) {
+    if (plan && mouse[0] < W && mouse[1] > 0) {
       let raw = groundAt(...mouse),
         p = sitePoint(plan, raw);
-      ctx.fillStyle = valid(raw) ? "#68ff9c2e" : "#ff563b33";
+      const allowed = valid(raw);
+      if (plan === 8 && ghost)
+        drawLane(ctx, { pos: p, g: ghost }, project, true, allowed);
+      ctx.fillStyle = allowed ? "#68ff9c2e" : "#ff563b33";
       ctx.beginPath();
       for (let [x, z] of [
         [-2, -2],
@@ -2291,40 +2692,48 @@ function run(region, players, terrain, sound) {
     }
     canvas.style.cursor =
       camera.cursor() ||
-      (rally.active() || plan || attack || !allied(0, pick(...mouse)?.s ?? 0)
+      (rally.active() || plan || attack || !allied(0, hover?.s ?? 0)
         ? "crosshair"
-        : pick(...mouse)
+        : hoveredHouse || hover
           ? "pointer"
           : "default");
-    $("cash").textContent = "◆ " + Math.floor(money) + "　+" + income() + "/秒";
+    $("cash").textContent = Math.floor(money) + "　+" + income() + "/秒";
     const carriers = army().filter((u) => u.k === 28);
     $("miners").textContent =
       receipt && t - receipt.t < 2
         ? "入库 +" + receipt.value
-        : "矿车 " + carriers.length + " G";
-    const chosen = selected().filter((u) => skills[u.k]);
+        : "矿车 " + carriers.length;
+    const chosen = selection.filter((u) => skills[u.k]);
     $("skill").hidden = !chosen.length;
     if (chosen.length) {
-      const wait = Math.max(0, Math.min(...chosen.map((u) => u.ready - t)));
+      const wait = Math.max(
+        0,
+        chosen.reduce((soonest, u) => Math.min(soonest, u.ready), Infinity) - t,
+      );
       let type = chosen[0].k;
       $("skill").disabled = wait > 0;
       $("skill").title = skills[type][2];
       $("skill").textContent =
         (chosen.length === 1 ? skills[type][0] : "集体技能") +
-        (wait > 0 ? " " + Math.ceil(wait) + "s" : " Q");
+        (wait > 0 ? " " + Math.ceil(wait) + "s" : "");
     }
-    $("count").textContent = "部队 " + army().length + "/" + population;
+    if (duel && !end) refreshGroups();
+    $("count").textContent =
+      "部队 " + units.filter((u) => !u.s && !building(u.k)).length;
     $("time").textContent = new Date(t * 1000).toISOString().slice(14, 19);
+    const first = selection[0];
     $("sel").textContent =
-      selected().length === 1
-        ? selected()[0].k === 28
-          ? "矿车 · " +
-            selected()[0].state +
-            " " +
-            Math.floor(selected()[0].cargo) +
-            "%"
-          : selected()[0].a[0]
-        : "已选 " + selected().length;
+      selection.length !== 1
+        ? "已选 " + selection.length
+        : first.k !== 28
+          ? first.a[0]
+          : first.phase === "unload"
+            ? "矿车 · 卸货 " + Math.floor(first.dump * 100) + "%"
+            : "矿车 · " +
+              first.state +
+              " " +
+              Math.floor(first.cargo + 1e-6) +
+              "%";
     $("hp").textContent =
       (bases[0].k === 32 ? "基地车　我 " : "指挥部　我 ") +
       Math.ceil(Math.max(0, bases[0].h)) +
@@ -2335,7 +2744,17 @@ function run(region, players, terrain, sound) {
           hostiles.filter((b) => !b.eliminated).length +
           "/" +
           hostiles.length);
-    $("msg").textContent = end || (paused ? "已暂停 · P 继续" : "");
+    if (end && end !== "连接中断" && !$("msg").dataset.state)
+      speak([], end === "行动胜利" ? "victory" : "defeat", 5);
+    showSignal($, end, paused);
+    deck.update(
+      selection,
+      Object.keys(sections).filter((id) => jobs[id] || queues[id]?.length)
+        .length,
+      selection.length ? null : bunkers.focused(),
+    );
+    $("tip").hidden =
+      t > tipUntil && !spectator && !selection.some((u) => u.contact);
     if (t > tipUntil)
       $("tip").textContent = spectator
         ? "观战中 · 等待友军完成战斗"
@@ -2343,10 +2762,14 @@ function run(region, players, terrain, sound) {
           ? "友军 " +
             friends.filter((b) => !b.eliminated).length +
             " 支 · Tab 查看队伍"
-          : "目标　摧毁全部敌方指挥部";
+          : duel
+            ? "目标　全歼敌军或摧毁指挥部"
+            : mission
+              ? "目标　" + mission.goal
+              : "目标　摧毁全部敌方指挥部";
     if (
       t > tipUntil &&
-      selected().some(
+      selection.some(
         (u) =>
           human(u.k) &&
           shelters.some((o) => o.pos.distanceToSquared(u.pos) < 23.04),
@@ -2377,6 +2800,7 @@ function run(region, players, terrain, sound) {
     const mcv = bases[0].k === 32 && bases[0].h > 0 && !spectator;
     const target = rally.active();
     $("reply").hidden = performance.now() > replyUntil;
+    $("evacuate").disabled = paused || !!end || spectator;
     $("expand").hidden = !mcv;
     $("expand").disabled = paused || !!end;
     $("orderHint").hidden = (!mcv && !target) || !!end;
@@ -2397,7 +2821,7 @@ function run(region, players, terrain, sound) {
       ctx.save();
       ctx.textAlign = "center";
       ctx.font = "bold 12px Microsoft YaHei";
-      ctx.fillStyle = "#07151eee";
+      ctx.fillStyle = "#151611ee";
       ctx.fillRect(x - 38, y - 15, 76, 22);
       ctx.fillStyle = color;
       ctx.fillText("基地车 D", x, y);
@@ -2420,18 +2844,24 @@ function run(region, players, terrain, sound) {
       $("orderHint").textContent =
         "战区全图　·　左键跳转　/　M 返回　/　H 基地";
     }
-    if (lastRosterSize !== units.length) {
+    if (
+      lastRosterSize !== units.length ||
+      (t >= nextReport && !$("squads").hidden)
+    ) {
       updateRoster();
       lastRosterSize = units.length;
+      nextReport = t + 2;
     }
     $("attack").classList.toggle("active", attack);
     const queue = queues[tab] || [],
       job = jobs[tab];
+    const totals = new Map();
+    for (const item of queue) totals.set(item.k, 1 + (totals.get(item.k) || 0));
     for (let b of $("build").children) {
       let k = +b.dataset.k,
         locked = missing(k).length;
       let current = job?.k === k;
-      const qty = queue.reduce((n, item) => n + Number(item.k === k), 0),
+      const qty = totals.get(k) || 0,
         badge = b.querySelector(".pending");
       badge.hidden = !qty;
       badge.textContent = qty;
@@ -2447,6 +2877,7 @@ function run(region, players, terrain, sound) {
         paused ||
         spectator ||
         end ||
+        (k === 42 && count(42)) ||
         (locked && !qty) ||
         (!current && !qty && (money < stats[k][2] || (building(k) && job)))
       );
@@ -2457,13 +2888,15 @@ function run(region, players, terrain, sound) {
           : job.hold
             ? "已暂停"
             : Math.floor(100 * (1 - job.left / job.total)) + "%"
-        : locked
-          ? "需" + unitName(missing(k)[0])
-          : building(k)
-            ? stats[k][1]
-            : unitName(k) === role(sides[0], k)
+        : k === 42 && count(42)
+          ? "已部署"
+          : locked
+            ? "需" + unitName(missing(k)[0])
+            : building(k)
               ? stats[k][1]
-              : role(sides[0], k);
+              : unitName(k) === role(sides[0], k)
+                ? stats[k][1]
+                : role(sides[0], k);
     }
     for (const line of Object.keys(sections)) {
       const activeJob = jobs[line] || queues[line]?.[0];
@@ -2471,26 +2904,50 @@ function run(region, players, terrain, sound) {
       const done = activeJob
         ? 1 - (activeJob.left ?? activeJob.remaining) / activeJob.total
         : 0;
-      $(line).style.setProperty("--line", done * 100 + "%");
+      $(line).style.setProperty("--progress", done * 100 + "%");
       if (slots[line]) renderJob(line);
     }
   }
   let lastRosterSize = -1;
-  const updateRoster = setupRoster($, players, factions, bases, flag, (p) => {
-    cx = p.x;
-    cz = p.z;
-    zoom = 31;
-    overview = null;
-    view();
-  });
+  let nextReport = 0;
+  const updateRoster = setupRoster(
+    $,
+    players,
+    factions,
+    bases,
+    flag,
+    (p) => {
+      cx = p.x;
+      cz = p.z;
+      zoom = 31;
+      overview = null;
+      view();
+    },
+    (i) => {
+      if (!i || duel) return;
+      const bot = opponents[i - 1];
+      const label = allied(0, i)
+        ? (bot.patrol.length && !bot.column.length ? "争夺要地" : bot.tactic) +
+          " · "
+        : "";
+      return label + "已生产 " + bot.trained + (allied(0, i) ? " ›" : "");
+    },
+  );
+  let entry = () => 1;
+  function simulate(dt) {
+    for (let rem = dt; rem > 0 && !end; rem -= 0.035)
+      tick(Math.min(0.035, rem));
+  }
   let last = performance.now();
   function frame(now) {
     let dt = Math.max(0, Math.min(0.12, (now - last) / 1000));
     last = now;
-    if (!paused && !end) {
-      for (let rem = dt; rem > 0 && !end; rem -= 0.035)
-        tick(Math.min(0.035, rem));
-      const [panX, panZ] = overview ? [0, 0] : camera.speed(now);
+    approach = entry(now);
+    if (session && !end && !approach) session.run(dt, t, simulate);
+    if (!paused && !end && !approach) {
+      if (!session) simulate(dt * rules.speed);
+      const [panX, panZ] =
+        overview || !settings.edge ? [0, 0] : camera.speed(now);
       let dx = panX + (keys.ArrowRight || 0) - (keys.ArrowLeft || 0),
         dz = panZ + (keys.ArrowDown || 0) - (keys.ArrowUp || 0);
       const velocity =
@@ -2510,7 +2967,7 @@ function run(region, players, terrain, sound) {
           const distance = Math.hypot(u.pos.x - cx, u.pos.z - cz);
           const loud = Math.max(0, 1 - distance / (zoom * 0.6));
           const id = air(u.k)
-            ? [1, 25].includes(u.k)
+            ? [1, 25, 43].includes(u.k)
               ? "rotor"
               : "whirr"
             : naval(u.k)
@@ -2530,10 +2987,7 @@ function run(region, players, terrain, sound) {
       u.mount.position.y =
         naval(u.k) || u.k === 18 ? 0 : elev(u.pos.x, u.pos.z);
       u.mount.visible =
-        (!waterways || zoom < 390) &&
-        u.g.visible &&
-        Math.hypot(u.pos.x - cx, u.pos.z - cz) <
-          Math.max(zoom, (zoom * H) / W) * 1.42 + 12;
+        (!waterways || zoom < 390) && u.g.visible && inView(u.pos);
     }
     if (waterways)
       for (const a of civic.all) a.group.visible = a.known && zoom < 340;
@@ -2543,11 +2997,18 @@ function run(region, players, terrain, sound) {
         zoom < 340 &&
         Math.hypot(n.pos.x - cx, n.pos.z - cz) < zoom * 1.7 + 18;
     displayGhost();
+    animation.draw(t);
     fx.draw();
     R.render(S, C);
     draw();
     requestAnimationFrame(frame);
   }
-  el("menu").style.display = "none";
-  requestAnimationFrame(frame);
+  // Warm up the scene under the loading screen. Shader compilation should
+  // not use up the cinematic or the commander's starting time.
+  frame(last);
+  entry = duel
+    ? () => 0
+    : arrival($, settings, sound, config, players[0], teams[0], mission?.goal);
+  if (!duel) speak([], "open", 0);
+  el("menu").hidden = true;
 }

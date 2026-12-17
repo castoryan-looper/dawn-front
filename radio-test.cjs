@@ -14,6 +14,7 @@ async function run() {
     bundle: true,
     define: {
       __AUDIO__: JSON.stringify({
+        command: fs.readFileSync("audio/command.wav").toString("base64"),
         radio: fs.readFileSync("audio/radio.wav").toString("base64"),
       }),
     },
@@ -26,7 +27,7 @@ async function run() {
     const page = await browser.newPage();
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     const report = await page.evaluate(
-      async ({ texts, regions }) => {
+      async ({ texts, regions, more }) => {
         const check = (v, msg) => {
           if (!v) throw new Error(msg);
         };
@@ -39,7 +40,9 @@ async function run() {
         };
         const sound = radioTest.createAudio();
         const { troops, vehicles, fleet, flight } = radioTest.sections;
-        const kinds = [...troops, ...vehicles, ...fleet, ...flight, 32];
+        const kinds = [...troops, ...vehicles, ...fleet, ...flight, 32].filter(
+          (k) => k <= 32,
+        );
         const unique = new Set();
         for (const k of kinds) {
           for (let i = 0; i < 3; i++) {
@@ -72,6 +75,42 @@ async function run() {
           }
         }
         check(unique.size === kinds.length * 3, "duplicate lines");
+        let extra = 0;
+        for (const [action, units] of Object.entries(more))
+          for (const [id, lines] of Object.entries(units)) {
+            for (const [text, at, len] of lines) {
+              const [kind, caption] = sound.acknowledge(
+                id === "all" ? [] : [{ k: +id }],
+                action,
+              );
+              for (let i = 0; i < 200 && !heard.length; i++)
+                await new Promise((r) => setTimeout(r, 5));
+              check(
+                heard.length === 1 &&
+                  caption === text &&
+                  kind === (id === "all" ? -1 : +id),
+                "command " + text,
+              );
+              const [clip, offset, length] = heard.shift();
+              check(
+                offset === at &&
+                  length === len &&
+                  at + len <= clip.duration + 0.001,
+                "clip bounds " + text,
+              );
+              const samples = clip
+                .getChannelData(0)
+                .subarray(
+                  Math.round(at * clip.sampleRate),
+                  Math.round((at + len) * clip.sampleRate),
+                );
+              check(
+                samples.some((v) => Math.abs(v) > 0.1),
+                "silent " + text,
+              );
+              extra++;
+            }
+          }
         const mixed = [{ k: 0 }, { k: 14 }, { k: 0 }, { k: 1 }];
         const turns = new Set();
         for (let i = 0; i < 3; i++)
@@ -85,13 +124,14 @@ async function run() {
           "mute and captions",
         );
         return {
-          kinds: kinds.length,
-          clips: unique.size,
+          kinds: Object.keys(more.select).length,
+          clips: unique.size + extra,
           rotation: turns.size,
           mute: true,
         };
       },
       {
+        more: require("./audio/command.json"),
         texts: require("./audio/replies.json"),
         regions: require("./audio/offsets.json"),
       },

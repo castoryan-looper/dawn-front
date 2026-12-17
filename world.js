@@ -36,7 +36,7 @@ export function water(scene, X, Z, coast) {
   return (t) => (sea.material.uniforms.time.value = t);
 }
 // Two masks: the persistent exploration record and the live sight cones.
-export function sight(X, Z, allied) {
+export function sight(X, Z, allied, explored = false) {
   const size = X > 300 ? 2048 : X > 80 ? 1280 : 640,
     center = size / 2,
     scale = X > 300 ? 0.44 : X > 80 ? 2 : 4,
@@ -49,7 +49,7 @@ export function sight(X, Z, allied) {
   const memory = layer(),
     mask = layer();
   memory.fillStyle = "#050b11";
-  memory.fillRect(0, 0, size, size);
+  if (!explored) memory.fillRect(0, 0, size, size);
   let eyes = [],
     last = -1;
   function radius(k) {
@@ -77,7 +77,8 @@ export function sight(X, Z, allied) {
   }
   function update(units, t) {
     eyes = units.filter((u) => u.h > 0 && allied(0, u.s));
-    for (let u of units) u.g.visible = allied(0, u.s) || visible(u.pos);
+    for (let u of units)
+      u.g.visible = !u.inside && (allied(0, u.s) || visible(u.pos));
     if (t >= last && t - last < 0.066) return;
     last = t;
     memory.globalCompositeOperation = "destination-out";

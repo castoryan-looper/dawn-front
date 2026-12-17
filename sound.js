@@ -1,8 +1,23 @@
 import replies from "./audio/replies.json";
+import speech from "./audio/command.json";
 import offsets from "./audio/offsets.json";
 import { calls, strikes, assist, hitSounds, foleyBank } from "./voices.js";
 // Effects are mixed locally. The samples are embedded by build.cjs.
 const library = __AUDIO__;
+// Share mechanical sounds. Each advanced crew has its own voice lines.
+const crew = {
+  33: 5,
+  34: 4,
+  35: 4,
+  36: 24,
+  37: 24,
+  38: 22,
+  39: 22,
+  40: 1,
+  41: 14,
+  42: 14,
+  43: 4,
+};
 export function createAudio() {
   const audio = new AudioContext();
   let master = audio.createGain(),
@@ -14,14 +29,30 @@ export function createAudio() {
   compressor.attack.value = 0.004;
   compressor.release.value = 0.19;
   master.connect(compressor).connect(audio.destination);
+  const battleBus = audio.createGain(),
+    radioBus = audio.createGain();
+  const warmth = audio.createBiquadFilter(),
+    rolloff = audio.createBiquadFilter(),
+    duck = audio.createGain();
+  warmth.type = "highshelf";
+  warmth.frequency.value = 1750;
+  warmth.gain.value = -7;
+  rolloff.type = "lowpass";
+  rolloff.frequency.value = 6600;
+  rolloff.Q.value = 0.5;
+  battleBus.connect(warmth).connect(rolloff).connect(duck).connect(master);
+  radioBus.connect(master);
+  let volume = 0.67;
   const bank = {};
   foleyBank(audio, bank);
-  let speechReady,
+  let commandReady,
+    speechReady,
     request = 0;
   for (let [name, data] of Object.entries(library)) {
     let buffer = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     const decoded = audio.decodeAudioData(buffer.buffer);
     if (name === "radio") speechReady = decoded.catch(() => null);
+    else if (name === "command") commandReady = decoded.catch(() => null);
     else decoded.then((b) => (bank[name] = b));
   }
   // Short metal rattles, low impacts, UI relays and a diffuse outdoor tail.
@@ -43,11 +74,12 @@ export function createAudio() {
       phase += (Math.PI * 2 * (40 + 99 * Math.exp(-24 * t))) / 32000;
       let body =
         (low + slow * 1.4) * 1.75 + Math.sin(phase) * Math.exp(-13 * t) * 0.43;
-      let snap = (noise - mid) * 0.52 * Math.exp(-95 * t);
+      let snap = (noise - mid) * 0.22 * Math.exp(-95 * t);
       if (kind === 0) v[i] = (body + mid * 0.48 + snap) * Math.exp(-5 * p);
       if (kind === 1)
         v[i] =
-          (snap + mid * 0.66 + Math.sin(2542 * t) * 0.11) * Math.exp(-8 * p);
+          (low * 1.1 + mid * 0.27 + Math.sin(1270 * t) * 0.13) *
+          Math.exp(-8 * p);
       if (kind === 2)
         v[i] =
           ((slow * 2.7 + low + 0.17 * mid) * (1 + 0.35 * Math.sin(t * 27)) +
@@ -82,7 +114,7 @@ export function createAudio() {
   }
   gain.gain.value = 0;
   motor.loop = true;
-  motor.connect(gain).connect(master);
+  motor.connect(gain).connect(battleBus);
   motor.start();
   let previous = 0;
   let muted = false,
@@ -100,7 +132,7 @@ export function createAudio() {
     let filter = audio.createBiquadFilter();
     filter.frequency.value = cutoff;
     filter.Q.value = 0.35;
-    src.connect(filter).connect(pos).connect(vol).connect(master);
+    src.connect(filter).connect(pos).connect(vol).connect(battleBus);
     voices++;
     src.onended = () => voices--;
     src.start(audio.currentTime + delay);
@@ -115,64 +147,94 @@ export function createAudio() {
     return true;
   }
   return {
-    acknowledge(group) {
-      const kinds = [...new Set(group.map((u) => u.k))].filter(
-        (k) => replies[k],
+    mix(values) {
+      volume = values.master * 0.008375;
+      master.gain.setTargetAtTime(muted ? 0 : volume, audio.currentTime, 0.014);
+      battleBus.gain.setTargetAtTime(
+        values.effects / 100,
+        audio.currentTime,
+        0.014,
       );
-      if (!kinds.length) return;
-      // Formation order changes as units move. Keep the speaker rotation stable.
+      radioBus.gain.setTargetAtTime(
+        values.radio / 100,
+        audio.currentTime,
+        0.014,
+      );
+    },
+    acknowledge(group, action = "move") {
+      const kinds = [...new Set(group.map((u) => u.k))].filter(
+        (k) => speech[action]?.[k] || (action === "move" && replies[k]),
+      );
+      const global = speech[action]?.all;
+      if (!kinds.length && !global) return;
       kinds.sort((a, b) => a - b);
-      const kind = kinds.length === 1 ? kinds[0] : kinds[turn++ % kinds.length];
-      const row = replies[kind],
-        index = ((previousLine.get(kind) ?? -1) + 1) % 3;
-      previousLine.set(kind, index);
-      const serial = ++request;
-      if (!muted && speechReady)
-        speechReady.then((clip) => {
-          // A quick order at startup can arrive before decoding has finished.
+      const kind = global
+        ? (group[0]?.k ?? -1)
+        : kinds.length === 1
+          ? kinds[0]
+          : kinds[turn++ % kinds.length];
+      const clips = global || speech[action]?.[kind],
+        key = action + "-" + (global ? "all" : kind);
+      const index = ((previousLine.get(key) ?? -1) + 1) % (clips?.length ?? 3);
+      previousLine.set(key, index);
+      const [text, offset, seconds] = clips
+        ? clips[index]
+        : [replies[kind][2 + index], ...offsets[kind][index]];
+      const rate = clips ? 1 : Math.min(1.08, replies[kind][1] * 1.045);
+      const serial = ++request,
+        ready = clips ? commandReady : speechReady;
+      if (!muted && ready)
+        ready.then((clip) => {
           if (!clip || muted || serial !== request) return;
-          const [offset, seconds] = offsets[kind][index];
           const now = audio.currentTime;
           if (transmission) {
-            transmission.level.gain.setTargetAtTime(0, now, 0.006);
-            transmission.source.stop(now + 0.03);
+            transmission.level.gain.setTargetAtTime(0, now, 0.009);
+            transmission.source.stop(now + 0.036);
           }
           const source = audio.createBufferSource(),
             level = audio.createGain();
           source.buffer = clip;
-          source.playbackRate.value = row[1] * 1.16;
-          level.gain.value = 0.91;
-          source.connect(level).connect(master);
-          source.start(now + 0.04, offset, seconds);
+          source.playbackRate.value = rate;
+          level.gain.value = clips ? 0.97 : 1;
+          source.connect(level).connect(radioBus);
+          const dip = duck.gain;
+          dip.cancelScheduledValues(now);
+          dip.setTargetAtTime(
+            radioBus.gain.value > 0.001 ? 0.46 : 1,
+            now,
+            0.026,
+          );
+          dip.setTargetAtTime(1, now + seconds / rate, 0.17);
+          source.start(now + 0.028, offset, seconds);
           transmission = { source, level };
           source.onended = () => {
             if (transmission?.source === source) transmission = null;
           };
         });
-      return [kind, row[2 + index]];
+      return [kind, text, seconds / rate];
     },
     call(k, action) {
-      const [start, end, pitch] = calls[k] || ["radio", "click", 1];
-      const r = pitch * (0.97 + Math.random() * 0.06);
+      const [start, end, pitch] = calls[crew[k] ?? k] || ["radio", "click", 1];
+      const r = Math.min(1.04, pitch * (0.84 + Math.random() * 0.04));
       if (action === "pay") {
         play("gravel", 0.27, 1.28);
-        play("chime", 0.29, 0.76, 0, 0.09);
-        play("chime", 0.19, 1.15, 0, 0.144);
+        play("chime", 0.14, 0.55, 0, 0.09);
+        play("chime", 0.11, 0.72, 0, 0.144);
         return;
       }
       play(
         action === "order" ? end : start,
-        0.49,
+        0.245,
         action === "order" ? r * 0.85 : r,
       );
       play(
         action === "order" ? start : end,
-        0.33,
+        0.155,
         r * 1.07,
         0,
         action === "order" ? 0.048 : 0.081,
       );
-      if (action === "skill") play("chime", 0.32, 1.4 * r, 0, 0.14);
+      if (action === "skill") play("chime", 0.15, 0.71 * r, 0, 0.14);
     },
     engine(level, motion) {
       for (const [key, amount] of Object.entries(motion)) {
@@ -216,12 +278,12 @@ export function createAudio() {
         transmission?.source.stop();
         transmission = null;
       }
-      master.gain.setTargetAtTime(muted ? 0 : 0.67, audio.currentTime, 0.014);
+      master.gain.setTargetAtTime(muted ? 0 : volume, audio.currentTime, 0.014);
       return muted;
     },
     ui(pitch = 540) {
-      play("click", 0.29, 0.5 + pitch / 1150);
-      if (pitch > 750) play("click", 0.15, 1.5, 0, 0.074);
+      play("click", 0.19, 0.48 + pitch / 2400);
+      if (pitch > 750) play("clamp", 0.11, 0.73, 0, 0.074);
     },
     event(type, position, camera, scale = 1, k = 0) {
       let screen = position.clone().project(camera),
@@ -236,10 +298,12 @@ export function createAudio() {
         destroy: 0.11,
         support: 0.66,
         load: 0.54,
+        foundation: 0.26,
+        latch: 0.24,
       }[type];
       if (!admit(type + "-" + k + "-" + Math.round(pan), delay)) return;
       let rate = 0.91 + Math.random() * 0.16,
-        cutoff = 17000 / (1 + 2 * distance * distance);
+        cutoff = 8600 / (1 + 2 * distance * distance);
       const snd = (id, g, r, d = 0) =>
         play(id, g * volume, r * rate, pan, d, cutoff);
       if (type === "destroy") {
@@ -252,15 +316,25 @@ export function createAudio() {
         snd(hitSounds[k], 0.37, 0.92, 0.018);
       }
       if (type === "support") snd(assist[k], 0.41, 0.97);
+      if (type === "foundation") {
+        snd("deep", 0.45, 0.83);
+        snd("whirr", 0.37, 0.62, 0.04);
+        snd("hiss", 0.28, 0.72, 0.21);
+      }
+      if (type === "latch") {
+        snd("clamp", 0.53, 0.82);
+        snd("metal", 0.32, 1.11, 0.075);
+      }
       if (type === "load") {
         snd("gravel", 0.63, 0.73);
-        snd(k === 2 ? "chime" : "metal", 0.27, 1.56, 0.12);
+        snd(k === 2 ? "chime" : "metal", 0.15, 0.83, 0.12);
       }
       if (type === "shot") {
-        const [family, pitch, body, bodyRate, accent, g] = strikes[k];
-        snd(family + Math.floor(Math.random() * 3), g * 0.87, pitch);
+        const [family, pitch, body, bodyRate, accent, g] =
+          strikes[crew[k] ?? k];
+        snd(family + Math.floor(Math.random() * 3), g * 0.68, pitch * 0.94);
         snd(body, g * 0.63, bodyRate, 0.008);
-        snd(accent, g * 0.35, 1.1, k === 6 ? 0.166 : 0.047);
+        snd(accent, g * 0.19, 0.92, k === 6 ? 0.166 : 0.047);
         if (g > 0.72) snd("tail", 0.47, 0.89, 0.03);
       }
     },

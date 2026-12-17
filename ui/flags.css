@@ -1,0 +1,63 @@
+.flag[data-flag="cn"] {
+  background-image: url("flags/cn.svg");
+}
+.flag[data-flag="us"] {
+  background-image: url("flags/us.svg");
+}
+.flag[data-flag="ru"] {
+  background-image: url("flags/ru.svg");
+}
+.flag[data-flag="kp"] {
+  background-image: url("flags/kp.svg");
+}
+.flag[data-flag="in"] {
+  background-image: url("flags/in.svg");
+}
+.flag[data-flag="gb"] {
+  background-image: url("flags/gb.svg");
+}
+.flag[data-flag="fr"] {
+  background-image: url("flags/fr.svg");
+}
+.flag[data-flag="de"] {
+  background-image: url("flags/de.svg");
+}
+.flag[data-flag="il"] {
+  background-image: url("flags/il.svg");
+}
+.flag[data-flag="ir"] {
+  background-image: url("flags/ir.svg");
+}
+.flag[data-flag="sa"] {
+  background-image: url("flags/sa.svg");
+}
+.flag[data-flag="ae"] {
+  background-image: url("flags/ae.svg");
+}
+.flag[data-flag="br"] {
+  background-image: url("flags/br.svg");
+}
+.flag[data-flag="ar"] {
+  background-image: url("flags/ar.svg");
+}
+.flag[data-flag="jp"] {
+  background-image: url("flags/jp.svg");
+}
+.flag[data-flag="kr"] {
+  background-image: url("flags/kr.svg");
+}
+.flag[data-flag="tr"] {
+  background-image: url("flags/tr.svg");
+}
+.flag[data-flag="pk"] {
+  background-image: url("flags/pk.svg");
+}
+.flag[data-flag="au"] {
+  background-image: url("flags/au.svg");
+}
+.flag[data-flag="eg"] {
+  background-image: url("flags/eg.svg");
+}
+.flag[data-flag="za"] {
+  background-image: url("flags/za.svg");
+}

@@ -57,7 +57,8 @@ export function layoutEditor(el, source, add) {
             hospital: "#a0db9a",
             airfield: "#67c6fd",
           }[v[0]];
-          ctx.strokeStyle = "#0e2730";
+          ctx.strokeStyle =
+            i === 0 && draft.theater?.landmark ? "#ffcb5b" : "#0e2730";
           ctx.rect(x - 7, y - 7, 14, 14);
         } else if (k === "groves") {
           ctx.fillStyle = "#233e27";
@@ -116,11 +117,17 @@ export function layoutEditor(el, source, add) {
   }
   function remember() {
     if (history.length > 79) history.shift();
-    history.push([mode, structuredClone(draft[mode]), mineral]);
+    history.push([
+      mode,
+      structuredClone(draft[mode]),
+      mineral,
+      draft.theater?.landmark,
+    ]);
   }
   function undo() {
     if (!history.length) return;
-    const [k, prev, oldType] = history.pop();
+    const [k, prev, oldType, landmark] = history.pop();
+    if (draft.theater) draft.theater.landmark = landmark;
     mineral = oldType;
     draft[k] = prev;
     mode = k;
@@ -165,6 +172,8 @@ export function layoutEditor(el, source, add) {
     if (e.button === 2) {
       if (i < 0) return;
       remember();
+      if (mode === "facilities" && i === 0 && draft.theater)
+        draft.theater.landmark = "";
       draft[mode].splice(i, 1);
       draw();
       check();
@@ -180,6 +189,13 @@ export function layoutEditor(el, source, add) {
     }
     remember();
     drag = { i: i < 0 ? draft[mode].length : i, id: e.pointerId };
+    if (
+      draft.theater &&
+      mode === "facilities" &&
+      i === 0 &&
+      draft.facilities[0][0] !== mineral
+    )
+      draft.theater.landmark = "";
     canvas.setPointerCapture(e.pointerId);
     draft[mode][drag.i] =
       mode === "facilities"

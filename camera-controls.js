@@ -103,5 +103,5 @@ export function cameraControls(
       "-resize"
     );
   }
-  return { speed, cursor, reset, dragging: () => !!drag || mini !== null };
+  return { speed, cursor, reset: stop, dragging: () => !!drag || mini !== null };
 }

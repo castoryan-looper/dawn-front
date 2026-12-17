@@ -1,0 +1,540 @@
+/* A title screen over the existing artwork. Keep the walker clear on the right. */
+#menu:has(#mainHub:not([hidden]))::after {
+  background:
+    linear-gradient(
+      90deg,
+      #090b09f7,
+      #0e120fcb 26%,
+      #16181254 46%,
+      transparent 72%
+    ),
+    linear-gradient(0deg, #0b0e0af0, transparent 32%);
+}
+#mainHub {
+  margin: auto 0 auto 2vw;
+  width: max-content;
+  padding: 2vh 0;
+}
+.hubTitle {
+  font-size: clamp(72px, min(10vw, 15.5vh), 174px);
+  filter: drop-shadow(0 7px 5px #080900aa);
+}
+#frontModes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(4px, 1vh, 18px);
+  margin: clamp(32px, 7.2vh, 96px) 0 0 8px;
+}
+#frontModes button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 19px;
+  width: clamp(358px, 29vw, 570px);
+  height: clamp(55px, 8.05vh, 96px);
+  padding: 0 28px;
+  border: 0;
+  border-left: 3px solid #eff1d859;
+  font: clamp(25px, 3.75vh, 46px) / 1 var(--display);
+  background: linear-gradient(90deg, #151813d1, #2121178a 70%, transparent);
+  letter-spacing: 0.04em;
+  transition:
+    background 0.18s,
+    transform 0.16s,
+    color 0.16s;
+}
+#frontModes button::before {
+  content: none;
+}
+#frontModes small {
+  font: 600 clamp(11px, 1.36vh, 17px) var(--numbers);
+  letter-spacing: 0.16em;
+  color: #c9ccbb;
+  margin-left: auto;
+}
+#frontModes i {
+  display: block;
+  width: 0.87em;
+  height: 0.87em;
+  background: currentColor;
+  mask: var(--modeIcon) center/contain no-repeat;
+  color: #eb9e68;
+}
+#skirmish {
+  --modeIcon: url("icons/swords.svg");
+}
+#campaign {
+  --modeIcon: url("icons/medal.svg");
+}
+#network {
+  --modeIcon: url("icons/radio-tower.svg");
+}
+#hubSettings {
+  --modeIcon: url("icons/settings-2.svg");
+}
+#frontModes:not(:has(:hover, :focus-visible)) #skirmish,
+#frontModes button:is(:hover, :focus-visible) {
+  background:
+    repeating-linear-gradient(119deg, transparent 0 7px, #fce4ae17 7px 11px)
+      right center/49px 100% no-repeat,
+    linear-gradient(96deg, #ff9b54, #ff7021 79%, #ef6722);
+  color: #151611;
+  border-color: #ffda93;
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 95% 100%, 0 100%);
+}
+#frontModes button:is(:hover, :focus-visible) {
+  transform: translateX(9px);
+}
+#frontModes:not(:has(:hover, :focus-visible)) #skirmish :is(small, i),
+#frontModes button:is(:hover, :focus-visible) :is(small, i) {
+  color: #311c0f;
+}
+#mainHub footer {
+  margin: clamp(22px, 4.5vh, 52px) 0 0 8px;
+  display: flex;
+  gap: 23px;
+}
+#mainHub footer button,
+#returnHub {
+  font: 18px var(--display);
+  color: #daddcc;
+  display: flex;
+  gap: 9px;
+  background: transparent;
+  border: 0;
+  padding: 9px 0;
+}
+#mainHub footer button:hover,
+#returnHub:hover {
+  color: var(--amber);
+}
+#mainHub footer button:before {
+  content: "";
+  display: block;
+  width: 19px;
+  height: 19px;
+  background: currentColor;
+  mask: url("icons/book-open.svg") center/contain no-repeat;
+}
+#mainHub footer #hubArsenal:before {
+  mask-image: url("icons/crosshair.svg");
+}
+#returnHub {
+  font-size: 15px;
+  margin-left: auto;
+  white-space: nowrap;
+  padding: 5px 10px;
+  background: #31362ccb;
+}
+#briefing .ribbon #date {
+  margin-left: 0;
+}
+#startup {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  background: #0b0e0b;
+  overflow: hidden;
+  animation: curtain 2.95s ease both;
+}
+#startup:before,
+#startup:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+#startup:before {
+  background:
+    radial-gradient(ellipse at 50% 52%, #3c271278, transparent 51%),
+    repeating-linear-gradient(0deg, #c7cabb07 0 1px, transparent 1px 4px),
+    linear-gradient(#0f120fe6, #0f120fd9),
+    url("../cover.png") center/cover;
+  animation: flare 2.9s both;
+}
+#startup:after {
+  height: 1px;
+  top: 50%;
+  background: linear-gradient(
+    90deg,
+    transparent 4%,
+    #da6c2e 42%,
+    #ffe6b7,
+    #da6c2e 58%,
+    transparent 96%
+  );
+  animation: ignition 1.65s both;
+}
+#skipBoot {
+  position: absolute;
+  right: 3.2vw;
+  bottom: 5.5vh;
+  padding: 7px 17px;
+  background: #10120f82;
+  font-size: 14px;
+}
+.sigil {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  filter: drop-shadow(0 8px 11px #14100bdd);
+  color: var(--signal);
+  animation: ascend 2.79s both;
+}
+.sigil svg {
+  width: clamp(156px, 22vh, 305px);
+  overflow: visible;
+}
+.sigil .sun {
+  animation: rise 1.1s 0.3s both;
+}
+.sigil .wings {
+  animation: align 0.62s 0.24s both;
+}
+.sigil .pulseRings {
+  transform-origin: 120px 84px;
+  animation: orient 2.82s both;
+}
+.sigil strong {
+  font: clamp(58px, 10vh, 125px) / 1.23 var(--display);
+  letter-spacing: 0.07em;
+  color: #f0f3ed;
+  margin-top: 18px;
+  animation: stencil 0.59s 0.76s both;
+}
+.sigil span {
+  font: clamp(18px, 2.7vh, 32px) Stencil;
+  letter-spacing: 0.39em;
+  margin: 8px -0.37em 0 0;
+  animation: stencil 0.66s 1s both;
+}
+#mainHub.entered :is(.hubTitle, nav, footer),
+#skirmishLobby:not([hidden]) {
+  animation: join 0.41s both;
+}
+#mainHub.entered nav {
+  animation-delay: 0.08s;
+}
+#mainHub.entered footer {
+  animation-delay: 0.16s;
+}
+@keyframes join {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+}
+@keyframes orient {
+  from {
+    opacity: 0;
+    transform: rotate(-160deg) scale(1.35);
+  }
+  to {
+    opacity: 0.51;
+    transform: rotate(20deg);
+  }
+}
+@keyframes stencil {
+  from {
+    opacity: 0;
+    letter-spacing: 0.25em;
+    clip-path: inset(0 49%);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 -5%);
+  }
+}
+@keyframes align {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scaleX(0.8);
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(35px);
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ascend {
+  from {
+    transform: scale(0.87);
+  }
+  77% {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.045);
+  }
+}
+@keyframes ignition {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes flare {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes curtain {
+  0%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+#operations,
+#linkRoom {
+  width: min(635px, 95vw);
+  max-height: 92vh;
+  overflow: auto;
+}
+#sorties,
+#linkRoom section {
+  padding: clamp(16px, 3vh, 30px);
+  display: grid;
+  gap: 13px;
+}
+#sorties button {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  text-align: left;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 17px 21px;
+  justify-content: stretch;
+  border-left: 3px solid var(--signal);
+  background: linear-gradient(115deg, #393f32, #191d16);
+  height: auto;
+}
+#sorties button:hover {
+  border-color: var(--amber);
+  background: linear-gradient(103deg, #55331e, #22261e);
+}
+#sorties b {
+  font: 32px Stencil;
+  grid-row: span 2;
+  color: var(--signal);
+}
+#sorties strong,
+#linkRoom h3 {
+  font: 25px var(--display);
+}
+#sorties small,
+#objectives small {
+  font: 14px var(--display);
+  color: var(--amber);
+}
+#sorties span {
+  grid-column: 2/-1;
+  color: #d1d7c8;
+  font: 14px/1.65 var(--numbers);
+  white-space: normal;
+}
+#linkRoom p {
+  font-size: 14px;
+  line-height: 1.67;
+  color: #d1d7c8;
+}
+#linkRoom #peerStatus {
+  color: var(--amber);
+}
+#signalForm,
+.peerRow {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+  grid-template-columns: 1fr 130px;
+}
+#signalForm label {
+  display: grid;
+  gap: 5px;
+}
+#linkRoom textarea {
+  width: 100%;
+  background: #121411;
+  color: var(--text);
+  padding: 8px;
+  resize: vertical;
+  font: 12px Consolas;
+}
+#linkRoom button:not(.close) {
+  padding: 12px 10px;
+  font: 18px var(--display);
+}
+#linkRoom .peerRow {
+  grid-template-columns: 1fr 1fr;
+}
+#linkRoom button.active {
+  color: #161812;
+  background: var(--signal);
+}
+#objectives {
+  margin: 4px 0 9px;
+  padding: 10px;
+  background: #292e23;
+  border-left: 2px solid var(--signal);
+  font-size: 13px;
+}
+#objectives strong {
+  font: 18px var(--display);
+}
+#objectives p {
+  margin: 6px 0;
+}
+.dueling
+  :is(
+    #dispatch,
+    #tech,
+    #build,
+    #production nav,
+    #miners,
+    #expand,
+    #cash,
+    #mute ~ #pause
+  ) {
+  display: none;
+}
+#preferences {
+  max-height: 94vh;
+  overflow: auto;
+}
+#archive #catalog button {
+  min-height: clamp(25px, 3.24vh, 43px);
+  font-size: clamp(11px, 1.48vh, 15px);
+}
+#archive #catalog {
+  gap: 3px;
+}
+@media (max-height: 700px) {
+  #frontModes button {
+    height: 49px;
+  }
+  #frontModes {
+    margin-top: 23px;
+  }
+  #mainHub footer {
+    margin-top: 15px;
+  }
+}
+@media (max-width: 620px) {
+  #mainHub {
+    width: 100%;
+    margin: auto;
+  }
+  #frontModes button {
+    width: 100%;
+    padding: 0 13px;
+    gap: 9px;
+  }
+  #menu .hubTitle {
+    font-size: 16vw;
+  }
+  #sorties button {
+    grid-template-columns: 1fr auto;
+  }
+  #sorties b {
+    display: none;
+  }
+  #sorties span {
+    grid-column: 1/-1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #startup {
+    display: none;
+  }
+  #mainHub *,
+  #skirmishLobby {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#menu[inert] #mainHub {
+  visibility: hidden;
+}
+#production:has(#troops.active) #build button img {
+  height: clamp(27px, 4.1vh, 45px);
+}
+#production:has(#troops.active):has(#objectives:not([hidden]))
+  #build
+  button
+  img {
+  height: clamp(25px, 3.3vh, 34px);
+}
+#detachment button {
+  display: grid;
+  grid-template-columns: 30% auto 24px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 3px 7px;
+  margin: 5px 0;
+  background: #2c3026;
+  gap: 6px;
+}
+#detachment img {
+  width: 100%;
+  mix-blend-mode: lighten;
+}
+#detachment button.active,
+#detachment button:hover:enabled {
+  border-color: var(--signal);
+  background: #4c3823;
+}
+#detachment b {
+  font: 18px Stencil;
+  color: var(--amber);
+}
+#detachment small {
+  display: block;
+  text-align: left;
+  line-height: 1.8;
+  color: #c4cdb7;
+}
+#detachment h3 {
+  font: 18px var(--display);
+  margin: 16px 0 10px;
+  text-align: left;
+}
+
+#bar #evacuate {
+  --icon: url("icons/log-out.svg");
+  min-width: 82px;
+  border-color: #ff9943;
+  background: var(--signal);
+  color: #19180e;
+  font-weight: 600;
+}
+#bar #evacuate::before,
+#bar #evacuate::after {
+  color: inherit;
+}
+#bar #evacuate:hover:enabled {
+  background: #ffa35e;
+}

@@ -1,4 +1,10 @@
+import { refinery, detailBuilding } from "./architecture.js";
+import { specialModel } from "./specialists.js";
 import { loadAsset } from "./blender.js";
+import { building } from "./rules.js";
+import { wheelMotion } from "./wheels.js";
+import { nations } from "./nations.js";
+import { mainTank, fighter, capitalShip } from "./arsenal.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 
@@ -210,7 +216,13 @@ const matrix = new T.Matrix4(),
   vert = new T.Vector3(),
   up = new T.Vector3(),
   color = new T.Color();
-function batch(material) {
+function batch(material, staged = false) {
+  const tiers = staged ? [[], [], [], []] : null;
+  const axles = [];
+  function wheel(x, y, r = y) {
+    const first = xyz.length / 3;
+    return () => axles.push({ x, y, r, first, end: xyz.length / 3 });
+  }
   let xyz = [],
     norm = [],
     uv = [],
@@ -237,8 +249,14 @@ function batch(material) {
         (3 - (tile >> 2) + 0.01 + t.getY(i) * 0.98) * 0.25,
       );
     }
-    if (geo.index) for (let idx of geo.index.array) ids.push(base + idx);
-    else for (let i = 0; i < p.count; i++) ids.push(base + i);
+    // Keep complete pieces together, including their trim and shadow faces.
+    // The finished model is still a single draw call.
+    const bottom = y - h / 2;
+    const out = tiers
+      ? tiers[y + h / 2 < 0.37 ? 0 : bottom < 0.53 ? 1 : bottom < 1.54 ? 2 : 3]
+      : ids;
+    if (geo.index) for (let idx of geo.index.array) out.push(base + idx);
+    else for (let i = 0; i < p.count; i++) out.push(base + i);
   }
   const box = (...a) =>
       add(
@@ -273,12 +291,21 @@ function batch(material) {
       ["uv", uv, 2],
     ])
       geo.setAttribute(id, new T.Float32BufferAttribute(a, count));
-    geo.setIndex(ids);
+    if (tiers) {
+      geo.userData.tiers = tiers.map((tier) => tier.length);
+      geo.setIndex(tiers.flat());
+    } else geo.setIndex(ids);
+    if (axles.length)
+      wheelMotion(geo, axles[0].r, (bind) => {
+        for (const axle of axles)
+          for (let i = axle.first; i < axle.end; i++) bind(i, axle.x, axle.y);
+      });
     let m = new T.Mesh(geo, material);
+    if (tiers) m.name = "structure";
     m.castShadow = m.receiveShadow = true;
     return m;
   }
-  return { box, can, slope, add, mesh };
+  return { box, can, slope, add, mesh, wheel };
 }
 // Body, secondary paint, roof, structural highlights
 const colors = [
@@ -337,24 +364,38 @@ export function makeModels() {
     let key = [f, k, team].join("/");
     if (!cache.has(key)) {
       let g = new T.Group(),
-        base = batch(material),
+        base = batch(material, building(k)),
         cap = batch(material);
-      const blender = loadAsset(f, k, colors[f][0], team, colors[f][1]);
+      const nation = nations[f];
+      if (k >= 38) {
+        const special = specialModel(nation, k, team, () => batch(material));
+        cache.set(key, special);
+        return special.clone();
+      }
+      f = nation.style;
+      const blender = loadAsset(f, k, nation.paint, team, colors[f][1]);
       if (blender) {
         cache.set(key, blender);
         return blender.clone();
       }
-      if (k >= 17 && k <= 22) outpost(base, f, k, team, g, material);
+      if (k === 33) mainTank(base, cap, nation, team);
+      else if (k === 34 || k === 35) fighter(base, nation, k, team);
+      else if (k === 36 || k === 37)
+        capitalShip(base, g, nation, k, team, () => batch(material));
+      else if (k >= 17 && k <= 22) outpost(base, f, k, team, g, material);
       else if (k === 23 || k === 24) vessel(base, f, k, team);
-      else if (k === 3 || (k >= 8 && k <= 13)) facility(base, f, k, team);
+      else if (k === 8) refinery(base, nation, team, g, () => batch(material));
+      else if (k === 3 || (k >= 9 && k <= 13)) facility(base, f, k, team);
       else if (k === 1 || k === 4) airframe(base, f, k, team, g, material);
       else if (k === 32) constructionRig(base, f, team);
       else vehicle(base, cap, f, k, team);
+      if (building(k) && k !== 8) detailBuilding(base, nation, k, team);
       g.add(base.mesh());
-      if ([0, 5, 6, 7].includes(k)) {
+      if ([0, 5, 6, 7, 33].includes(k)) {
         let top = cap.mesh();
         top.name = "upper";
-        top.position.y = k === 5 ? 0.84 : k === 7 ? 0.69 : 0.81;
+        top.position.y =
+          k === 33 ? 0.92 : k === 5 ? 0.84 : k === 7 ? 0.69 : 0.81;
         g.add(top);
       }
       cache.set(key, g);
@@ -362,7 +403,13 @@ export function makeModels() {
     return cache.get(key).clone();
   };
 }
-function vehicle({ box: B, can: C, slope: P }, cap, f, k, team) {
+function vehicle(
+  { box: B, can: C, slope: P, wheel: beginWheel },
+  cap,
+  f,
+  k,
+  team,
+) {
   let [a, b, roof, l] = colors[f];
   const heavy = k === 5,
     small = k === 7,
@@ -398,6 +445,7 @@ function vehicle({ box: B, can: C, slope: P }, cap, f, k, team) {
         r = small ? 0.27 : n >= 4 ? 0.293 : 0.34;
       for (let i = 0; i < n; i++) {
         let X = (i / (n - 1) - 0.5) * (L - 0.65);
+        const finish = beginWheel(X, r);
         C(X, r, j * (z - 0.01), r, 0.245, black, RUBBER, angle);
         for (let q = 0; q < 14; q++) {
           const a = (q * Math.PI) / 7;
@@ -430,6 +478,7 @@ function vehicle({ box: B, can: C, slope: P }, cap, f, k, team) {
             theta,
           );
         }
+        finish();
         for (let m of [-1, 1])
           B(
             X + m * r * 0.79,
@@ -446,8 +495,19 @@ function vehicle({ box: B, can: C, slope: P }, cap, f, k, team) {
     } else {
       B(0, 0.305, z * j, L * 0.93, 0.51, 0.33, black, RUBBER);
       for (let i = -3; i <= 3; i++) {
+        const finish = beginWheel(i * L * 0.128, 0.266, 0.226);
         C(i * L * 0.128, 0.266, j * (z + 0.15), 0.226, 0.046, iron, 0, angle);
         C(i * L * 0.128, 0.266, j * (z + 0.18), 0.147, 0.024, b, PLATE, angle);
+        B(
+          i * L * 0.128 + 0.083,
+          0.266,
+          j * (z + 0.195),
+          0.061,
+          0.041,
+          0.014,
+          iron,
+        );
+        finish();
       }
       for (let i = -7; i <= 7; i++)
         B(i * L * 0.062, 0.09, j * z, 0.073, 0.13, 0.37, 0x363632);
@@ -1318,51 +1378,6 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
       fan(1.91, 1.02, 0.15 + i * 0.86, 0.64);
     }
     B(1.96, 0.22, 2.42, 1.69, 0.09, 0.27, white, HAZARD);
-  } else if (k === 8) {
-    let h = shed(-1.13, 0.16, -0.2, 1.08, 1.59 * H, 2.72);
-    for (let j of signs) {
-      tank(
-        0.59,
-        j * 0.83,
-        0.707,
-        1.76 * H + (j === 1 ? 0 : 0.37),
-        j === 1 ? light : paint,
-      );
-      B(-0.53, 1.34, j * 0.8, 0.89, 0.135, 0.153, amber);
-    }
-    for (let j = 0; j < 3; j++) {
-      const x = 1.496 + j * 0.144;
-      add(
-        cylGeo,
-        x,
-        0.4 + j * 0.145,
-        0,
-        0.061,
-        2.78,
-        0.061,
-        j === 1 ? rust : galvanized,
-        0,
-        0,
-        0,
-        Math.PI / 2,
-      );
-      for (let i = -2; i <= 2; i++)
-        B(x, 0.4 + j * 0.145, i * 0.585, 0.156, 0.149, 0.052, iron);
-      for (const side of signs)
-        C(
-          x,
-          0.282 + j * 0.067,
-          side * 1.389,
-          0.061,
-          0.29 + j * 0.144,
-          galvanized,
-        );
-    }
-    B(0.36, 0.49, 1.77, 2.69, 0.65, 0.21, iron, VENT);
-    for (let i = 0; i < 7; i++)
-      B(-0.76 + i * 0.381, 0.99, 1.77, 0.034, 0.44, 0.034, amber);
-    for (let j of signs) B(0.39, 1 + j * 0.14, 1.77, 2.49, 0.033, 0.033, amber);
-    if (f !== 4) fan(-1.12, h + 0.06, 0.13, 0.81);
   } else if (k === 9 || k === 13) {
     let y = shed(-0.21, 0.18, -0.37, 3.02, 1.62 * H, 2.46);
     B(-0.18, 0.83, 0.89, 2.4, 1.28, 0.17, iron);
@@ -1694,7 +1709,7 @@ function outpost({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
   }
 }
 
-function constructionRig({ box: B, can: C, slope: P }, f, team) {
+function constructionRig({ box: B, can: C, slope: P, wheel }, f, team) {
   const [paint, trim, roof, light] = colors[f];
   B(-0.1, 0.59, 0, 4.5, 0.28, 1.79, iron, PLATE);
   B(-0.69, 1.22, 0, 3.03, 1.07, 1.71, paint, SIDING);
@@ -1707,9 +1722,25 @@ function constructionRig({ box: B, can: C, slope: P }, f, team) {
   B(-0.87, 1.95, 0, 2.69, 0.227, 1.24, paint, DECK);
   for (let j of signs) {
     for (let x of [-1.81, -0.99, 0.55, 1.74]) {
+      const finish = wheel(x, 0.416, 0.412);
       C(x, 0.416, j * 0.887, 0.412, 0.311, black, RUBBER, Math.PI / 2);
       C(x, 0.416, j * 1.051, 0.236, 0.048, iron, PLATE, Math.PI / 2);
       C(x, 0.416, j * 1.083, 0.097, 0.074, alum, PLATE, Math.PI / 2);
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        B(
+          x + 0.4 * Math.cos(a),
+          0.416 + 0.4 * Math.sin(a),
+          j * 0.887,
+          0.036,
+          0.089,
+          0.32,
+          black,
+          RUBBER,
+          a,
+        );
+      }
+      finish();
     }
     B(-0.68, 1.432, j * 0.87, 3, 0.143, 0.067, team);
     B(-0.764, 1.007, j * 0.89, 1.46, 0.37, 0.088, trim, VENT);

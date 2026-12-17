@@ -1,5 +1,9 @@
 import * as T from "three";
 
+const cellCapacity = 100;
+const restSeconds = 4;
+const growingCells = 5;
+
 // One instanced mesh per patch. Each cell has its own ore balance and shrinks as it is harvested.
 function depositGeometry(diamond) {
   const verts = [],
@@ -94,6 +98,8 @@ function depositGeometry(diamond) {
   return g;
 }
 export function oreFields({
+  explored = false,
+  oreRate = 1,
   scene,
   config,
   coast,
@@ -116,7 +122,7 @@ export function oreFields({
   const fields = [];
   for (let [index, [x, z, type]] of config.mines.entries()) {
     const diamond = type === "diamond";
-    const radius = (big ? 6.9 : 4.92) * (diamond ? 0.85 : 1);
+    const radius = (big ? 7.85 : 5.55) * (diamond ? 0.88 : 1);
     let seed = (config.seed + index * 173 + 1) % 2147483647;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const cells = [],
@@ -141,6 +147,7 @@ export function oreFields({
           Math.abs(b) >= config.size[1] / 2 - 1 ||
           (waterways
             ? waterways.depth(a, b) < 1.6 ||
+              waterways.cliff(a, b) ||
               waterways.bridges.some((h) => {
                 const side = Math.abs(h.vertical ? a - h.x : b - h.z),
                   along = Math.abs(h.vertical ? b - h.z : a - h.x) - h.half;
@@ -167,7 +174,7 @@ export function oreFields({
         cells.push({
           pos: p,
           y: elev(a, b),
-          stock: 50,
+          stock: cellCapacity,
           last: -1,
           angle: rand() * 6.28,
           size: 0.8 + 0.42 * rand(),
@@ -183,24 +190,75 @@ export function oreFields({
     mesh.position.set(x, 0, z);
     scene.add(mesh);
     const dummy = new T.Object3D();
+    // Only mined cells need timers. The oldest undisturbed ones grow first.
+    const recovering = new Set();
+    const perSecond = (diamond ? 1 : 2) * oreRate;
     const field = {
       pos: V(x, z),
       cells,
       mesh,
-      known: false,
+      known: explored,
       resource: diamond ? "钻石矿" : "金矿",
       rate: diamond ? 2 : 1,
       color: diamond ? "#7cecff" : "#ffd263",
-      stock: cells.length * 50,
-      capacity: cells.length * 50,
+      stock: cells.length * cellCapacity,
+      capacity: cells.length * cellCapacity,
+      growth: 0,
+      nextGrowth: 0,
+      growing: [],
+      harvest(c, amount, now) {
+        const taken = Math.min(c.stock, amount);
+        if (!(taken > 0)) return 0;
+        c.stock -= taken;
+        this.stock -= taken;
+        if (this.stock < 1e-8) this.stock = 0;
+        this.dirty = true;
+        if (oreRate && c.stock < cellCapacity) {
+          c.recoverAt = now + restSeconds;
+          recovering.delete(c);
+          recovering.add(c);
+        }
+        return taken;
+      },
+      regenerate(now, dt) {
+        this.growth = this.nextGrowth = this.growing.length = 0;
+        if (!recovering.size || this.stock >= this.capacity) return;
+        for (const c of recovering) {
+          if (this.growing.length === growingCells) break;
+          // The queue is ordered by the last time a truck actually took ore.
+          if (c.recoverAt >= now) {
+            if (!this.growing.length) this.nextGrowth = c.recoverAt;
+            break;
+          }
+          const remaining = Math.min(
+            cellCapacity - c.stock,
+            this.capacity - this.stock,
+          );
+          const step = perSecond * Math.min(dt, now - c.recoverAt);
+          const added = step + 1e-8 >= remaining ? remaining : step;
+          c.stock = Math.min(cellCapacity, c.stock + added);
+          this.stock = Math.min(this.capacity, this.stock + added);
+          this.dirty = true;
+          this.growing.push(c);
+          if (c.stock >= cellCapacity - 1e-8) {
+            c.stock = cellCapacity;
+            recovering.delete(c);
+          }
+          if (this.stock >= this.capacity) break;
+        }
+        if (Math.abs(this.capacity - this.stock) < 1e-8)
+          this.stock = this.capacity;
+        this.growth = this.growing.length * perSecond;
+      },
       distance(p) {
         if (this.pos.distanceTo(p) > radius * 1.5 + 10) return Infinity;
         return nearestCell(this, p).pos.distanceTo(p);
       },
       replenish(amount) {
         for (const c of cells.slice().sort((a, b) => a.stock - b.stock)) {
-          const add = Math.max(0, Math.min(amount, 50 - c.stock));
+          const add = Math.max(0, Math.min(amount, cellCapacity - c.stock));
           c.stock += add;
+          if (c.stock >= cellCapacity) recovering.delete(c);
           this.stock += add;
           amount -= add;
           if (amount <= 0) break;
@@ -213,20 +271,25 @@ export function oreFields({
         this.dirty = true;
       },
       update() {
+        let changed = false;
         for (let i = 0; i < cells.length; i++) {
           const c = cells[i],
             level =
-              c.stock < 0.001 ? 0 : Math.min(1, Math.ceil(c.stock / 10) / 5);
+              c.stock < 0.001
+                ? 0
+                : Math.min(1, Math.ceil(c.stock) / cellCapacity);
           if (level === c.last) continue;
+          changed = true;
           c.last = level;
           dummy.position.set(c.pos.x - x, c.y, c.pos.z - z);
           dummy.rotation.y = c.angle;
-          const size = level ? c.size * (0.5 + 0.5 * level) : 0;
-          dummy.scale.set(size, size * level * 0.72, size);
+          const scale = Math.sqrt(level);
+          const size = level ? c.size * (0.35 + 0.65 * scale) : 0;
+          dummy.scale.set(size, size * (0.22 + 0.5 * scale), size);
           dummy.updateMatrix();
           mesh.setMatrixAt(i, dummy.matrix);
         }
-        mesh.instanceMatrix.needsUpdate = true;
+        if (changed) mesh.instanceMatrix.needsUpdate = true;
         this.dirty = false;
       },
     };
@@ -234,6 +297,49 @@ export function oreFields({
     fields.push(field);
   }
   return fields;
+}
+export function drawOreLabel(ctx, n, x, y, t) {
+  const status = n.growth
+    ? "+" + n.growth + "/秒"
+    : n.nextGrowth > t
+      ? Math.ceil(n.nextGrowth - t) + "秒后再生"
+      : "";
+  const w = status ? 168 : 104;
+  const left = Math.round(x - w / 2),
+    top = Math.round(y) - 16;
+  ctx.save();
+  ctx.fillStyle = "#171813e8";
+  ctx.beginPath();
+  ctx.roundRect(left, top, w, 24, 4);
+  ctx.fill();
+  ctx.fillStyle = "#445059";
+  ctx.fillRect(left + 5, top + 20, w - 10, 2);
+  ctx.fillStyle = n.color;
+  ctx.fillRect(
+    left + 5,
+    top + 20,
+    (w - 10) * Math.min(1, n.stock / n.capacity),
+    2,
+  );
+  ctx.font = "bold 12px Microsoft YaHei";
+  ctx.textAlign = "left";
+  ctx.fillText("◆ " + n.resource, left + 6, top + 15);
+  ctx.textAlign = "right";
+  ctx.fillStyle = n.boost > t ? "#b1efaf" : "#f0f6fa";
+  ctx.fillText(
+    Math.floor(n.stock + 1e-6) + (n.boost > t ? "↑" : ""),
+    left + 97,
+    top + 15,
+  );
+  if (status) {
+    ctx.fillStyle = "#536170";
+    ctx.fillRect(left + 103, top + 5, 1, 11);
+    ctx.fillStyle = n.growth ? "#93f0b1" : "#c1cbd1";
+    ctx.font = "11px Microsoft YaHei";
+    ctx.textAlign = "center";
+    ctx.fillText(status, left + 135, top + 15);
+  }
+  ctx.restore();
 }
 export function nearestCell(field, p, available = () => true) {
   let best = Infinity,

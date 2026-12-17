@@ -1,0 +1,103 @@
+import { Vector3 } from "three";
+
+// Carrier flights reuse the two deck meshes, so their shadows, paint and
+// visibility follow the parent ship. A sortie finishes before the next cycle.
+export function scramble(ship, target, damage, now) {
+  ship.sortie = [0, 1].map((i) => {
+    const mesh = ship.shell.getObjectByName("deck" + i);
+    return {
+      mesh,
+      home: mesh.position.clone(),
+      target,
+      damage: damage / 2,
+      start: now + i * 0.208,
+      side: i ? 1 : -1,
+      dropped: false,
+    };
+  });
+}
+export function updateWing(ship, now, fx) {
+  if (!ship.sortie) return;
+  let active = false;
+  for (const p of ship.sortie) {
+    const { mesh, home, target, side } = p;
+    const age = now - p.start;
+    if (age < 0) {
+      active = true;
+      continue;
+    }
+    const t = Math.min(age / 2.98, 1);
+    if (t === 1) {
+      mesh.position.copy(home);
+      mesh.rotation.set(0, 0, 0);
+      continue;
+    }
+    active = true;
+    const local = ship.shell.worldToLocal(target.pos.clone());
+    const delta = local.sub(home).setY(0);
+    const lateral = new Vector3(-delta.z, 0, delta.x).normalize();
+    const phase = t * Math.PI * 2;
+    const old = mesh.position.clone();
+    mesh.position
+      .copy(home)
+      .addScaledVector(delta, (1 - Math.cos(phase)) * 0.5)
+      .addScaledVector(lateral, Math.sin(phase) * side * 2.35);
+    mesh.position.x += Math.sin(phase) * 2.7;
+    mesh.position.y += 4.85 * Math.sin(t * Math.PI);
+    const v = mesh.position.clone().sub(old);
+    mesh.rotation.set(
+      side * 0.38 * Math.sin(Math.PI * t),
+      Math.atan2(-v.z, v.x),
+      Math.atan2(v.y, Math.hypot(v.x, v.z)) * 0.38,
+      "YXZ",
+    );
+    if (!p.dropped && t >= 0.38) {
+      p.dropped = true;
+      if (target.h > 0)
+        fx.launch(ship, target, p.damage, mesh.getWorldPosition(new Vector3()));
+    }
+  }
+  if (!active) ship.sortie = null;
+}
+export function aimBatteries(ship, target, dt, underway) {
+  // Turn the nearer side toward the contact so the aft turret clears the bridge.
+  // A movement order always keeps control of the ship's heading.
+  let clear = true;
+  if (target && !underway) {
+    const relative =
+      Math.atan2(ship.pos.z - target.pos.z, target.pos.x - ship.pos.x) -
+      ship.g.rotation.y;
+    const turn =
+      relative - (Math.sin(relative) < 0 ? -Math.PI / 2 : Math.PI / 2);
+    const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
+    ship.g.rotation.y +=
+      Math.sign(delta) * Math.min(Math.abs(delta), dt * 1.08);
+    clear = Math.abs(delta) < 0.52;
+  }
+  ship.batteries ??= [0, 1, 2].map((i) =>
+    ship.shell.getObjectByName("battery" + i),
+  );
+  const point = target && ship.shell.worldToLocal(target.pos.clone());
+  ship.batteries.forEach((gun) => {
+    const desired = point
+      ? Math.atan2(gun.position.z - point.z, point.x - gun.position.x)
+      : gun.position.x < 0
+        ? Math.PI
+        : 0;
+    const delta = desired - gun.rotation.y;
+    gun.rotation.y +=
+      Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 10);
+  });
+  return clear;
+}
+export function salvo(ship, target, damage, fx) {
+  ship.batteries.forEach((gun, i) => {
+    fx.launch(
+      ship,
+      target,
+      damage / 3,
+      gun.localToWorld(new Vector3(1.48, 0.35, 0)),
+      i * 0.118,
+    );
+  });
+}

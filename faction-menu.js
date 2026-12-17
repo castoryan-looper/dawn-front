@@ -1,3 +1,4 @@
+import { nations } from "./nations.js";
 import { preset, teamLabel, alliesOf, summary } from "./teams.js";
 // Local vector badges. Coalition insignia are game artwork.
 function star(x, y, r, c, angle = 0) {
@@ -15,31 +16,12 @@ const rect = (c, y = 0, h = 60) =>
   '<rect y="' + y + '" width="90" height="' + h + '" fill="' + c + '"/>';
 const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
 const gold = "#ffdb36";
-const designs = [
-  rect("#df202b") +
-    star(15, 15, 9, gold) +
-    star(30, 6, 3, gold, 23) +
-    star(36, 12, 3, gold, 45) +
-    star(36, 21, 3, gold, 13) +
-    star(30, 27, 3, gold, 33),
-  rect("#103c77") +
-    '<circle cx="45" cy="30" r="16" stroke="white" stroke-width="1.8" fill="none"/>' +
-    repeat(
-      4,
-      (i) =>
-        '<g transform="rotate(' +
-        i * 90 +
-        ' 45 30)"><path d="M45 4L51 24L45 30L39 24Z" stroke="white" fill="#133b70"/><path d="M45 4V30L39 24Z" fill="white"/></g>',
-    ),
-  rect("#fafafa") + rect("#134597", 20, 20) + rect("#df2b34", 40, 20),
-  rect("#114884") +
-    rect("#fff", 10, 40) +
-    rect("#d31b38", 12, 36) +
-    '<circle fill="white" cx="30" cy="30" r="15"/>' +
-    star(30, 30, 14, "#d31b38"),
-  rect("#14623c") +
+const designs = {
+  4:
+    rect("#14623c") +
     '<circle cx="45" cy="30" r="22" fill="none" stroke="#f0c848" stroke-width="2"/><path d="M33 14L48 13L54 20L59 28L63 28L55 36L54 43L47 50L43 42L42 32L35 31L29 25Z" fill="#f3cf6a"/>',
-  rect("#10459b") +
+  5:
+    rect("#10459b") +
     repeat(12, (i) =>
       star(
         45 + 20 * Math.cos((i * Math.PI) / 6),
@@ -48,29 +30,21 @@ const designs = [
         gold,
       ),
     ),
-  rect("#fff") +
-    rect("#f79741", 0, 20) +
-    rect("#188240", 40, 20) +
-    '<circle cx="45" cy="30" r="8.7" stroke="#102667" stroke-width="1.2" fill="none"/>' +
-    repeat(
-      24,
-      (i) =>
-        '<path transform="rotate(' +
-        i * 15 +
-        ' 45 30)" d="M45 30V21.4" stroke="#102667" stroke-width=".58"/>',
-    ),
-  rect("#0e6077") +
+  7:
+    rect("#0e6077") +
     '<path fill="#f0c84b" d="M32 11L45 8L58 16L59 20L68 24L61 34L56 35L51 43L47 53L43 50L43 37L33 29L27 19Z"/>' +
     star(45, 22, 8, "#fff"),
-];
+};
 export function flag(i) {
   const span = document.createElement("span");
   span.className = "flag";
   span.setAttribute("aria-hidden", "true");
-  span.innerHTML =
-    '<svg viewBox="0 0 90 60" xmlns="http://www.w3.org/2000/svg">' +
-    designs[i] +
-    "</svg>";
+  if (nations[i].code) span.dataset.flag = nations[i].code;
+  else
+    span.innerHTML =
+      '<svg viewBox="0 0 90 60" xmlns="http://www.w3.org/2000/svg">' +
+      designs[i] +
+      "</svg>";
   return span;
 }
 export const colors = [
@@ -84,9 +58,9 @@ export const colors = [
   "#a6b5ca",
 ];
 
-// Keep a permutation for all eight slots, including those temporarily disabled.
+// Keep eight distinct picks, including the temporarily disabled seats.
 export function createLobby(el, factions) {
-  const slots = factions.map((_, i) => ({
+  const slots = factions.slice(0, 8).map((_, i) => ({
     side: i,
     start: i,
     difficulty: 1,
@@ -98,7 +72,7 @@ export function createLobby(el, factions) {
   let map, refresh;
   function swap(i, field, value) {
     const j = slots.findIndex((row) => row[field] === value);
-    slots[j][field] = slots[i][field];
+    if (j !== -1) slots[j][field] = slots[i][field];
     slots[i][field] = value;
     refresh();
   }
@@ -113,8 +87,21 @@ export function createLobby(el, factions) {
       b.setAttribute("aria-pressed", String(i === selected));
       b.innerHTML = "<div><strong></strong><em></em></div><small></small>";
       b.prepend(flag(i));
-      b.querySelector("strong").textContent = f[0];
-      b.querySelector("em").textContent = f[4];
+      b.querySelector("strong").textContent = f.name;
+      b.querySelector("em").textContent = f.tank + " / " + f.fighter;
+      b.title = f.detail;
+      b.onfocus = b.onmouseenter = () => {
+        el("factionDetails").textContent =
+          f.name +
+          "　" +
+          f.tank +
+          " · " +
+          f.strike +
+          " · " +
+          f.fighter +
+          "　 /　" +
+          f.detail;
+      };
       const other = current().findIndex((s) => s.side === i);
       b.querySelector("small").textContent =
         other === index
@@ -136,13 +123,18 @@ export function createLobby(el, factions) {
   }
   el("closeChooser").onclick = () => chooser.close();
   chooser.onkeydown = (e) => {
-    const d = { ArrowUp: -2, ArrowDown: 2, ArrowLeft: -1, ArrowRight: 1 }[
-      e.key
-    ];
+    const columns =
+      getComputedStyle(options).gridTemplateColumns.split(" ").length;
+    const d = {
+      ArrowUp: -columns,
+      ArrowDown: columns,
+      ArrowLeft: -1,
+      ArrowRight: 1,
+    }[e.key];
     if (!d) return;
     e.preventDefault();
     let i = [...options.children].indexOf(document.activeElement);
-    options.children[(i + d + 8) % 8].focus();
+    options.children[(i + d + factions.length) % factions.length].focus();
   };
   el("level").onchange = (e) => {
     if (e.target.value === "mixed") return;
@@ -150,10 +142,9 @@ export function createLobby(el, factions) {
     refresh();
   };
   el("shuffle").onclick = () => {
-    for (let i = 7; i > 1; i--) {
-      let j = 1 + Math.floor(Math.random() * i);
-      [slots[i].side, slots[j].side] = [slots[j].side, slots[i].side];
-    }
+    const pool = factions.map((_, i) => i).filter((i) => i !== slots[0].side);
+    for (const row of slots.slice(1))
+      row.side = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     refresh();
   };
   el("preset").onchange = () => refresh();
@@ -168,7 +159,7 @@ export function createLobby(el, factions) {
     const friends = alliesOf(list);
     const valid = list.some((p, i) => !friends(i, 0));
     el("go").disabled = !valid;
-    el("go").textContent = valid ? "开始遭遇战　›" : "请至少设置一个对手";
+    el("go").textContent = valid ? "开始遭遇战" : "请至少设置一个对手";
     const difficulties = new Set(list.slice(1).map((r) => r.difficulty));
     el("level").value =
       difficulties.size === 1 ? String(slots[1].difficulty) : "mixed";
@@ -176,8 +167,10 @@ export function createLobby(el, factions) {
     el("matchInfo").textContent =
       summary(list) + "　" + teamLabel(list[0].group);
     el("groupNote").textContent = valid
-      ? "友军共享视野，可相互救援。"
-      : "所有席位都在同一队，请调整。";
+      ? list.some((_, i) => i && friends(i, 0))
+        ? "盟友共享视野"
+        : "独立作战"
+      : "请将对手分到其他队伍";
     el("lobbyRows").replaceChildren();
     for (let [i, s] of list.entries()) {
       const row = document.createElement("div");
@@ -190,10 +183,10 @@ export function createLobby(el, factions) {
       const b = document.createElement("button");
       b.id = i === 0 ? "sideCard" : i === 1 ? "foeCard" : "foeCard" + i;
       b.setAttribute("aria-haspopup", "dialog");
-      b.setAttribute("aria-label", title + "阵营 " + factions[s.side][0]);
-      b.title = factions[s.side][4] + " · 点击更换";
+      b.setAttribute("aria-label", title + "阵营 " + factions[s.side].name);
+      b.title = factions[s.side].detail + " · 点击更换";
       const name = document.createElement("strong");
-      name.textContent = factions[s.side][0];
+      name.textContent = factions[s.side].name;
       b.append(flag(s.side), name);
       b.onclick = () => choose(i);
       const level = document.createElement(i ? "select" : "span");
@@ -235,7 +228,7 @@ export function createLobby(el, factions) {
       row.append(who, b, level, group, start);
       el("lobbyRows").append(row);
     }
-    el("playerBonus").textContent = factions[slots[0].side][4];
+    el("playerBonus").textContent = factions[slots[0].side].detail;
     return list;
   }
   return { render, snapshot: () => current().map((row) => ({ ...row })) };

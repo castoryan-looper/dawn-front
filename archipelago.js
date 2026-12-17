@@ -1,15 +1,21 @@
 import * as T from "three";
 import { basin } from "./maps/waterways.mjs";
+import { paintSurvey, theaterColors } from "./maps/survey.js";
 const { min, max, abs, sin, cos, hypot, round } = Math;
 export function archipelago(map) {
-  const { depth, bridges, deck } = basin(map);
+  const survey = basin(map);
+  const { depth, bridges, deck, altitude } = survey;
+  const cliff = (x, z) => altitude?.(x, z) >= 200;
   const X = 2304,
     Z = 1408;
-  const colors = [
-    [104, 125, 74],
-    [181, 191, 192],
-    [186, 137, 81],
-  ][map.theme];
+  const palette = map.theater && theaterColors(map);
+  const colors =
+    palette?.ground ||
+    [
+      [104, 125, 74],
+      [181, 191, 192],
+      [186, 137, 81],
+    ][map.theme];
   let atlas;
   function chart(ctx) {
     if (!atlas) {
@@ -17,45 +23,48 @@ export function archipelago(map) {
       atlas.width = 1152;
       atlas.height = 704;
       const c = atlas.getContext("2d");
-      const image = c.createImageData(atlas.width, atlas.height);
-      const rgba = image.data;
-      for (let i = 0; i < rgba.length; i += 4) {
-        const x = ((i / 4) % 1152) * 4 - X,
-          z = Math.floor(i / 4608) * 4 - Z;
-        const d = depth(x, z);
-        let rgb =
-          d > 10
-            ? colors
-            : d > 0
-              ? [195, 183, 134]
-              : d > -10
-                ? [64, 140, 148]
-                : d > -33
-                  ? [31, 103, 129]
-                  : [16, 66, 91];
-        const light =
-          0.92 +
-          0.075 * sin(z / 131 + cos(x / 100)) * cos(x / 93 + sin(z / 61)) +
-          0.06 * sin(z / 41 + sin(x / 55)) * cos(x / 37 - z / 11) +
-          0.075 * cos(z * x * 0.019);
-        for (let j = 0; j < 3; j++) rgba[i + j] = rgb[j] * light;
-        rgba[i + 3] = 255;
-      }
-      c.putImageData(image, 0, 0);
-      c.translate(X / 4, Z / 4);
-      c.scale(0.25, 0.25);
-      for (let b of bridges) {
-        c.beginPath();
-        const lx = b.vertical ? 0 : b.half + 8,
-          lz = b.vertical ? b.half + 8 : 0;
-        c.moveTo(b.x - lx, b.z - lz);
-        c.lineTo(b.x + lx, b.z + lz);
-        c.strokeStyle = "#25353a";
-        c.lineWidth = 21;
-        c.stroke();
-        c.strokeStyle = "#e2c27e";
-        c.lineWidth = 10;
-        c.stroke();
+      if (altitude) paintSurvey(c, map, survey);
+      else {
+        const image = c.createImageData(atlas.width, atlas.height);
+        const rgba = image.data;
+        for (let i = 0; i < rgba.length; i += 4) {
+          const x = ((i / 4) % 1152) * 4 - X,
+            z = Math.floor(i / 4608) * 4 - Z;
+          const d = depth(x, z);
+          let rgb =
+            d > 10
+              ? colors
+              : d > 0
+                ? [195, 183, 134]
+                : d > -10
+                  ? [64, 140, 148]
+                  : d > -33
+                    ? [31, 103, 129]
+                    : [16, 66, 91];
+          const light =
+            0.92 +
+            0.075 * sin(z / 131 + cos(x / 100)) * cos(x / 93 + sin(z / 61)) +
+            0.06 * sin(z / 41 + sin(x / 55)) * cos(x / 37 - z / 11) +
+            0.075 * cos(z * x * 0.019);
+          for (let j = 0; j < 3; j++) rgba[i + j] = rgb[j] * light;
+          rgba[i + 3] = 255;
+        }
+        c.putImageData(image, 0, 0);
+        c.translate(X / 4, Z / 4);
+        c.scale(0.25, 0.25);
+        for (let b of bridges) {
+          c.beginPath();
+          const lx = b.vertical ? 0 : b.half + 8,
+            lz = b.vertical ? b.half + 8 : 0;
+          c.moveTo(b.x - lx, b.z - lz);
+          c.lineTo(b.x + lx, b.z + lz);
+          c.strokeStyle = "#25353a";
+          c.lineWidth = 21;
+          c.stroke();
+          c.strokeStyle = "#e2c27e";
+          c.lineWidth = 10;
+          c.stroke();
+        }
       }
     }
     ctx.drawImage(atlas, 0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -68,6 +77,7 @@ export function archipelago(map) {
         d = min(d, max(0, hypot(x - px, z - pz) - 24));
     return (
       0.46 * a +
+      (altitude ? min(1, d / 56) * altitude(x, z) * 0.048 : 0) +
       min(1, d / 68) *
         (0.5 + 0.5 * sin(x / 51 + z / 18)) *
         (2.8 + 2.7 * cos(z / 25 - x / 21)) +
@@ -119,7 +129,11 @@ export function archipelago(map) {
       ground,
       relief,
       colors,
-      land: (x, z, r = 0.82) => depth(x, z) >= r || !!deck(x, z),
+      altitude,
+      palette,
+      cliff,
+      land: (x, z, r = 0.82) =>
+        (depth(x, z) >= r && !cliff(x, z)) || !!deck(x, z),
       sea: (x, z) => depth(x, z) < -1.55,
     },
   };
@@ -214,6 +228,10 @@ export function islandScene(scene, field, tile, chart) {
     const color = new T.Color(),
       soil = new T.Color(0xc1ac81),
       grass = new T.Color(...colors.map((c) => c / 255)).convertSRGBToLinear();
+    const tone = (rgb) =>
+      new T.Color(...rgb.map((c) => c / 255)).convertSRGBToLinear();
+    const peak = w.palette && tone(w.palette.summit);
+    const cliff = w.palette && tone(w.palette.cliff);
     for (let i = 0; i < p.count; i++) {
       const x = ox + ((i % 217) - 108) * step,
         z = oz + (Math.floor(i / 217) - 108) * step;
@@ -230,6 +248,15 @@ export function islandScene(scene, field, tile, chart) {
         .copy(soil)
         .lerp(grass, min(1, max(0, (d - 1.1) / 4.5)))
         .multiplyScalar(grain);
+      if (w.altitude && d > 5) {
+        const h = w.altitude(x, z);
+        if (h >= 200)
+          color
+            .copy(cliff)
+            .lerp(peak, (h - 200) / 90)
+            .multiplyScalar(grain);
+        else color.lerp(peak, h / 272);
+      }
       tint.setXYZ(i, color.r, color.g, color.b);
     }
     for (const a of [p, uv, tint, shore]) a.needsUpdate = true;
