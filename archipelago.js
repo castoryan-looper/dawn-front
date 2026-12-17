@@ -1,3 +1,4 @@
+import { tints } from "./ground.js";
 import * as T from "three";
 import { basin } from "./maps/waterways.mjs";
 import { paintSurvey, theaterColors } from "./maps/survey.js";
@@ -72,8 +73,10 @@ export function archipelago(map) {
   function relief(x, z, d) {
     if (d < 0) return max(-1.2, d * 0.42);
     let a = min(1, d / 6);
+    // The longest relief ramp is 68 cells beyond the 24-cell base clearing.
+    // Culling any sooner leaves a square ridge around every spawn.
     for (const [px, pz] of map.spawns)
-      if (abs(x - px) < 52 && abs(z - pz) < 52)
+      if (abs(x - px) < 92 && abs(z - pz) < 92)
         d = min(d, max(0, hypot(x - px, z - pz) - 24));
     return (
       0.46 * a +
@@ -145,9 +148,12 @@ function bridgeHeight(b, t) {
 
 // Reuse the close mesh while the view moves. At high altitude the survey chart
 // replaces millions of subpixel triangles. No world-sized height buffer is allocated.
-export function islandScene(scene, field, tile, chart) {
+export function islandScene(scene, field, tile, chart, env) {
   const { waterways: w, X, Z } = field;
   const { depth, relief, colors } = w;
+  const shades = Object.fromEntries(
+    Object.entries(tints).map(([k, v]) => [k, new T.Color(v)]),
+  );
   const detail = new T.Texture(tile);
   detail.wrapS = detail.wrapT = T.RepeatWrapping;
   detail.anisotropy = 4;
@@ -257,6 +263,15 @@ export function islandScene(scene, field, tile, chart) {
             .multiplyScalar(grain);
         else color.lerp(peak, h / 272);
       }
+      if (d > 3 && (!w.altitude || w.altitude(x, z) < 200)) {
+        const kind = env.at(x, z, 14),
+          mix = shades[kind];
+        if (mix)
+          color.lerp(
+            mix,
+            kind === "crop" ? 0.34 + 0.08 * sin(x * 1.31 + z * 0.44) : 0.42,
+          );
+      }
       tint.setXYZ(i, color.r, color.g, color.b);
     }
     for (const a of [p, uv, tint, shore]) a.needsUpdate = true;
@@ -318,93 +333,6 @@ function makeBridge(b) {
   mesh.rotation.y = b.vertical ? 0 : Math.PI / 2;
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
-}
-
-// Generate only the visible sectors. Distant vegetation is decorative and has
-// no collision. Larger stands around bridgeheads have permanent footprints.
-export function wildlands(scene, field, treeMat, plane, cliffs) {
-  const { map, waterways: w, elevation } = field;
-  const trees = new T.InstancedMesh(plane, treeMat, 10000);
-  const rocks = new T.InstancedMesh(
-    cliffs[0].geometry,
-    cliffs[0].material,
-    2000,
-  );
-  trees.castShadow =
-    trees.receiveShadow =
-    rocks.castShadow =
-    rocks.receiveShadow =
-      true;
-  const dummy = new T.Object3D();
-  scene.add(trees, rocks);
-  let lastX, lastZ, lastR;
-  return (cx, cz, zoom) => {
-    const sx = Math.floor(cx / 40),
-      sz = Math.floor(cz / 40),
-      R = zoom < 120 ? 4 : zoom < 255 ? 7 : 0;
-    if (sx === lastX && sz === lastZ && lastR === R) return;
-    lastX = sx;
-    lastZ = sz;
-    lastR = R;
-    trees.visible = rocks.visible = R > 0;
-    if (!R) return;
-    let i = 0,
-      j = 0;
-    for (let a = sx - R; a <= sx + R; a++)
-      for (let b = sz - R; b <= sz + R; b++) {
-        let seed =
-          (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ map.seed) >>> 0;
-        const rand = () =>
-          (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-        const originX = (a + rand()) * 40,
-          originZ = (b + rand()) * 40;
-        const count = rand() < 0.26 ? 4 : 18;
-        for (let n = 0; n < count; n++) {
-          const x = originX + (rand() + rand() - 1) * 21,
-            z = originZ + (rand() + rand() - 1) * 21,
-            r = 0.45 + rand() * 0.65;
-          if (
-            w.depth(x, z) < 1.8 ||
-            map.spawns.some(([u, v]) => hypot(x - u, z - v) < 36) ||
-            (map.facilities || []).some(
-              ([, u, v]) => hypot(x - u, z - v) < 7,
-            ) ||
-            map.mines.some(([u, v]) => hypot(x - u, z - v) < 8) ||
-            w.bridges.some(
-              (t) =>
-                abs(x - t.x) < (t.vertical ? 7 : t.half + 62) &&
-                abs(z - t.z) < (t.vertical ? t.half + 62 : 7),
-            )
-          )
-            continue;
-          const y = elevation(x, z);
-          if (n % 5 === 1 || map.theme === 2) {
-            if (j >= 2000) continue;
-            dummy.position.set(x, y - 0.1, z);
-            dummy.scale.setScalar(r * 0.87);
-            dummy.rotation.y = seed % 15;
-            dummy.updateMatrix();
-            rocks.setMatrixAt(j++, dummy.matrix);
-          } else {
-            dummy.position.set(x, y + r * 1.5, z);
-            dummy.scale.set(r * 1.73, r * 3.08, 1);
-            for (let n = 0; n < 2; n++) {
-              dummy.rotation.y = (seed % 8) + n * 1.57;
-              dummy.updateMatrix();
-              trees.setMatrixAt(i++, dummy.matrix);
-            }
-          }
-        }
-      }
-    for (const [obj, count] of [
-      [trees, i],
-      [rocks, j],
-    ]) {
-      obj.count = count;
-      obj.instanceMatrix.needsUpdate = true;
-      obj.computeBoundingSphere();
-    }
-  };
 }
 
 function approaches(field) {

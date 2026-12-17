@@ -41,10 +41,8 @@ def load(name,lat,lon,theta,scale,off):
  q=np.clip(np.rint(elev*4),0,65535).astype('<u2')
  return dict(id=name, meters=scale, coast=coast.round(2).tolist(), relief=base64.b64encode(q.tobytes()).decode())
 if __name__=='__main__':
- fields=[
-  load('omaha',49.36965,-.882,-27,18,25),
-  load('anzac',40.246,26.2788,104,12,22),
-  load('marathon',38.128,23.994,-137,15,-18)]
+ from surveys import COASTS
+ fields=[load(name,*COASTS[i]) for i,name in enumerate(['omaha','anzac','marathon'],start=4)]
  for n,field in enumerate(fields,start=4):
   p=pathlib.Path(__file__).resolve().parent.parent/'maps'/f'{n:02}-{field["id"]}.json'
   data=json.loads(p.read_text(encoding='utf-8'))

@@ -1,3 +1,4 @@
+import { setExperience } from "./veterancy.js";
 import { building, compatible } from "./rules.js";
 import { awareness } from "./perception.js";
 // Short head-to-head rounds on the same field. The host advances a single
@@ -171,11 +172,11 @@ export function synchronize({
       }
       if (
         !Array.isArray(row) ||
-        row.length !== 8 ||
+        row.length !== 9 ||
         !row.every(Number.isFinite)
       )
         return;
-      const [x, z, yaw, h, turret, ready, boost, target] = row;
+      const [x, z, yaw, h, turret, ready, boost, target, xp] = row;
       if (h <= 0) {
         u.h = 0;
         release(u);
@@ -186,6 +187,7 @@ export function synchronize({
       u.to = V(x, z);
       u.g.rotation.y = yaw;
       u.h = h;
+      setExperience(u, Math.max(0, xp));
       u.ready = ready;
       u.fastUntil = boost;
       u.contact = opponent(target);
@@ -222,7 +224,7 @@ export function synchronize({
     if (m.hello) {
       if (!ready) {
         ready = true;
-        tip("双方已就绪　·　摧毁敌方指挥部或全歼守军");
+        tip("双方已就绪　·　摧毁敌方全部建筑");
       }
       if (!m.ack) send({ hello: 1, ack: 1 });
       return;
@@ -251,13 +253,8 @@ export function synchronize({
         return;
       }
       step(dt);
-      const alive = (list) => list.some((u) => !building(u.k) && u.h > 0);
-      const result =
-        bases[0].h <= 0 || !alive(local)
-          ? -1
-          : bases[1].h <= 0 || !alive(remote)
-            ? 1
-            : 0;
+      const alive = (list) => list.some((u) => building(u.k) && u.h > 0);
+      const result = !alive(local) ? -1 : !alive(remote) ? 1 : 0;
       if (!result && (t - last < 0.049 || channel.bufferedAmount > 64000))
         return;
       last = t;
@@ -273,6 +270,7 @@ export function synchronize({
               u.ready,
               u.fastUntil || 0,
               u.contact?.number ?? -1,
+              u.xp || 0,
             ],
       );
       send({ rows, time: t + dt, shots: shots.splice(0), result });

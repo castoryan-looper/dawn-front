@@ -1,3 +1,4 @@
+import { landSampler, tints } from "../ground.js";
 import { basin } from "./waterways.mjs";
 
 export function theaterColors(map) {
@@ -21,6 +22,7 @@ export function paintSurvey(ctx, map, survey = basin(map)) {
   const pixels = ctx.createImageData(width, height);
   const rgba = pixels.data;
   const { ground, summit, cliff, shelf, deep } = theaterColors(map);
+  const land = landSampler(map);
   const beach = [204, 186, 132];
   const sx = 4608 / width,
     sz = 2816 / height;
@@ -51,8 +53,12 @@ export function paintSurvey(ctx, map, survey = basin(map)) {
           weight = (h - 200) / 75;
         } else if (h > 22 && h % 34 < 2.3) light *= 0.89;
       } else if (d > -6) light *= 1.22;
-      for (let k = 0; k < 3; k++)
-        rgba[index + k] = (a[k] + (b[k] - a[k]) * weight) * light;
+      const color = d > 5 && a !== cliff ? tints[land.natural(x, z)] : null;
+      for (let k = 0; k < 3; k++) {
+        let v = a[k] + (b[k] - a[k]) * weight;
+        if (color) v = v * 0.67 + ((color >> ((2 - k) * 8)) & 255) * 0.33;
+        rgba[index + k] = v * light;
+      }
       rgba[index + 3] = 255;
     }
   }

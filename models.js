@@ -318,6 +318,8 @@ const colors = [
   [0xb2996b, 0x685b42, 0xb76a46, 0xd6bb8f],
   [0x638064, 0x324c41, 0x626d53, 0xa2ac8d],
 ];
+import { dress } from "./livery.js";
+import { emplacement } from "./emplacements.js";
 export function makeModels() {
   const material = new T.MeshStandardMaterial({
     map: atlas(),
@@ -360,23 +362,32 @@ export function makeModels() {
       );
   };
   const cache = new Map();
-  return function model(f, k, team) {
-    let key = [f, k, team].join("/");
+  return function model(f, k, team, neutral = false) {
+    const country = f;
+    let key = [f, k, team, neutral].join("/");
+    const storeModel = (g) => {
+      if (!neutral) dress(g, country, k);
+      cache.set(key, g);
+      return g.clone();
+    };
     if (!cache.has(key)) {
       let g = new T.Group(),
         base = batch(material, building(k)),
         cap = batch(material);
       const nation = nations[f];
+      if (k >= 44) {
+        emplacement(base, nation, k, team);
+        g.add(base.mesh());
+        return storeModel(g);
+      }
       if (k >= 38) {
         const special = specialModel(nation, k, team, () => batch(material));
-        cache.set(key, special);
-        return special.clone();
+        return storeModel(special);
       }
       f = nation.style;
       const blender = loadAsset(f, k, nation.paint, team, colors[f][1]);
       if (blender) {
-        cache.set(key, blender);
-        return blender.clone();
+        return storeModel(blender);
       }
       if (k === 33) mainTank(base, cap, nation, team);
       else if (k === 34 || k === 35) fighter(base, nation, k, team);
@@ -398,7 +409,7 @@ export function makeModels() {
           k === 33 ? 0.92 : k === 5 ? 0.84 : k === 7 ? 0.69 : 0.81;
         g.add(top);
       }
-      cache.set(key, g);
+      return storeModel(g);
     }
     return cache.get(key).clone();
   };

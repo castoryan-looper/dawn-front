@@ -1,3 +1,6 @@
+import { trainTime } from "./market.js";
+import { armor, penetration } from "./protection.js";
+import { describeSite } from "./technology.js";
 import { flag } from "./faction-menu.js";
 import { awareness } from "./perception.js";
 import { details } from "./balance.js";
@@ -9,7 +12,7 @@ const defaults = {
   master: 80,
   effects: 100,
   radio: 100,
-  music: 45,
+  music: 60,
   resolution: "1",
   shadows: true,
   edge: true,
@@ -104,7 +107,7 @@ export function arrival(el, settings, audio, map, seat, side, objective) {
     "战区接入　 /　" + String(seat.start + 1).padStart(2, "0");
   el("callSign").replaceChildren(
     flag(seat.side),
-    side.name + "　 /　" + (objective || "摧毁敌方指挥部"),
+    side.name + "　 /　" + (objective || "摧毁敌方全部建筑与基地车"),
   );
   layer.hidden = false;
   document.body.classList.add("inserting");
@@ -190,7 +193,12 @@ export function commandDeck(el, side, thumbs, stats) {
         role(side, k) + "　 /　" + cost + " 资金";
       hint.querySelector("strong").textContent = designation(side, k);
       hint.querySelector("p").textContent =
-        desc +
+        (describeSite(nations[side], k) || desc) +
+        (building(k)
+          ? ""
+          : "　基础 " + Number(trainTime(k, side).toFixed(2)) + " 秒") +
+        (armor[k] ? "　装甲 " + armor[k] : "") +
+        (penetration[k] ? "　穿甲 " + penetration[k] : "") +
         "　·　感知 " +
         awareness[k] +
         (perk ? "　 /　" + perk.name + " · " + perk.effect : "");

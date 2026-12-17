@@ -1,5 +1,11 @@
 import { building, air, naval } from "./rules.js";
-import { startingFunds, baseIncome, transitIncome } from "./market.js";
+import {
+  trainTime,
+  productionRate,
+  startingFunds,
+  baseIncome,
+  transitIncome,
+} from "./market.js";
 import { awareness } from "./perception.js";
 // Reinforcing a garrison and authorising a sortie run on separate clocks.
 // A defeated sortie never draws the remaining army straight into its place.
@@ -29,12 +35,13 @@ function mobilize(
   if (t < bot.trainAt) return;
   const spare = bot.funds - reserve;
   const candidates = [];
+  if (bot.trained < 2 && spare < 1100) candidates.push(14);
   const defense = count(38) + count(39);
   if (threat.air && defense < 4) candidates.push(39, 38);
   if (threat.heavy && count(33) + count(5) < 4) candidates.push(33, 5, 43);
   if (threat.fort && count(6) < 3) candidates.push(6, 34);
   if (threat.ship && count(24) < 2) candidates.push(24, 43);
-  if (threat.home && !count(16)) candidates.push(16);
+  if ((threat.home || threat.services) && !count(16)) candidates.push(16);
   if (!count(15)) candidates.push(15);
   if (!count(38)) candidates.push(38);
   if (count(18) && !count(23)) candidates.push(23);
@@ -51,13 +58,19 @@ function mobilize(
   if (bot.wave % 4 === 1 && !count(6)) candidates.push(6);
   if (bot.wave % 6 === 5 && !count(33)) candidates.push(33);
   candidates.push(combined[bot.wave % combined.length], 0, 7, 14);
-  if (!candidates.some((k) => make(k, reserve))) {
+  const purchased = candidates.find((k) => make(k, reserve));
+  if (purchased === undefined) {
     bot.trainAt = t + 3;
     return;
   }
   bot.wave++;
   const factor = mission ? 1.5 : threat.home || spare > 3600 ? 0.78 : 1;
-  bot.trainAt = t + doctrine.build * factor;
+  bot.trainAt =
+    t +
+    Math.max(
+      doctrine.build * factor,
+      trainTime(purchased, bot.side) / productionRate(count(12)),
+    );
 }
 
 // Pick an approach on the side of the target that is open to land units.
@@ -170,6 +183,7 @@ export function commandAI({
       fort: bot.observed.some((c) => [11, 21, 22].includes(c.k)),
       ship: bot.observed.some((c) => naval(c.k)),
       home: urgent,
+      services: !mission && sites.length && t >= 38 && bot.trained >= 2,
     };
     if (!count(28) && count(8) && count(9)) {
       // A lost miner takes precedence over optional production and tech.
@@ -264,7 +278,10 @@ export function commandAI({
           !u.contact &&
           u.h > 0.67 * u.a[3],
       );
-      if (squad.length >= 2 && troops.length >= doctrine.keep + 3) {
+      const engineer = troops.find(
+        (u) => u.k === 16 && !u.task && !u.returningHQ && u.h > 0.6 * u.a[3],
+      );
+      if (engineer && squad.length && troops.length >= doctrine.keep + 2) {
         const prospects = sites.filter(
           (a) =>
             (a.s < 0 || !allied(s, a.s)) &&
@@ -278,8 +295,8 @@ export function commandAI({
           .sort((a, b) => value(a) - value(b))[0];
         if (post) {
           bot.site = post;
-          bot.patrol = squad.slice(0, 2);
-          bot.patrolUntil = t + 65 + post.pos.distanceTo(base.pos) / 2;
+          bot.patrol = [engineer, squad[0]];
+          bot.patrolUntil = t + 65 + post.pos.distanceTo(base.pos) / 1.25;
           for (const u of bot.patrol) {
             u.task = post;
             u.holdUntil = 0;

@@ -7,6 +7,10 @@ import { calls, strikes, assist, hitSounds, foleyBank } from "./voices.js";
 const { music, ...library } = __AUDIO__;
 // Share mechanical sounds. Each advanced crew has its own voice lines.
 const crew = {
+  44: 5,
+  45: 22,
+  46: 6,
+  47: 3,
   33: 5,
   34: 4,
   35: 4,
@@ -42,7 +46,9 @@ export function createAudio(audio = new AudioContext()) {
   rolloff.Q.value = 0.5;
   battleBus.connect(warmth).connect(rolloff).connect(duck).connect(master);
   radioBus.connect(master);
-  const score = soundtrack(audio, duck, music);
+  const musicDuck = audio.createGain();
+  musicDuck.connect(master);
+  const score = soundtrack(audio, musicDuck, music);
   let volume = 0.67;
   const bank = {};
   foleyBank(audio, bank);
@@ -200,6 +206,16 @@ export function createAudio(audio = new AudioContext()) {
           source.playbackRate.value = rate;
           level.gain.value = clips ? 0.97 : 1;
           source.connect(level).connect(radioBus);
+          // Leave the melody audible during acknowledgements, while making
+          // more room in the effects bus for speech consonants.
+          const backing = musicDuck.gain;
+          backing.cancelScheduledValues(now);
+          backing.setTargetAtTime(
+            radioBus.gain.value > 0.001 ? 0.65 : 1,
+            now,
+            0.027,
+          );
+          backing.setTargetAtTime(1, now + seconds / rate, 0.14);
           const dip = duck.gain;
           dip.cancelScheduledValues(now);
           dip.setTargetAtTime(

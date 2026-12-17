@@ -149,7 +149,7 @@ export function rallyOrders({
       u.toRally = true;
     }
   }
-  function draw(ctx, mc, cursor, zoom) {
+  function draw(ctx, mc, cursor, zoom, point) {
     if (!open(chosen)) {
       cancel();
       return;
@@ -215,12 +215,7 @@ export function rallyOrders({
           : "",
       );
       mc.fillStyle = color;
-      mc.fillRect(
-        100 + (b.rally.x * 206) / config.size[0],
-        60 + (b.rally.z * 126) / config.size[1],
-        6,
-        6,
-      );
+      mc.fillRect(point(b.rally)[0] - 3, point(b.rally)[1] - 3, 6, 6);
     }
     if (origin && cursor) {
       const ok = accepts(b, cursor);

@@ -5,7 +5,10 @@ export const naval = (k) => [23, 24, 27, 36, 37].includes(k);
 export const human = (k) =>
   (k >= 14 && k <= 16) || (k >= 29 && k <= 31) || [38, 41, 42].includes(k);
 export const building = (k) =>
-  k === 3 || (k >= 8 && k <= 13) || (k >= 17 && k <= 22);
+  (k >= 44 && k <= 47) ||
+  k === 3 ||
+  (k >= 8 && k <= 13) ||
+  (k >= 17 && k <= 22);
 export const height = (k) =>
   k === 40
     ? 3.28
@@ -38,11 +41,11 @@ export const height = (k) =>
                               : 0.85;
 export const sections = {
   troops: [14, 15, 16, 38, 40, 41, 42, 29, 30, 31],
-  vehicles: [7, 0, 2, 5, 6, 28, 33, 39],
+  vehicles: [7, 0, 2, 5, 6, 28, 33, 39, 32],
   fleet: [23, 24, 27, 36, 37],
   flight: [1, 4, 25, 26, 34, 35, 43],
-  sites: [12, 8, 17, 9, 10, 18, 19, 13],
-  defense: [20, 21, 11, 22],
+  sites: [12, 8, 17, 9, 10, 18, 19, 13, 47],
+  defense: [20, 21, 11, 22, 44, 45, 46],
 };
 export const lineFor = Object.fromEntries(
   Object.entries(sections).flatMap(([id, kinds]) => kinds.map((k) => [k, id])),
@@ -79,6 +82,7 @@ export const requirements = {
   29: [17, 8],
   30: [17, 13],
   31: [17, 19],
+  32: [9, 19, 13],
   33: [9, 19, 13],
   34: [10, 19],
   35: [10, 19, 13],
@@ -90,8 +94,16 @@ export const requirements = {
   41: [17, 19],
   42: [17, 19, 13],
   43: [10, 9],
+  44: [9, 12],
+  45: [19, 12, 17],
+  46: [47, 9, 12],
+  47: [19, 12],
 };
 export const duration = {
+  44: 10,
+  45: 12,
+  46: 15,
+  47: 16,
   8: 9,
   9: 11,
   10: 10,
@@ -113,7 +125,7 @@ export function compatible(k, other) {
   if (k === 27) return naval(other) || other === 18;
   if (k === 25) return human(other) || air(other);
   if ([22, 38, 39].includes(k)) return air(other);
-  if ([14, 21, 5, 6, 23, 24, 33, 36, 37, 41, 42, 43].includes(k))
+  if ([14, 21, 5, 6, 23, 24, 33, 36, 37, 41, 42, 43, 44, 46].includes(k))
     return !air(other);
   return true;
 }

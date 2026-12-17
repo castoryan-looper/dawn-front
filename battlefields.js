@@ -1,3 +1,4 @@
+import { landSampler, tints } from "./ground.js";
 import { archipelago } from "./archipelago.js";
 import { layoutEditor } from "./maps/editor.js";
 import { theaterAtlas, markLandmark, landmarkNote } from "./maps/atlas.js";
@@ -20,6 +21,7 @@ export function battlefield(index) {
   if (map.size[0] === 108) return null;
   if (cache?.map === map) return cache;
   if (map.size[0] === 4608) return (cache = archipelago(map));
+  const env = landSampler(map);
   const { theme: id, relief, meters, spawns, mines: nodes } = map;
   const edge = Array.from({ length: W }, (_, i) => edgeAt(map, i - X));
   const bytes = relief ? atob(relief) : null,
@@ -93,6 +95,8 @@ export function battlefield(index) {
         Math.floor(a / 20) !== Math.floor((a + Math.hypot(dx, dz) * 0.39) / 20)
       )
         light *= 0.74;
+      const cover =
+        map.landCover && depth > 3 && tints[env.natural(x - X, z - Z)];
       const beach = clamp(1 - depth / [8, 3, 4][id], 1);
       for (let c = 0; c < 3; c++) {
         let land = mix(
@@ -100,6 +104,8 @@ export function battlefield(index) {
           [198, 175, 128][c],
           beach,
         );
+        if (cover)
+          land = mix(land, ((cover >> (16 - 8 * c)) & 255) * light, 0.47);
         pixels.data[i * 4 + c] =
           depth >= 0
             ? land
@@ -333,6 +339,7 @@ export function paintField(gc, field, rand) {
   for (let x = X; x >= -X; x--) gc.lineTo(x, coast(x) - 3);
   gc.closePath();
   gc.clip();
+  const fields = landSampler(field.map);
   // Patchwork farmland, stubble rows and hedgerows.
   for (let i = 0; i < 2350; i++) {
     const x = rand() * 576 - 288,
@@ -344,6 +351,10 @@ export function paintField(gc, field, rand) {
     let w = rand() * 12 + 4,
       l = rand() * 13 + 4;
     gc.fillStyle = ["#3033182e", "#9e913626", "#e8c87926", "#454b1e38"][i % 4];
+    if (field.map.landCover && fields.natural(x, z) !== "crop") {
+      gc.restore();
+      continue;
+    }
     gc.fillRect(0, 0, w, l);
     gc.fillStyle = "#19281226";
     gc.fillRect(0, 0, 0.42, l);

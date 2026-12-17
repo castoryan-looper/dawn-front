@@ -179,6 +179,20 @@ async function run() {
           bases[i].h = 0;
           tick(0.05);
           check(
+            !sim.end() && units().some((u) => u.s === i && u.k === 9),
+            "factory remains after HQ loss",
+          );
+          for (const u of units())
+            if (
+              u.s === i &&
+              (u.k === 32 ||
+                (u.k >= 8 && u.k <= 13) ||
+                (u.k >= 17 && u.k <= 22) ||
+                u.k >= 44)
+            )
+              u.h = 0;
+          tick(0.05);
+          check(
             units().every((u) => u.s !== i),
             "elimination",
           );

@@ -1,10 +1,12 @@
 import * as T from "three";
 import { human, compatible } from "./rules.js";
+import { armorFactor } from "./protection.js";
 import { multiplier } from "./balance.js";
 
 // A house remains part of the terrain. While occupied it exposes one combat
 // target; its squad remains in the army, with individual health and cooldowns.
 export function garrisons({
+  coverFor,
   houses,
   scene,
   fog,
@@ -368,13 +370,15 @@ export function garrisons({
           target,
           (u.a[6] > 0 ? u.a[6] : 4) *
             1.27 *
-            multiplier(kind, target.k, sides[h.s]),
+            multiplier(kind, target.k, sides[h.s]) *
+            armorFactor(kind, target) *
+            coverFor(target),
           p,
         );
       }
     }
   }
-  function draw(ctx, mc, zoom, mouse, selection) {
+  function draw(ctx, mc, zoom, mouse, selection, point) {
     const visible = houses.filter((h) => fog.visible(h.pos));
     const hot = pick(...mouse, zoom, visible);
     const canEnter = selection.some((u) => human(u.k));
@@ -388,12 +392,7 @@ export function garrisons({
               ? "#aeec9c"
               : colors[h.s];
       mc.fillStyle = tint;
-      mc.fillRect(
-        101 + (h.pos.x * 206) / config.size[0],
-        61 + (h.pos.z * 126) / config.size[1],
-        4,
-        4,
-      );
+      mc.fillRect(point(h.pos)[0] - 2, point(h.pos)[1] - 2, 4, 4);
       if (
         zoom > 150 ||
         !(hot === h || h.s >= 0 || focus === h || (canEnter && zoom < 68))

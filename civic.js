@@ -1,4 +1,5 @@
 import * as T from "three";
+import { banner } from "./livery.js";
 import { human } from "./rules.js";
 
 const specs = {
@@ -14,6 +15,7 @@ export function publicSites({
   V,
   elev,
   getModel,
+  sides,
   team,
   allied,
   tip,
@@ -37,7 +39,7 @@ export function publicSites({
     const landmark = index === 0 && config.theater?.landmark;
     const pos = V(x, z);
     if (obstacles.some((o) => o.pos.distanceTo(pos) < o.radius + 2.3)) continue;
-    const group = getModel(1, k, 0xc4b692);
+    const group = getModel(1, k, 0xc4b692, true);
     const cloth = new T.Mesh(
       flag,
       new T.MeshStandardMaterial({ color: 0xe6ded2 }),
@@ -61,6 +63,7 @@ export function publicSites({
       pos,
       group,
       cloth,
+      neutral: cloth.material,
       s: -1,
       captor: -1,
       progress: 0,
@@ -133,6 +136,7 @@ export function publicSites({
     }
     if (added && !a.s) tip("空降增援抵达 · 步兵 ×" + added);
     a.next = now + (added ? (a.landmark ? 40 : 75) : 5);
+    return added;
   }
   function step(dt, now, fog, bases) {
     const troops = units().filter(
@@ -141,6 +145,7 @@ export function publicSites({
     for (const a of all) {
       if (a.s >= 0 && bases[a.s].h <= 0) ownership(a, -1, now);
       let candidate = -1,
+        guard = -1,
         disputed = false;
       for (const u of troops) {
         const d = a.pos.distanceToSquared(u.pos);
@@ -152,8 +157,9 @@ export function publicSites({
         )
           u.h = Math.min(u.a[3], u.h + dt * (a.landmark ? 10 : 6));
         if (d > 36) continue;
-        if (candidate === -1) candidate = u.s;
-        else if (!allied(candidate, u.s)) disputed = true;
+        if (guard < 0) guard = u.s;
+        else if (!allied(guard, u.s)) disputed = true;
+        if (u.k === 16 && candidate === -1) candidate = u.s;
       }
       if (disputed || candidate < 0 || (a.s >= 0 && allied(a.s, candidate)))
         candidate = -1;
@@ -172,7 +178,7 @@ export function publicSites({
       if (fog.visible(a.pos)) {
         a.known = true;
         a.last = a.s;
-        a.cloth.material.color.set(a.s < 0 ? 0xe6ded2 : team[a.s]);
+        a.cloth.material = a.s < 0 ? a.neutral : banner(sides[a.s]);
       }
       a.group.visible = a.known;
     }
@@ -192,7 +198,7 @@ export function publicSites({
       }
     }
   }
-  function draw(ctx, mc, project, fog, zoom, mouse, now) {
+  function draw(ctx, mc, project, fog, zoom, mouse, now, point) {
     for (let a of all) {
       if (!a.known) continue;
       const [x, y] = project(a.pos, 3.79);
@@ -203,21 +209,10 @@ export function publicSites({
         mc.strokeStyle = "#ffcd64";
         mc.lineWidth = 1.5;
         mc.beginPath();
-        mc.arc(
-          103 + (a.pos.x * 206) / config.size[0],
-          63 + (a.pos.z * 126) / config.size[1],
-          5.5,
-          0,
-          Math.PI * 2,
-        );
+        mc.arc(point(a.pos)[0] - 0, point(a.pos)[1] - 0, 5.5, 0, Math.PI * 2);
         mc.stroke();
       }
-      mc.fillRect(
-        101 + (a.pos.x * 206) / config.size[0],
-        61 + (a.pos.z * 126) / config.size[1],
-        4,
-        4,
-      );
+      mc.fillRect(point(a.pos)[0] - 2, point(a.pos)[1] - 2, 4, 4);
       if (x < 0 || x > ctx.canvas.width || y < 55 || y > ctx.canvas.height)
         continue;
       const seen = fog.visible(a.pos),
@@ -236,7 +231,7 @@ export function publicSites({
         : a.last === 0 && a.type === "airfield"
           ? "左键设空降点 · " + Math.ceil(a.next - now) + "s"
           : a.last < 0
-            ? "步兵靠近 5 秒 · " + a.text
+            ? "工程兵驻留 5 秒 · " + a.text
             : a.text;
       const w =
         Math.max(
@@ -258,5 +253,13 @@ export function publicSites({
       ctx.restore();
     }
   }
-  return { all, income, step, draw };
+  return {
+    all,
+    income,
+    step,
+    draw,
+    airdrop(p, now) {
+      return drop({ s: 0, pos: p }, now);
+    },
+  };
 }

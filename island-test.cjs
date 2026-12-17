@@ -211,7 +211,7 @@ async function run() {
             )[0];
           let p = a.pos.clone().add(V(4, 0));
           if (!free(p)) p = a.pos.clone().add(V(-4, 0));
-          const man = spawn(14, 0, p.x, p.z);
+          const man = spawn(16, 0, p.x, p.z);
           man.h = 50;
           man.stationary = true;
           capture[type] = { a, man };
@@ -290,7 +290,7 @@ async function run() {
           (a) => a.s === 0 && a.type === "hospital",
         );
         const medic = units().find(
-          (u) => !u.s && u.k === 14 && u.pos.distanceTo(hospital.pos) < 6,
+          (u) => !u.s && u.k === 16 && u.pos.distanceTo(hospital.pos) < 6,
         );
         if (medic) medic.stationary = true;
         const { pos } = airport;

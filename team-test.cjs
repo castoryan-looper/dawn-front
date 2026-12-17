@@ -189,7 +189,7 @@ async function run() {
         "game modifiers",
       );
       check(
-        awareness.length === 44 && awareness.every((r) => r > 0),
+        awareness.length === 48 && awareness.every((r) => r > 0),
         "all have awareness",
       );
       const watch = spawn(14, 0, -101, -99),
@@ -277,7 +277,7 @@ async function run() {
       const check = (ok, msg) => {
         if (!ok) throw Error(msg);
       };
-      for (let i = 0; i < 126; i++) tick(0.05);
+      for (let i = 0; i < 226; i++) tick(0.05);
       check(
         sim.jobs.sites.left === 0 && sim.jobs.defense.left === 0,
         "both buildings ready to deploy",
@@ -313,11 +313,27 @@ async function run() {
       const hp = a.h;
       for (let i = 0; i < 21; i++) tick(0.05);
       check(a.h > hp, "allied support");
+      const structure = (u) =>
+        u.k === 3 ||
+        u.k === 32 ||
+        (u.k >= 8 && u.k <= 13) ||
+        (u.k >= 17 && u.k <= 22) ||
+        u.k >= 44;
+      const removeSites = (s) => {
+        for (const u of units()) if (u.s === s && structure(u)) u.h = 0;
+      };
+      const reserve = spawn(20, 0, 5, 5);
       bases[0].h = 0;
+      tick(0.05);
+      check(
+        !end() && reserve.h > 0 && units().includes(reserve),
+        "wall keeps side in play",
+      );
+      removeSites(0);
       tick(0.05);
       check(!end() && units().every((u) => u.s !== 0), "spectate");
       for (let i of [1, 3, 5, 7]) {
-        bases[i].h = 0;
+        removeSites(i);
         tick(0.05);
       }
       check(end() === "行动胜利" && bases[2].h > 0, "team victory");

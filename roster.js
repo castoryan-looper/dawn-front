@@ -155,7 +155,10 @@ export const catalog = [
   ...sections.sites,
   ...sections.defense,
 ];
+import { technology } from "./technology.js";
 export function role(f, k) {
+  if (k >= 44)
+    return ["反装甲阵地", "近防系统", "远程炮台", "科技中心"][k - 44];
   if (k >= 33) return advanced[k - 33][0];
   f = nations[f].style;
   if (k === 32) return "基地车";
@@ -178,6 +181,7 @@ export function role(f, k) {
   return roles[k];
 }
 export function designation(f, k) {
+  if (k >= 44) return technology(nations[f]).names[k - 44];
   if (k >= 33) return signature(f, k) || role(f, k);
   const style = nations[f].style;
   if (k === 2) return trucks[style];

@@ -5,9 +5,18 @@ import { building, compatible, air, naval } from "./rules.js";
 export const awareness = [
   11, 18, 9, 9, 15, 10, 16, 13, 9, 10, 13, 9, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4,
   8, 13, 15, 19, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 22, 27, 14, 18, 12,
-  14, 16, 17,
+  14, 16, 17, 14, 14, 20, 16,
 ];
-export function decide(u, nearby, allied, objective, now, coast, waterways) {
+export function decide(
+  u,
+  nearby,
+  allied,
+  objective,
+  now,
+  coast,
+  waterways,
+  matchup,
+) {
   const repair = u.a[6] < 0,
     reach = u.a[5],
     limit = awareness[u.k];
@@ -35,8 +44,15 @@ export function decide(u, nearby, allied, objective, now, coast, waterways) {
       if (!eligible(v)) continue;
       const d = distance(v);
       if (d > limit) continue;
-      // Interceptors favour airborne contacts but still obey manual orders.
-      const score = d - (u.k === 35 && air(v.k) && d <= reach ? limit : 0);
+      // Prefer efficient shots within range. Never extend the chase radius,
+      // override an explicit order or send medics after a different patient.
+      const priority =
+        repair || d > reach
+          ? 0
+          : u.k === 35 && air(v.k)
+            ? limit
+            : Math.min(2.5, reach * 0.4) * Math.max(0, matchup(u.k, v.k) - 1);
+      const score = d - priority;
       if (score > best) continue;
       if (d <= reach) {
         best = score;

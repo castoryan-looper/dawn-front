@@ -1,6 +1,6 @@
 {
   "name": "dawn",
-  "version": "0.11.1",
+  "version": "0.13.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
@@ -18,7 +18,11 @@
     "test:teams": "node team-test.cjs",
     "test:radio": "node radio-test.cjs",
     "test:motion": "node motion-test.cjs",
-    "test:music": "node music-test.cjs"
+    "test:music": "node music-test.cjs",
+    "test:balance": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON balance-test.mjs",
+    "test:terrain": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON terrain-test.mjs",
+    "test:operations": "node operations-test.cjs",
+    "test:livery": "node livery-test.cjs"
   },
   "keywords": [],
   "author": "",

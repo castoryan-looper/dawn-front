@@ -22,8 +22,25 @@ const notices = [
 ]
   .map((file) => fs.readFileSync(file, "utf8"))
   .join("\n\n");
+const nationalFlags = Object.fromEntries(
+  fs
+    .readdirSync("ui/flags")
+    .filter((n) => n.endsWith(".svg"))
+    .map((n) => [
+      n.slice(0, -4),
+      "data:image/svg+xml;base64," +
+        fs.readFileSync("ui/flags/" + n).toString("base64"),
+    ]),
+);
 module.exports = fs
   .readFileSync("index.html", "utf8")
+  .replace(
+    "</head>",
+    () =>
+      '<script type="application/json" id="nationalFlags">' +
+      JSON.stringify(nationalFlags) +
+      "</script></head>",
+  )
   .replace(
     '<link rel="stylesheet" href="ui.css" />',
     () => "<style>" + css + "</style>",

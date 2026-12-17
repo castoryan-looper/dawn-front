@@ -212,7 +212,7 @@ const template = require("./template.cjs").replace("/*GAME*/", () => js);
       for (let i = 0; i < 42; i++) order(14);
       const before = army().length;
       check(queues.troops.length === 42 && before > 144, "queue cap");
-      step(50);
+      step(85);
       paint();
       check(
         army().length > before && queues.troops.length === 41,

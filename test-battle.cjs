@@ -10,6 +10,9 @@ const source = fs
     `
   window.battle = {opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
     waterways,delivered,nodes,units:()=>units,clock:()=>t,stats,missing,
+    select,deploy,produce,order,queues,remaining,land,coverFor,V,fx,fog,project,mini,tech:researched,
+    focus(x,z,w=42){cx=x;cz=z;zoom=w;frame(last+50)},
+    render(){frame(last+40)},end:()=>end,
     advance(seconds) { for(let i=0;i<20*seconds && !end;i++)tick(.05) }
   };
   let last = performance.now()`,

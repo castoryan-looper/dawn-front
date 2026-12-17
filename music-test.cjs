@@ -59,7 +59,7 @@ async function run() {
       page.waitForFunction(fn, undefined, { timeout: 16000 });
     await page.click("#hubSettings");
     await wait(() => tracks.length === 1 && peak() > 0.008);
-    assert.equal(await page.inputValue("#music"), "45");
+    assert.equal(await page.inputValue("#music"), "60");
     assert.equal(await page.evaluate(() => tracks[0].seconds), 96);
     await page.locator("#radio").press("ArrowLeft");
     await wait(() => tracks[0].gains[3].value < 0.7);
@@ -79,6 +79,8 @@ async function run() {
       [96, 128, 64],
     );
     assert(await page.evaluate(() => tracks[1].at === tracks[2].at));
+    await wait(() => tracks[1].gains[0].value > 1.22);
+    console.log("Field gain before master",await page.evaluate(()=>tracks[1].gains[0].value*tracks[1].gains[1].value));
     await page.click("#pause");
     await wait(() => tracks[1].gains[2].value < 0.4);
     await page.click("#openSettings");
@@ -154,7 +156,7 @@ async function run() {
       gains[0] === 0 &&
         gains[1] > 0.04 &&
         gains[2] > 0.42 &&
-        gains[3] < 0.03 &&
+        gains[3] < gains[2]*.05 &&
         gains[4] < 0.001,
       JSON.stringify(gains),
     );

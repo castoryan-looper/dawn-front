@@ -29,7 +29,7 @@
           <button id="hubMusic" aria-pressed="false" aria-label="背景音乐" title="破晓前夜">播放音乐</button>
         </footer>
       </section>
-      <small class="release">V 0.11.1</small>
+      <small class="release">V 0.13.0</small>
       <main hidden id="skirmishLobby">
         <div id="brand">
           <h1>破晓战线</h1>
@@ -162,7 +162,7 @@
       <div id="atlasGrid"></div>
       <div class="atlasFoot">
         <span>4608 × 2816　/　2–8 方</span>
-        <span><b>◆</b> 战略要地　·　步兵驻守 5 秒接管</span>
+        <span><b>◆</b> 战略要地　·　工程兵驻守 5 秒接管</span>
         <button id="drawTheater">随机选图</button>
       </div>
     </dialog>
@@ -298,7 +298,7 @@
       <section>
         <h3>松岭前线　 /　 双人对决</h3>
         <p>
-          同一局域网的两位指挥官各领一支固定编队。摧毁对方指挥部或全歼部队即可获胜。本模式没有生产和增援。
+          同一局域网的两位指挥官各领一支固定编队。摧毁对方全部建筑即可获胜。本模式没有生产和增援。
         </p>
         <div class="peerRow">
           <button id="hostMatch">创建房间</button
@@ -379,7 +379,10 @@
           </p>
           <p>
             右键移动或攻击。<kbd>A</kbd> 后右键地面进攻移动，<kbd>S</kbd>
-            原地警戒，<kbd>Q</kbd> 施放技能。单选显示感知圈，闲置时自动迎击。
+            原地警戒，<kbd>Q</kbd> 施放技能。闲置时自动迎击。
+          </p>
+          <p>
+            按 N 展开小地图，滚轮缩放。击毁敌人按造价获得积分，晋升提高火力和生存能力。单选部队可查看脚下地形、移速和承伤变化，以及感知圈。轮式车辆走公路更快，步兵可以借林地掩护。选中雷达站按 Q 侦察 15 秒，选中机场按 Q 向可见陆地空降 4 名步兵。
           </p>
         </section>
         <section>
@@ -397,10 +400,10 @@
             取消指令或打开战局菜单，可调整音量、画面和滚屏。
           </p>
           <p>
-            步兵在公共建筑附近停留 5 秒可占领。◆
+            工程兵在公共建筑 6 格内驻留 5 秒可占领，敌方步兵可阻止接管。◆
             标记强化要地，深色陡坡阻断陆路。按
             <kbd>Tab</kbd>
-            查看电脑累计生产数。摧毁所有敌方指挥部或尚未展开的基地车即可获胜。
+            查看电脑累计生产数。遭遇战需摧毁敌方全部建筑及基地车。重工厂可生产基地车，选中后按 D 展开分基地。
           </p>
         </section>
       </div>
@@ -527,9 +530,17 @@
         <canvas
           id="map"
           aria-label="战术地图"
-          width="206"
-          height="126"
+          width="824"
+          height="504"
+          title="滚轮缩放 · 左键拖动定位 · 右键下令"
         ></canvas>
+        <div class="radarTools">
+          <button id="radarLess" aria-label="缩小小地图">−</button>
+          <button id="radarScale" title="恢复全区视野">全区</button>
+          <button id="radarMore" aria-label="放大小地图">+</button>
+          <button id="radarWide" aria-expanded="false">展开 N</button>
+        </div>
+        <div class="radarLegend"><span>● 我方</span><span>● 友军</span><span>● 敌军</span>　◈ 基地　■ 建筑　◆ 矿区　□ 视野</div>
       </div>
       <small id="hp"></small>
       <section id="objectives" hidden>

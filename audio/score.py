@@ -77,10 +77,42 @@ def tone(name, note, length):
         return (
             np.tanh(a * 1.34) * shape(t, 0.011, 0.08) * (0.66 + 0.34 * np.exp(-t * 6))
         )
-    if name == "drive":
-        a = sin(p) + 0.74 * sin(p * 1.501) + 0.42 * sin(p * 2.003)
-        y = np.tanh(3.4 * a + 0.33 * sin(p * 4.99))
-        return y * np.exp(-t * 4) * shape(t, 0.005, 0.083)
+    if name == "rail":
+        # Two vibrating strings through a soft-clipped amp and cabinet.
+        v = p + 0.017 * sin(31 * t) + 0.11 * (1 - np.exp(-t * 80))
+        a = np.zeros_like(t)
+        for ratio in (1, 1.4983):
+            for h in range(1, 12):
+                a += (
+                    sin(v * ratio * h + 0.03 * h)
+                    * np.exp(-t * (1.1 + 0.21 * h))
+                    * sin(0.61 * h)
+                    / h**0.91
+                )
+        a += 0.19 * noise(t, 950, 3700) * np.exp(-43 * t)
+        a = np.tanh(4.5 * a)
+        hz = np.fft.rfftfreq(len(t), 1 / RATE)
+        filt = (0.56 + 0.5 * np.exp(-(((hz - 980) / 700) ** 2))) / np.sqrt(
+            1 + (110 / (hz + 1)) ** 6 + (hz / 3750) ** 8
+        )
+        return np.fft.irfft(np.fft.rfft(a) * filt, len(t)) * shape(t, 0.003, 0.053)
+    if name == "grit":
+        x = sin(p) + 0.53 * sin(2 * p) + 0.29 * sin(3 * p) + 0.18 * sin(4 * p)
+        return np.tanh(1.88 * x) * np.exp(-t * 1.7) * shape(t, 0.006, 0.039)
+    if name == "signal":
+        q = (
+            p
+            + 0.004 * f * sin(t * 32) * np.minimum(1, t * 2.3)
+            + 0.28 * np.exp(-t * 30)
+        )
+        y = sum(sin(q * i + 0.2) * np.exp(-(1 + 0.52 * i) * t) / i for i in range(1, 8))
+        return np.tanh(y * 1.75) * shape(t, 0.02, 0.16)
+    if name == "pulse":
+        return (
+            (sin(p) + 0.3 * sin(p * 2.003) + 0.33 * sin(3 * p))
+            * np.exp(-t * 11)
+            * shape(t, 0.005, 0.043)
+        )
     raise ValueError(name)
 
 
@@ -296,122 +328,161 @@ def overture():
 
 
 def field():
-    # Two 32-bar movements over the same changes. The half-length combat
-    # percussion and bass loop stays phase-locked to either movement.
-    base, surge = Score(64, 120), Score(32, 120)
-    changes = "ddbc" + "ddgs" + "bbfc" + "ggsa" + "ddgc" + "bbcs" + "fdbe" + "ggsa"
-    for bar, chord in enumerate(changes * 2):
-        x = bar * 4
-        r, u, v, w, z = CHORDS[chord]
-        part = bar // 8
-        b = bar % 8
-        note, hit = base.note, base.hit
-        for k, n in enumerate((v, w, z)):
-            note(
-                x - 0.53 + 0.027 * k,
-                "strings",
-                n,
-                5.92,
-                0.093 if k != 1 else 0.122,
-                (0.41, -0.56, 0.19)[k],
-                0.47,
-            )
-        note(x, "bass", r, 3.9, 0.255)
-        if part in (0, 2, 4, 7):
-            seq = [u, u + 12, v, w, u, v, u + 12, w]
-        else:
-            seq = [u, w, z, w, v, w, u, v]
+    """Iron Passage. A 28-bar riff, breakdown and return, played twice.
+    At 105 bpm the two stems wrap exactly together every 128 seconds.
+    """
+    global rng
+    rng = np.random.default_rng(711)
+    tone.cache_clear()
+    drum.cache_clear()
+    base, surge = Score(56, 105), Score(28, 105)
+    roots = [
+        28,
+        28,
+        31,
+        26,
+        28,
+        28,
+        24,
+        26,
+        24,
+        24,
+        31,
+        26,
+        28,
+        28,
+        29,
+        26,
+        33,
+        31,
+        24,
+        26,
+        28,
+        28,
+        31,
+        33,
+        24,
+        26,
+        29,
+        26,
+    ]
+    groove = [
+        (0, 0.63),
+        (0.75, 0.28),
+        (1.5, 0.43),
+        (2, 0.36),
+        (2.5, 0.28),
+        (3.25, 0.54),
+    ]
+    alt = [(0, 0.48), (0.5, 0.34), (1.25, 0.62), (2, 0.7), (3, 0.35), (3.5, 0.34)]
+    hook = [
+        (0, 64, 1.33),
+        (1.5, 67, 0.75),
+        (2.5, 71, 1.75),
+        (4.5, 69, 0.6),
+        (5.25, 67, 0.75),
+        (6.25, 62, 1.1),
+        (7.5, 59, 0.35),
+    ]
+    for i in range(56):
+        b = i % 28
+        r = roots[b]
+        x = i * 4
+        breakbeat = 16 <= b < 20
+        sparse = breakbeat or (i >= 28 and b < 4)
+        riff = groove if b % 4 in (0, 2) else alt
+        if b % 4 == 3:
+            riff = [(0, 0.64), (0.75, 0.33), (1.5, 0.52), (2.5, 0.34), (3, 0.68)]
+        for j, (a, d) in enumerate(riff):
+            step = 7 if j == 3 and b % 2 == 0 else 12 if j == 4 else 0
+            if not sparse or j in (0, 3):
+                base.note(x + a, "grit", r + step, d + 0.13, 0.37, 0, 0.045)
+                if b < 8 or b >= 20:
+                    base.note(
+                        x + a + 0.009, "rail", r + 12, d + 0.09, 0.125, -0.6, 0.075
+                    )
+            if i < 28:
+                for side in (-1, 1):
+                    surge.note(
+                        x + a + (0.009 if side == 1 else 0),
+                        "rail",
+                        r + 12 + side * 0.067,
+                        d + 0.08,
+                        0.26,
+                        0.73 * side,
+                        0.055,
+                    )
+        if b in (0, 8, 16, 20):
+            base.hit(x, "boom", 0.28)
+            base.hit(x, "wash", 0.075, 0.41)
+        if b in (7, 15, 19, 27):
+            base.hit(x + 4 - 3 / base.beat, "lift", 0.077, -0.32)
+        # A slower, widely spaced electric lead answers the muted rhythm guitar.
+        if b in (0, 4, 8, 12, 20, 24):
+            for j, (a, key, d) in enumerate(hook):
+                offset = 0 if b < 8 else -5 if b < 16 else -12
+                if i >= 28 and j in (2, 4):
+                    offset += 5
+                base.note(
+                    x + a,
+                    "signal",
+                    key + offset,
+                    d,
+                    0.135 if b < 8 else 0.163,
+                    0.2,
+                    0.42,
+                )
+        if b in (2, 6, 10, 14, 22, 26):
+            for a, n, d in [
+                (0, 7, 1.75),
+                (2, 12, 0.75),
+                (3.5, 7, 1.15),
+                (5, 5, 0.7),
+                (6, 2, 1.58),
+            ]:
+                base.note(x + a, "signal", r + 24 + n, d, 0.123, -0.27, 0.43)
+        if b in range(8, 20) or i >= 48:
+            base.note(x, "rail", r + 12, 3.93, 0.125, 0.47, 0.35)
+            for j in range(8):
+                base.note(
+                    x + j / 2,
+                    "pulse",
+                    r + 24 + [0, 7, 12, 7, 0, 12, 7, 14][j],
+                    0.39,
+                    0.115 if j % 2 else 0.082,
+                    -0.4,
+                    0.23,
+                )
+        for a in (
+            [0, 2.5] if sparse else [0, 0.75, 2, 2.5] if b % 2 == 0 else [0, 1.5, 2.75]
+        ):
+            base.hit(x + a, "kick", 0.54)
+        for a in [2] if sparse else [1, 3]:
+            base.hit(x + a, "snare", 0.27)
+            base.hit(x + a + 0.013, "iron", 0.056, -0.33)
         for j in range(8):
-            if part in (3, 6) and b < 4 and j % 3 != 0:
-                continue
-            a = x + j * 0.5
-            note(a, "bow", seq[j], 0.62, 0.19 if j % 3 == 0 else 0.123, -0.34, 0.2)
-            if j in ([1, 4, 7] if bar % 2 == 0 else [2, 5]):
-                note(
-                    a + 0.012,
-                    "glass",
-                    seq[j] + 12,
-                    1.72,
-                    0.094 if part < 4 else 0.068,
-                    0.37,
-                    0.51,
-                )
-            if part not in (3, 6) or b > 3:
-                hit(a + 0.012, "hat", 0.048 if j % 2 else 0.021, 0.23)
-        if part in (1, 3, 5, 7) and b in (0, 2, 3, 5, 6):
-            note(x + 0.22, "horn", w, 3.8, 0.166, 0.11, 0.45)
-        if part in (1, 2, 4, 6):
-            for j, k in enumerate((z, w, v)):
-                note(
-                    x + [0, 1.5, 3][j],
-                    "keys",
-                    k + (12 if part < 4 else 0),
-                    2.5,
-                    0.125,
-                    0.02,
-                    0.44,
-                )
-        if part >= 4:
-            note(x - 0.23, "strings", z + 12, 4.91, 0.061, -0.29, 0.48)
-            if part != 6:
-                for j in (0, 1.5, 2, 3.25):
-                    note(x + j, "bass", r + 12, 0.52, 0.164, 0.01, 0.12)
-        if bar % 4 == 0:
-            hit(x, "boom", 0.47)
-            hit(x, "wash", 0.052, -0.46)
-        if b == 7:
-            hit(x - 2, "lift", 0.055, 0.35)
-        if part not in (3, 6) or b >= 4:
-            hit(x, "low", 0.295)
-            hit(x + 2, "iron", 0.097, -0.23)
-            hit(x + (3.5 if b % 2 else 2.75), "tom", 0.156, 0.29)
-        if bar >= 32:
-            continue
-        # Syncopated muted fifths, deep kick, two marching snares, wide toms.
-        note, hit = surge.note, surge.hit
-        pattern = (
-            [0, 0.75, 1.5, 2, 2.5, 3.25]
-            if b % 2 == 0
-            else [0, 0.5, 1.5, 1.75, 2.5, 3, 3.75]
-        )
-        for j in pattern:
-            accent = j in (0, 1.5, 2.5, 3)
-            for delta, pan in ((0, -0.66), (0.018, 0.66)):
-                note(
-                    x + j + delta,
-                    "drive",
-                    r + 12,
-                    0.69 if accent else 0.48,
-                    0.174 if accent else 0.102,
-                    pan,
-                    0.07,
-                )
-            if accent:
-                hit(x + j, "kick", 0.82 if j == 0 else 0.59)
-        for j in (1, 3):
-            hit(x + j - 0.035, "snare", 0.238, -0.35)
-            hit(x + j, "snare", 0.54, 0.15)
-            hit(x + j, "low", 0.29, 0.33)
-        for j in range(16):
-            hit(
-                x + j * 0.25,
+            base.hit(
+                x + j * 0.5 + 0.013 * (j % 2),
                 "hat",
-                (0.05, 0.037, 0.099, 0.028)[j % 4],
-                0.34 if j % 2 else -0.13,
+                0.034 if j % 2 == 0 else 0.071,
+                0.41,
             )
+        if b % 4 == 3:
+            for j, key in enumerate(["tom", "low", "tom", "low"]):
+                base.hit(x + 3 + j * 0.25, key, 0.185 + j * 0.04, -0.55 + j * 0.32)
+        if i >= 28:
+            continue
+        for a in [0, 0.5, 1.5, 2.25, 3.5]:
+            surge.hit(x + a, "kick", 0.21)
+        for a in [1, 3]:
+            surge.hit(x + a, "snare", 0.31)
+        for j in (3, 7, 11, 15):
+            surge.hit(x + j / 4, "hat", 0.081, -0.6)
         if b % 2 == 1:
-            for j in (2.75, 3.5, 3.75):
-                hit(x + j, "tom", 0.29, 0.28 if j == 3.5 else -0.34)
+            surge.hit(x + 2.5, "tom", 0.2, -0.36)
+            surge.hit(x + 3.75, "low", 0.26, 0.39)
         if b % 4 == 0:
-            hit(x, "boom", 0.75)
-            hit(x, "wash", 0.143, 0.43)
-        if b in (2, 3, 6, 7):
-            for j in (0, 1.5, 2.5):
-                note(x + j - 0.07, "horn", u, 1.31, 0.249, -0.2, 0.21)
-                note(x + j, "horn", v, 1.27, 0.164, 0.17, 0.24)
-        if b == 7:
-            for i in range(6):
-                hit(x + 3 + i / 6, "snare", 0.13 + 0.05 * i, -0.31 + 0.1 * i)
+            surge.hit(x, "wash", 0.11, 0.5)
     base.export("march")
     surge.export("surge")
 

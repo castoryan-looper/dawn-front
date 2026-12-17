@@ -912,3 +912,21 @@ nav button.busy::after {
     padding-block: 8px 15px;
   }
 }
+
+.radar::after {display:none}
+.radar #map {display:block;max-height:none}
+.radarTools {display:grid;grid-template-columns:27px 1fr 27px 66px;gap:2px;padding-top:3px}
+.radarTools button {font-size:12px;line-height:22px;padding:0;height:24px;color:#e0e6d4;background:#252c24;border:1px solid #4d5848}
+.radarTools button:hover:enabled {border-color:#f8bf65;color:#ffcb7c}
+.radarTools button:disabled {opacity:.4}
+.radarLegend {display:none}
+.largeRadar {
+  position:fixed;top:57px;right:13px;width:min(760px,89vw,calc((100vh - 160px)*1.63));
+  z-index:18;padding:7px;box-shadow:0 12px 45px #000a;
+}
+.largeRadar .radarTools {grid-template-columns:42px 1fr 42px 102px}
+.largeRadar .radarLegend {display:flex;justify-content:center;gap:15px;align-items:center;color:#e6ebd9;font-size:13px;line-height:29px}
+.radarLegend span:first-child {color:#62ffac}
+.radarLegend span:nth-child(2) {color:#65ceff}
+.radarLegend span:nth-child(3) {color:#ff6148}
+@media (max-height:730px){.radar:not(.largeRadar) #map{max-height:104px}}

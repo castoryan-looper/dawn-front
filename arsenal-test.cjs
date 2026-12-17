@@ -85,24 +85,24 @@ async function main() {
         lastMoved: 1,
         perk: trial.doctrine(factions[1], 33),
       };
-      check(trial.factor(assault, tank, 1) === 1.15, "advance bonus");
-      check(trial.factor(assault, tank, 3) === 0.85, "entrenchment");
+      check(trial.factor(assault, tank, 1) === 1.08, "advance bonus");
+      check(trial.factor(assault, tank, 4) === 0.92, "entrenchment");
       check(
         trial.factor(
           { ...assault, perk: trial.doctrine(factions[10], 33) },
           tank,
           1,
-        ) === 1.18,
+        ) === 1.05,
         "armor bonus",
       );
       const strike = { k: 34, perk: trial.doctrine(factions[0], 34) };
       check(
-        trial.factor(strike, { k: 37 }, 1) === 1.22 &&
+        trial.factor(strike, { k: 37 }, 1) === 1.13 &&
           trial.factor(strike, tank, 1) === 1,
         "naval strike",
       );
       const fighter = { k: 35, perk: trial.doctrine(factions[1], 35) };
-      check(trial.factor(fighter, { k: 34 }, 1) === 1.18, "air intercept");
+      check(trial.factor(fighter, { k: 34 }, 1) === 1.09, "air intercept");
       for (const [i, nation] of factions.entries()) {
         for (let k = 0; k <= 43; k++)
           check(!!designation(i, k), nation.name + " " + k);

@@ -110,14 +110,14 @@ async function main() {
         selector.dispatchEvent(new Event("change"));
         document.querySelectorAll("#catalog button").forEach((b, i) => {
           b.click();
-          (i < 30 ? names : sites).push(
+          (i < 31 ? names : sites).push(
             document.querySelector("#modelName").textContent,
           );
         });
       }
       return [names.filter(Boolean).length, sites.filter(Boolean).length];
     });
-    assert.deepEqual(totals, [240, 104]);
+    assert.deepEqual(totals, [248, 136]);
     await page.click("#exitArchive");
     assert.equal(await page.locator("#rivals option").count(), 7);
     await page.selectOption("#region", "01-forest");

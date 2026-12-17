@@ -40,7 +40,7 @@ async function run() {
         };
         const sound = radioTest.createAudio();
         const { troops, vehicles, fleet, flight } = radioTest.sections;
-        const kinds = [...troops, ...vehicles, ...fleet, ...flight, 32].filter(
+        const kinds = [...troops, ...vehicles, ...fleet, ...flight].filter(
           (k) => k <= 32,
         );
         const unique = new Set();

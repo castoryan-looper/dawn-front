@@ -46,7 +46,7 @@ export function soundtrack(ctx, output, assets) {
       const bus = ctx.createGain();
       bus.connect(fader);
       bus.gain.value = 0;
-      bus.gain.setTargetAtTime(menu ? 0.86 : 0.62, at, menu ? 0.15 : 0.47);
+      bus.gain.setTargetAtTime(menu ? 0.86 : 1.24, at, menu ? 0.15 : 0.47);
       const sources = buffers.map((buffer, i) => {
         const source = ctx.createBufferSource();
         source.buffer = buffer;

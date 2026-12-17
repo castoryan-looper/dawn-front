@@ -204,7 +204,7 @@ async function run() {
     for (const [id, value] of Object.entries({
       master: "79",
       radio: "99",
-      music: "46",
+      music: "61",
       effects: "0",
       resolution: "0.7",
     }))

@@ -50,6 +50,7 @@ export function sight(X, Z, allied, explored = false) {
     mask = layer();
   memory.fillStyle = "#050b11";
   if (!explored) memory.fillRect(0, 0, size, size);
+  const scans = [];
   let eyes = [],
     last = -1;
   function radius(k) {
@@ -72,11 +73,16 @@ export function sight(X, Z, allied, explored = false) {
   }
   function visible(p, extra = 0) {
     return eyes.some(
-      (u) => u.pos.distanceToSquared(p) <= (radius(u.k) + extra) ** 2,
+      (u) =>
+        u.pos.distanceToSquared(p) <= ((u.vision ?? radius(u.k)) + extra) ** 2,
     );
   }
   function update(units, t) {
     eyes = units.filter((u) => u.h > 0 && allied(0, u.s));
+    for (let i = scans.length - 1; i >= 0; i--) {
+      if (t >= scans[i].until) scans.splice(i, 1);
+      else eyes.push(scans[i]);
+    }
     for (let u of units)
       u.g.visible = !u.inside && (allied(0, u.s) || visible(u.pos));
     if (t >= last && t - last < 0.066) return;
@@ -87,7 +93,7 @@ export function sight(X, Z, allied, explored = false) {
         memory,
         center + scale * u.pos.x,
         center + scale * u.pos.z,
-        radius(u.k) * scale,
+        (u.vision ?? radius(u.k)) * scale,
       );
     mask.globalCompositeOperation = "source-over";
     mask.clearRect(0, 0, size, size);
@@ -100,7 +106,7 @@ export function sight(X, Z, allied, explored = false) {
         mask,
         center + scale * u.pos.x,
         center + scale * u.pos.z,
-        radius(u.k) * scale,
+        (u.vision ?? radius(u.k)) * scale,
       );
   }
   function draw(ctx, mc, project) {
@@ -118,7 +124,7 @@ export function sight(X, Z, allied, explored = false) {
     ctx.fill("evenodd");
     ctx.restore();
     mc.save();
-    if (X > 300) mc.globalAlpha = 0.48;
+    mc.globalAlpha = X > 300 ? 0.45 : 0.72;
     mc.drawImage(
       mask.canvas,
       center - X * scale,
@@ -132,5 +138,18 @@ export function sight(X, Z, allied, explored = false) {
     );
     mc.restore();
   }
-  return { visible, update, draw };
+  return {
+    visible,
+    update,
+    draw,
+    scans,
+    scan(pos, until) {
+      scans.push({
+        pos: pos.clone(),
+        vision: X > 300 ? 90 : X > 80 ? 46 : 19,
+        until,
+      });
+      last = -1;
+    },
+  };
 }

@@ -39,4 +39,10 @@
 
 ## 重新生成地形
 
-安装 Python 3、NumPy、SciPy、Pillow、requests 后，从项目根目录运行 `python art/theaters.py`。首次运行会下载高程瓦片，缓存在系统临时目录。脚本覆盖图册中的 24 个 JSON 文件。若编辑过原文件，请先保留副本。生成后运行 `npm run build` 和 `npm run test:theaters`。正常游玩不需要 Python 或网络。
+安装 Python 3、NumPy、SciPy、Pillow、requests 后，从项目根目录运行 `python art/theaters.py`。首次运行会下载高程瓦片，缓存在系统临时目录。脚本覆盖图册中的 24 个 JSON 文件。若编辑过原文件，请先保留副本。生成后按下面的步骤重建地表覆盖，再运行 `npm run build`、`npm run test:terrain` 和 `npm run test:theaters`。正常游玩不需要 Python 或网络。
+
+## 现代地表覆盖
+
+04、05、06、14、17 至 36 共 24 张地图叠加了 [ESA WorldCover 2021 v200](https://esa-worldcover.org/en/data-access) 的现代地表分类。下载瓦片后按照高程采样的中心和方向裁切、旋转并重采样为 289 × 177 格。游戏调整了海岸、出生区、季节和树木密度。不能据此推断战役年代的林线或街区。硫黄岛对应的瓦片未取得可用数据，使用火山岩与低灌丛规则。许可及署名见 [NOTICE](../NOTICE)。
+
+在项目根目录运行 `python -m pip install numpy requests tifffile` 和 `python art/landcover.py`。可向脚本传入缓存目录。只有重建原始数据才会请求远程瓦片，离线游戏读取内嵌的地表格网。

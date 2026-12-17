@@ -1,3 +1,5 @@
+import { paintName } from "./livery.js";
+import { research, describeSite } from "./technology.js";
 import { cardInfo, targetClasses, bodyType } from "./balance.js";
 import { flag } from "./faction-menu.js";
 import { units as specialists } from "./reinforcements.js";
@@ -124,22 +126,28 @@ export function gallery(teams) {
     el("modelName").textContent = designation(f, k);
     const perk = doctrine(teams[f], k);
     el("modelPerk").textContent =
-      k >= 38
-        ? specialists[k - 38][1]
-        : perk
-          ? perk.name + "　/　" + perk.effect
-          : k === 36
-            ? "齐射　/　三座炮塔分批开火"
-            : k === 37
-              ? "舰载联队　/　双机出击，投放后自动返航"
-              : "";
+      k >= 44
+        ? describeSite(teams[f], k)
+        : k >= 38
+          ? specialists[k - 38][1]
+          : perk
+            ? perk.name + "　/　" + perk.effect
+            : k === 36
+              ? "齐射　/　三座炮塔分批开火"
+              : k === 37
+                ? "舰载联队　/　双机出击，投放后自动返航"
+                : "";
     el("legend").textContent =
       "拖动旋转 · 滚轮缩放　 /　" +
       (k === 3
         ? "初始基地"
-        : "需要 " + requirements[k].map((q) => designation(f, q)).join(" + "));
+        : "需要 " +
+          research(teams[f], k, requirements)
+            .map((q) => designation(f, q))
+            .join(" + "));
     el("archiveFlag").replaceChildren(flag(f));
-    el("modelType").textContent = teams[f].name + "　 /　" + role(f, k);
+    el("modelType").textContent =
+      teams[f].name + "　 /　" + role(f, k) + "　·　" + paintName(f);
     Array.from(el("catalog").children).forEach((e, i) => {
       e.classList.toggle("active", catalog[i] === k);
       e.textContent =

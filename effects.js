@@ -1,3 +1,4 @@
+import { combatBonus } from "./veterancy.js";
 import { bodyType } from "./balance.js";
 import { height, human, building, air } from "./rules.js";
 import * as T from "three";
@@ -121,7 +122,7 @@ function particleMap() {
   let tex = new T.CanvasTexture(c);
   return tex;
 }
-export function effects(scene, camera, audio) {
+export function effects(scene, camera, audio, destroyed) {
   const clouds = [],
     flights = [],
     scars = [];
@@ -487,7 +488,7 @@ export function effects(scene, camera, audio) {
     }
     if ([38, 41, 42].includes(u.k)) u.kick = 1;
     let dir = finish.clone().sub(start),
-      heavy = [5, 6, 33, 36, 37].includes(u.k),
+      heavy = [5, 6, 33, 36, 37, 44, 46].includes(u.k),
       light = [1, 7, 40, 41, 42].includes(u.k);
     let length = dir.length();
     dir.normalize();
@@ -531,6 +532,7 @@ export function effects(scene, camera, audio) {
       puff(start, heavy ? 1.19 : 0.52, 0xaaa294);
     }
     flights.push({
+      shooter: u,
       visible,
       start,
       target,
@@ -540,7 +542,7 @@ export function effects(scene, camera, audio) {
       heavy,
       light,
       rocket,
-      tracer: u.k === 39,
+      tracer: u.k === 39 || u.k === 45,
       duration: Math.max(
         rocket ? 0.16 : 0.085,
         length / (rocket ? 32 : heavy ? 36 : 53),
@@ -559,7 +561,8 @@ export function effects(scene, camera, audio) {
       if (t >= 1) {
         flights.splice(i, 1);
         if (f.target.h <= 0) continue;
-        f.target.h -= f.damage;
+        f.target.h -= f.damage * combatBonus(f.shooter, f.target);
+        if (f.target.h <= 0) destroyed?.(f.shooter, f.target);
         if (!f.visible && !f.target.g.visible) continue;
         p.x += rnd(0.35);
         p.z += rnd(0.35);

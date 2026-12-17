@@ -64,3 +64,13 @@ crossings. South China Sea reefs and Midway are hand-authored game layouts.
   2015. All rights reserved;
 * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data
   courtesy of the U.S. Geological Survey.
+
+Land-cover grids in maps with a landCover field
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+Zanaga, D. et al. (2022). ESA WorldCover 10 m 2021 v200.
+https://doi.org/10.5281/zenodo.7254221
+https://esa-worldcover.org/en/data-access
+Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Cropped, rotated where appropriate and resampled from the map product's
+GeoTIFF overviews onto 289 by 177 grids. Classes are interpreted for scenery
+and gameplay. Waterways, spawn clearings and seasonal effects are game edits.

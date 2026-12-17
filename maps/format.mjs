@@ -46,6 +46,22 @@ export function validate(map) {
     p.every(Number.isFinite) &&
     Math.abs(p[0]) <= X + border &&
     Math.abs(p[1]) <= Z + border;
+  if (map.landCover !== undefined) {
+    check(
+      typeof map.landCover === "string" &&
+        map.landCover.length === Math.ceil((289 * 177) / 3) * 4 &&
+        /^[A-Za-z0-9+/]+$/.test(map.landCover),
+      "地表数据应为 289 × 177 字节",
+    );
+    const grid = atob(map.landCover);
+    for (let i = 0; i < grid.length; i++)
+      check(
+        [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100].includes(
+          grid.charCodeAt(i),
+        ),
+        "未知的地表类型",
+      );
+  }
   const mega = X === 2304;
   if (map.theater !== undefined) {
     const t = map.theater;
