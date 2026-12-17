@@ -9,55 +9,175 @@ export function lanRoom($, maps, factions, launch, getAudio) {
   const map = $("lanMap"),
     cpu = $("lanCPU"),
     ready = $("lanReady");
+  const list = $("lanList"),
+    name = $("lanName"),
+    refresh = $("lanRefresh");
   const status = (text) => ($("lanStatus").textContent = text);
+  const alias = "dawn.commander";
+  try {
+    name.value = localStorage.getItem(alias) || "";
+  } catch {}
+  if (!name.value)
+    name.value = "指挥官 " + (100 + Math.floor(Math.random() * 900));
   let ws,
     playing = false,
-    links = [];
+    timer,
+    request,
+    previous;
   const send = (m) => {
     if (ws?.readyState === 1) ws.send(JSON.stringify(m));
   };
-  const close = () => {
-    ws?.close();
+  function close() {
+    stopUpdates();
+    const current = ws;
     ws = null;
-  };
+    current?.close();
+  }
+  function stopUpdates() {
+    clearTimeout(timer);
+    request?.abort();
+    request = null;
+  }
   dialog.addEventListener("close", () => {
     if (!playing) close();
   });
   window.addEventListener("pagehide", close);
-  const busy = (b) => {
-    $("lanJoin").disabled = $("lanCreate").disabled = b;
-  };
-  function reset() {
-    entry.hidden = false;
-    waiting.hidden = true;
-    busy(false);
+  function display(panel) {
+    for (const section of [entry, help, waiting])
+      section.hidden = panel !== section;
+    $("lanFoot").hidden = panel === waiting;
+    $("lanTitle").textContent = "局域网大厅";
     $("lanNumber").textContent = "LAN　/　2–8";
+    $("lanRoom").querySelector(".close").ariaLabel =
+      panel === waiting ? "离开房间" : "关闭大厅";
   }
-  async function open() {
-    $("linkRoom").close();
-    dialog.showModal();
-    reset();
-    status("");
-    entry.hidden = help.hidden = true;
+  const busy = (b) => {
+    $("lanCreate").disabled = refresh.disabled = b;
+    name.disabled = b;
+    list.inert = b;
+  };
+  function drawRooms(rooms) {
+    const key = JSON.stringify(rooms);
+    if (previous === key) return;
+    previous = key;
+    const available = (r) => r.capacity - r.people - r.cpu;
+    const free = rooms.filter((r) => available(r) > 0).length;
+    $("lanTotal").textContent =
+      free + " 个可加入　/　共 " + rooms.length + " 个";
+    $("lanEmpty").hidden = !!rooms.length;
+    const active = document.activeElement?.dataset.room;
+    const rows = rooms
+      .sort((a, b) => Number(!available(a)) - Number(!available(b)))
+      .map((room) => {
+        const map = maps.find((m) => m.id === room.map);
+        const row = document.createElement("button");
+        row.dataset.room = (room.source || "local") + ":" + room.code;
+        row.disabled = !available(room) || !map;
+        const title = room.owner + " 的房间";
+        const action = row.disabled ? "已满" : "加入　›";
+        row.ariaLabel = title + " · " + map?.name + " · " + action;
+        const make = (tag, text) => {
+          const node = document.createElement(tag);
+          node.textContent = text;
+          return node;
+        };
+        const leader = document.createElement("div");
+        leader.append(
+          make("strong", title),
+          make("small", map?.name || "未知战场"),
+        );
+        const count = document.createElement("div");
+        count.className = "lanCount";
+        count.append(
+          make("span", room.people + " 玩家　" + room.cpu + " 电脑"),
+        );
+        const seats = document.createElement("div");
+        seats.className = "lanSeats";
+        for (let i = 0; i < room.capacity; i++) {
+          const cell = document.createElement("i");
+          if (i < room.people) cell.className = "person";
+          else if (i < room.people + room.cpu) cell.className = "bot";
+          seats.append(cell);
+        }
+        count.append(seats);
+        row.append(
+          leader,
+          count,
+          make("span", available(room) + " 空位"),
+          make("b", action),
+        );
+        row.onclick = () => connect("join", room);
+        return row;
+      });
+    list.replaceChildren(...rows);
+    if (active)
+      rows
+        .find((b) => b.dataset.room === active)
+        ?.focus({ preventScroll: true });
+  }
+  async function update() {
+    stopUpdates();
+    if (!dialog.open || playing || ws) return;
+    const controller = (request = new AbortController());
+    const deadline = setTimeout(() => controller.abort(), 3000);
+    refresh.disabled = true;
     try {
       if (location.protocol !== "http:") throw Error();
-      const info = await (
-        await fetch("/lan-info", { signal: AbortSignal.timeout(2500) })
-      ).json();
-      if (info.version !== version) throw Error();
-      links = info.addresses;
-      entry.hidden = false;
-      const code = /^#lan=(\d{6})$/.exec(location.hash)?.[1];
-      if (code) {
-        $("lanCode").value = code;
-        status("已填入邀请房号，请输入代号后加入。");
+      const response = await fetch("/lan-rooms", {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (request !== controller) return;
+      if (data.version !== version) {
+        display(help);
+        status("服务与游戏版本不同，请重启大厅并刷新网页。");
+        return;
       }
-      $("lanName").focus();
+      display(entry);
+      drawRooms(data.rooms);
+      $("lanScope").textContent = data.discovery
+        ? "局域网自动发现　·　列表自动更新"
+        : "当前大厅　·　列表自动更新";
+      timer = setTimeout(update, 1500);
     } catch {
-      help.hidden = false;
+      if (request !== controller) return;
+      display(help);
+      $("lanScope").textContent = "仅玩双人固定编队";
+      if (location.protocol === "http:") timer = setTimeout(update, 4000);
+    } finally {
+      clearTimeout(deadline);
+      if (request === controller) {
+        request = null;
+        refresh.disabled = false;
+      }
     }
   }
-  $("openLan").onclick = open;
+  function browse(message = "") {
+    close();
+    busy(false);
+    status(message);
+    previous = null;
+    list.replaceChildren();
+    $("lanEmpty").hidden = true;
+    $("lanTotal").textContent = "正在查找房间…";
+    $("lanScope").textContent = "";
+    display(entry);
+    update();
+  }
+  function open() {
+    $("linkRoom").close();
+    dialog.showModal();
+    browse();
+  }
+  $("network").onclick = $("openLan").onclick = open;
+  $("lanLeave").onclick = () => browse();
+  refresh.onclick = () => {
+    status("");
+    update();
+  };
+  name.onfocus = () => name.select();
   if (location.hash.startsWith("#lan")) open();
   maps.forEach((m, i) =>
     map.add(
@@ -73,16 +193,17 @@ export function lanRoom($, maps, factions, launch, getAudio) {
   );
   for (let i = 0; i <= 6; i++) cpu.add(new Option(i ? i + " 名" : "无", i));
   function render(m) {
-    entry.hidden = true;
-    waiting.hidden = false;
+    display(waiting);
     const host = m.me === 0,
       self = m.people.find((p) => p.id === m.me);
-    $("lanNumber").textContent = "房号　" + m.code;
-    const link =
-      links.find((u) => u.startsWith(location.origin + "/")) ||
-      links[0] ||
-      location.origin + "/";
-    $("lanUrl").value = link + "#lan=" + m.code;
+    const capacity = maps[m.map].spawns.length,
+      empty = capacity - m.people.length - m.bots.length;
+    $("lanTitle").textContent = m.people[0].name + " 的房间";
+    $("lanNumber").textContent = capacity - empty + " / " + capacity + " 席";
+    $("lanLeave").textContent = host ? "解散房间" : "退出房间";
+    $("lanAdvert").textContent = empty
+      ? "大厅可见　·　还可加入 " + empty + " 人"
+      : "房间已满";
     map.disabled = cpu.disabled = !host;
     map.value = m.map;
     cpu.value = m.bots.length;
@@ -150,56 +271,45 @@ export function lanRoom($, maps, factions, launch, getAudio) {
     ready.disabled = host && reason !== "全员就绪";
     ready.textContent = host ? "开始战斗" : self.ready ? "取消准备" : "准备";
     ready.onclick = () => send({ type: host ? "start" : "ready" });
-    status(
-      !links.length
-        ? "未检测到局域网 IPv4 地址，此链接仅限本机使用。"
-        : "同队共享视野。调整阵营、队伍或席位后需重新准备。",
-    );
+    status("同队共享视野。调整阵营、队伍或席位后需重新准备。");
   }
-  $("lanCopy").onclick = async () => {
-    $("lanUrl").select();
-    try {
-      await navigator.clipboard.writeText($("lanUrl").value);
-      status("邀请链接已复制。");
-    } catch {
-      status(
-        document.execCommand("copy")
-          ? "邀请链接已复制。"
-          : "链接已选中，按 Ctrl + C 复制。",
-      );
-    }
-  };
-  function connect(type) {
-    close();
+  function connect(type, room) {
+    if (ws) return;
+    stopUpdates();
     getAudio().resume();
     busy(true);
     status("正在连接…");
+    try {
+      localStorage.setItem(alias, name.value.trim());
+    } catch {}
     const socket = (ws = new WebSocket("ws://" + location.host + "/lan"));
-    socket.onopen = () =>
-      socket.send(
-        JSON.stringify({
+    const timeout = setTimeout(() => {
+      if (ws === socket && waiting.hidden) browse("连接超时，请重新选择房间。");
+    }, 6500);
+    socket.onopen = () => {
+      if (socket === ws)
+        send({
           type,
           version,
-          name: $("lanName").value,
-          code: $("lanCode").value.trim(),
-        }),
-      );
+          name: name.value,
+          code: room?.code,
+          source: room?.source,
+        });
+    };
     socket.onclose = () => {
-      if (socket === ws) {
-        reset();
-        status("房间已解散或连接中断。");
-      }
+      clearTimeout(timeout);
+      if (socket === ws && !playing) browse("房间已解散或连接中断。");
     };
     socket.onmessage = (e) => {
-      if (ws !== socket) return;
+      if (socket !== ws) return;
       const m = JSON.parse(e.data);
-      if (m.type === "room") render(m);
+      if (m.type === "room") {
+        clearTimeout(timeout);
+        render(m);
+      }
       if (m.type === "error") {
-        status(m.error);
-        if (waiting.hidden) {
-          busy(false);
-          close();
-        }
+        if (waiting.hidden) browse(m.error);
+        else status(m.error);
       }
       if (m.type === "begin") {
         playing = true;
@@ -216,8 +326,4 @@ export function lanRoom($, maps, factions, launch, getAudio) {
     };
   }
   $("lanCreate").onclick = () => connect("create");
-  $("lanJoin").onclick = () => connect("join");
-  $("lanCode").onkeydown = (e) => {
-    if (e.key === "Enter") $("lanJoin").click();
-  };
 }

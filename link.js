@@ -14,7 +14,8 @@ export function linkRoom(el, launch, getAudio) {
     pc = null;
   }
   dialog.addEventListener("close", stop);
-  el("network").onclick = () => {
+  el("lanDirect").onclick = () => {
+    el("lanRoom").close();
     dialog.showModal();
     el("signalForm").hidden = true;
     for (const id of ["hostMatch", "joinMatch"])

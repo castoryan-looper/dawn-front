@@ -1,6 +1,6 @@
 {
   "name": "dawn",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
@@ -26,7 +26,8 @@
     "lan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan.cjs",
     "test:lan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-relay-test.cjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-test.cjs",
     "test:recon": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON recon-test.cjs",
-    "test:lan-teams": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-team-test.cjs"
+    "test:lan-teams": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-team-test.cjs",
+    "test:discovery": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-discovery-test.cjs"
   },
   "keywords": [],
   "author": "",

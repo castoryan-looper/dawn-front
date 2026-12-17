@@ -5,16 +5,16 @@ const path = require("node:path");
 const { networkInterfaces } = require("node:os");
 const { randomInt } = require("node:crypto");
 const { WebSocketServer } = require("ws");
+const { directory } = require("./lan-discovery.cjs");
 const { version } = require("./package.json");
 const maps = JSON.parse(require("./maps/read.cjs"));
 const factions = require("./nations.js").nations.length;
 const privateIP = (ip) =>
   /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-const addresses = () =>
+const adapters = () =>
   Object.values(networkInterfaces())
     .flat()
-    .filter((n) => n.family === "IPv4" && !n.internal && privateIP(n.address))
-    .map((n) => n.address);
+    .filter((n) => n.family === "IPv4" && !n.internal && privateIP(n.address));
 const valid = (n, limit) => Number.isInteger(n) && n >= 0 && n < limit;
 const send = (ws, data) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(data));
@@ -42,8 +42,9 @@ function place(seats, map) {
     used.push(p);
   }
 }
-function serve(port = 4174, localOnly = false) {
-  const hosts = localOnly ? [] : addresses(),
+function serve(port = 4174, localOnly = false, testUdpPort = null) {
+  const interfaces = localOnly ? [] : adapters();
+  const hosts = interfaces.map((n) => n.address),
     rooms = new Map();
   const allowed = (req) =>
     privateIP(req.socket.remoteAddress) &&
@@ -55,19 +56,12 @@ function serve(port = 4174, localOnly = false) {
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     if (!allowed(req) || req.method !== "GET") return res.writeHead(403).end();
-    if (req.url === "/lan-info") {
+    if (req.url === "/lan-rooms") {
       res.writeHead(200, {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
       });
-      return res.end(
-        JSON.stringify({
-          version,
-          addresses: hosts.map(
-            (ip) => "http://" + ip + ":" + server.address().port + "/",
-          ),
-        }),
-      );
+      return res.end(JSON.stringify(lobby.list()));
     }
     if (!["/", "/play.html"].includes(req.url)) return res.writeHead(404).end();
     const file = path.join(__dirname, "play.html");
@@ -84,6 +78,29 @@ function serve(port = 4174, localOnly = false) {
       .on("error", () => res.destroy())
       .pipe(res);
   });
+  const lobby = directory({
+    interfaces:
+      localOnly && testUdpPort
+        ? [{ address: "127.0.0.1", netmask: "255.0.0.0" }]
+        : interfaces,
+    testLoopback: localOnly && !!testUdpPort,
+    udpPort: (localOnly && testUdpPort) || 4175,
+    port: () => server.address()?.port,
+    mapSeats: new Map(maps.map((m) => [m.id, Math.min(8, m.spawns.length)])),
+    local: () =>
+      [...rooms.values()]
+        .filter((r) => !r.started && r.users.has(r.owner))
+        .map((r) => ({
+          code: r.code,
+          owner: r.users.get(r.owner).name,
+          map: maps[r.map].id,
+          people: r.users.size,
+          cpu: r.bots.length,
+          capacity: Math.min(8, maps[r.map].spawns.length),
+        })),
+  });
+  server.on("close", lobby.stop);
+  server.once("error", lobby.stop);
   const sockets = new WebSocketServer({
     noServer: true,
     maxPayload: 2 * 1024 * 1024,
@@ -92,7 +109,11 @@ function serve(port = 4174, localOnly = false) {
     if (
       req.url !== "/lan" ||
       !allowed(req) ||
-      req.headers.origin !== "http://" + req.headers.host ||
+      !(
+        req.headers.origin === "http://" + req.headers.host ||
+        (req.headers.origin === undefined &&
+          req.headers["x-dawn-lobby"] === lobby.id)
+      ) ||
       sockets.clients.size >= 64
     )
       return socket.destroy();
@@ -110,8 +131,10 @@ function serve(port = 4174, localOnly = false) {
     }
   }, 12000);
   server.on("close", () => clearInterval(heartbeat));
+  server.once("error", () => clearInterval(heartbeat));
   const broadcast = (r, m) => r.users.forEach((_, s) => send(s, m));
   function show(r, reset = true) {
+    lobby.changed();
     if (reset) for (const [s, p] of r.users) p.ready = s === r.owner;
     for (const [s, p] of r.users)
       send(s, {
@@ -125,16 +148,19 @@ function serve(port = 4174, localOnly = false) {
   }
   sockets.on("connection", (ws) => {
     let r,
+      upstream,
       me,
       count = 0,
       next = 0;
     ws.live = true;
     ws.on("pong", () => (ws.live = true));
     ws.on("close", () => {
+      if (upstream) upstream.close();
       if (!r) return;
       r.users.delete(ws);
       if (ws === r.owner) {
         rooms.delete(r.code);
+        lobby.changed();
         for (const peer of r.users.keys()) peer.close(4001, "host left");
       } else if (!r.started) show(r);
       else {
@@ -155,6 +181,10 @@ function serve(port = 4174, localOnly = false) {
       }
       if (binary || ++count > 220 || (ws !== r?.owner && data.length > 32768))
         return ws.close(4002);
+      if (upstream) {
+        if (upstream.readyState === 1) upstream.send(data, { binary: false });
+        return;
+      }
       let m;
       try {
         m = JSON.parse(data);
@@ -179,6 +209,11 @@ function serve(port = 4174, localOnly = false) {
           };
           rooms.set(code, r);
         } else if (m.type === "join") {
+          if (m.source !== undefined) {
+            upstream = lobby.join(ws, m);
+            if (!upstream) reject(ws, "房间已关闭，请从列表重新选择");
+            return;
+          }
           const found = rooms.get(m.code);
           if (!found || found.started) return reject(ws, "房间不存在或已开战");
           if (
@@ -247,7 +282,10 @@ function serve(port = 4174, localOnly = false) {
       }
       if (!host) return;
       if (m.type === "setup" && valid(m.map, maps.length) && valid(m.cpu, 8)) {
-        if (r.users.size + m.cpu > Math.min(8, maps[m.map].spawns.length))
+        if (
+          Math.max(2, r.users.size) + m.cpu >
+          Math.min(8, maps[m.map].spawns.length)
+        )
           return reject(ws, "地图席位不足，请先减少电脑");
         r.map = m.map;
         r.bots = r.bots.slice(0, m.cpu);
@@ -269,6 +307,7 @@ function serve(port = 4174, localOnly = false) {
         )
           return reject(ws, "至少两名真人、两支队伍，且所有人已准备");
         r.started = true;
+        lobby.changed();
         // Release a loading barrier even if a browser fails to initialise WebGL.
         const timeout = setTimeout(() => {
           if (!r.running)
@@ -293,11 +332,47 @@ function serve(port = 4174, localOnly = false) {
   });
   return server.listen(port, localOnly ? "127.0.0.1" : "0.0.0.0", () => {
     if (localOnly) return;
-    console.log("房主打开 http://127.0.0.1:" + port + "/#lan");
+    console.log("本机大厅 http://127.0.0.1:" + port + "/#lan");
     for (const ip of hosts)
       console.log("局域网加入 http://" + ip + ":" + port + "/#lan");
     console.log("仅用于信任的局域网。保持本窗口开启，Ctrl+C 关闭。");
   });
 }
 module.exports = { serve };
-if (require.main === module) serve(Number(process.env.PORT || 4174));
+if (require.main === module) {
+  const port = Number(process.env.PORT || 4174);
+  const service = serve(port);
+  if (process.platform !== "win32" || !process.argv.includes("--open")) {
+    service.once("error", (e) => {
+      console.error("大厅启动失败", e.message);
+      process.exitCode = 1;
+    });
+  } else {
+    const open = () => {
+      const url = "http://127.0.0.1:" + port + "/#lan";
+      const browser = require("node:child_process").spawn(
+        "explorer.exe",
+        [url],
+        { windowsHide: true, stdio: "ignore" },
+      );
+      browser.on("error", () => console.log("请在浏览器打开 " + url));
+    };
+    service.once("listening", open);
+    service.once("error", async (e) => {
+      if (e.code === "EADDRINUSE") {
+        try {
+          const response = await fetch(
+            "http://127.0.0.1:" + port + "/lan-rooms",
+            { signal: AbortSignal.timeout(1500), redirect: "error" },
+          );
+          if ((await response.json()).version === version) {
+            open();
+            return;
+          }
+        } catch {}
+      }
+      console.error("无法启动大厅，请检查端口或关闭旧版服务。", e.code);
+      process.exitCode = 1;
+    });
+  }
+}

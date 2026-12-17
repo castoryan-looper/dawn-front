@@ -38,18 +38,31 @@ async function test() {
     if (name === "北辰") {
       await page.locator("#lanRoom .close").click();
       await page.click("#network");
-      await page.click("#openLan");
     }
     await page.fill("#lanName", name);
     return page;
   }
   try {
     const h = await peer(base + "#lan", "北辰");
+    const g = await peer((process.env.LAN_GUEST_URL || base) + "#lan", "海风");
+    await g.waitForSelector("#lanEmpty");
     await h.click("#lanCreate");
-    await h.waitForSelector("#lanUrl");
+    await g.waitForSelector("#lanList button:enabled");
+    assert.match(await g.innerText("#lanList"), /北辰/);
+    await h.waitForSelector("#lanWaiting");
     await h.selectOption("#lanMap", "0");
     await h.waitForFunction(
       () => document.getElementById("lanCPU").value === "0",
+    );
+    await g.waitForFunction(() =>
+      document.getElementById("lanList").textContent.includes("松岭前线"),
+    );
+    await g.click("#lanList button");
+    await g.waitForSelector("#lanWaiting");
+    assert.equal(await h.innerText("#lanAdvert"), "房间已满");
+    await g.click("#lanLeave");
+    await h.waitForFunction(() =>
+      document.getElementById("lanAdvert").textContent.includes("加入 1 人"),
     );
     await h.selectOption("#lanMap", "6");
     await h.waitForFunction(
@@ -57,12 +70,10 @@ async function test() {
     );
     await h.selectOption("#lanCPU", "1");
     await h.waitForSelector("#lanRows>div:nth-child(2)");
-    const code = (await h.inputValue("#lanUrl")).split("#")[1];
-    const g = await peer(
-      (process.env.LAN_GUEST_URL || base) + "#" + code,
-      "海风",
+    await g.waitForFunction(() =>
+      document.getElementById("lanList").textContent.includes("1 电脑"),
     );
-    await g.click("#lanJoin");
+    await g.click("#lanList button:enabled");
     await g.waitForSelector("#lanRows>div:nth-child(3)");
     await g.locator("#lanRows .mine select").first().selectOption("6");
     await h.waitForFunction(
@@ -75,7 +86,11 @@ async function test() {
         .locator("#lanRoom")
         .screenshot({ path: "../../work/lan-room.png" });
     console.log("Coop lobby ready");
+    const spectator = await peer(base + "#lan", "候补");
+    await spectator.waitForSelector("#lanList button");
     await h.click("#lanReady");
+    await spectator.waitForSelector("#lanEmpty");
+    await spectator.close();
     for (const page of [h, g])
       await page.waitForSelector("body.networked", { state: "attached" });
     await g.waitForFunction(

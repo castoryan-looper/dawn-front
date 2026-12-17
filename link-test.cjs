@@ -29,6 +29,7 @@ async function check() {
       });
       await page.goto(pathToFileURL(path.resolve("play.html")).href);
       await page.click("#network");
+      await page.click("#lanDirect");
       return page;
     }
     const h = await peer(),

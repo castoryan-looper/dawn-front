@@ -14,5 +14,5 @@ if not exist "node_modules\ws\package.json" (
     exit /b 1
   )
 )
-call npm.cmd run lan
-pause
+call npm.cmd run lan -- --open
+if errorlevel 1 pause

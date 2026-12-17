@@ -49,11 +49,11 @@ async function main() {
     await h.waitForFunction(
       () => document.querySelectorAll("#lanRows>div").length === 1,
     );
-    const code = await h.inputValue("#lanUrl");
+
     const all = [h];
     for (let i = 1; i < 4; i++) {
-      const p = await peer(new URL(code).hash);
-      await p.click("#lanJoin");
+      const p = await peer("#lan");
+      await p.click("#lanList button:enabled");
       await p.waitForSelector("#lanRows>.mine");
       all.push(p);
     }
