@@ -473,13 +473,15 @@ export function effects(scene, camera, audio, destroyed, terrain) {
     p.y += airHeight(u) + u.mount.position.y;
     return p;
   }
-  function launch(u, target, damage, muzzle, delay = 0) {
+  function launch(u, target, damage, muzzle, delay = 0, drop = null) {
     if (!muzzle && u.k === 23) {
       const gun = u.shell.getObjectByName("bowGun");
       if (gun) muzzle = gun.localToWorld(new T.Vector3(0.825, 0.17, 0));
     }
+    if (!muzzle && u.k === 51)
+      muzzle = u.shell.localToWorld(new T.Vector3(1.63, 0.77, 0));
     let start = muzzle || aim(u),
-      finish = aim(target);
+      finish = drop?.point || aim(target);
     if (u.k === 0 || u.k === 5) start.y = 1.15 * u.size + u.mount.position.y;
     const type = typeFor(u.k);
     if (u.k === 38 || u.k === 39) start.y = u.mount.position.y + 1.57 * u.size;
@@ -531,6 +533,7 @@ export function effects(scene, camera, audio, destroyed, terrain) {
     }
     const visible = u.g.visible || target.g.visible;
     flights.push({
+      drop,
       shooter: u,
       visible,
       start,
@@ -583,7 +586,7 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         if (f.visible) discharge(f);
       }
       const t = Math.min(1, f.elapsed / f.duration);
-      const p = f.target.h > 0 ? aim(f.target) : f.finish.clone();
+      const p = !f.drop && f.target.h > 0 ? aim(f.target) : f.finish.clone();
       if (f.type) rounds.fly(f, p, t);
       else {
         p.lerpVectors(f.start, p, t);
@@ -591,13 +594,16 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       }
       if (t >= 1) {
         flights.splice(i, 1);
-        if (f.target.h > 0 && f.damage > 0) {
-          f.target.h -= f.damage * combatBonus(f.shooter, f.target);
-          if (f.target.h <= 0) {
-            f.target.overkill = !!f.type || f.heavy;
-            destroyed?.(f.shooter, f.target);
+        function hit(v, damage) {
+          if (v.h <= 0 || damage <= 0) return;
+          v.h -= damage * combatBonus(f.shooter, v);
+          if (v.h <= 0) {
+            v.overkill = !!f.type || f.heavy;
+            destroyed?.(f.shooter, v);
           }
         }
+        if (f.drop) f.drop.impact?.(hit);
+        else hit(f.target, f.damage);
         if (!f.visible && !f.target.g.visible) continue;
         p.x += rnd(0.35);
         p.z += rnd(0.35);

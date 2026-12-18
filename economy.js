@@ -158,7 +158,7 @@ export function economy({
   }
   function cast(u) {
     const now = time(),
-      def = skills[u.k];
+      def = u.skill || skills[u.k];
     if (!def || u.ready > now) return false;
     if (u.k === 28) {
       undock(u);
@@ -234,6 +234,7 @@ export function economy({
         return false;
       }
     }
+    if (u.fit?.id === "r") u.h = Math.min(u.a[3], u.h + 0.14 * u.a[3]);
     u.ready = now + def[1];
     u.pulse = now;
     return true;

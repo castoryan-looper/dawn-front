@@ -88,6 +88,12 @@ function mobilize(
     if (threat.air && aa < 4) choose(39, 38);
     if (threat.heavy && vehicles < 6) choose(33, 5, 43);
     if (threat.fort && count(6) < 4) choose(6, 34);
+    if (
+      count(18) &&
+      !count(51) &&
+      (threat.air || threat.ship || count(24) || count(37))
+    )
+      choose(51);
     if (threat.ship && count(24) < 3) choose(24, 43);
     if (threat.services && !count(16)) choose(16);
     if (!count(15) && count(14) > 2) choose(15);
@@ -106,6 +112,12 @@ function mobilize(
       count(34) + count(35) + count(43) >= 3
     )
       choose(48);
+    if (count(10) && count(19) && bot.funds > reserve + 2200) {
+      if (count(47) && count(50) < 1 && (threat.fort || bot.difficulty === 2))
+        choose(50);
+      if (!count(49) && !count(48) && count(34) + count(35) + count(43) >= 1)
+        choose(49);
+    }
     if (bot.funds > reserve + 1850 && count(10))
       choose(threat.air ? 35 : 34, 43, 4);
     if (bot.funds > reserve + 3150 && count(18) && count(36) + count(37) < 2)
@@ -251,7 +263,10 @@ export function commandAI({
         v.h > 0 &&
         !v.inside &&
         !allied(s, v.s) &&
-        mine.some((a) => a.pos.distanceToSquared(v.pos) <= awareness[a.k] ** 2),
+        mine.some(
+          (a) =>
+            a.pos.distanceToSquared(v.pos) <= (a.vision ?? awareness[a.k]) ** 2,
+        ),
     );
     bot.observed = bot.observed.filter((c) => c.until > t);
     for (const v of contacts)
@@ -467,7 +482,7 @@ export function commandAI({
       const raid = !mission && (bot.launches % 3 === 1 || threat.fort);
       const siege = !mission && (threat.fort || bot.launches % 3 === 2);
       const preference = siege
-        ? [6, 33, 5, 34, 0]
+        ? [50, 6, 33, 5, 34, 0]
         : raid
           ? raiders
           : [0, 5, 33, 14, 41];

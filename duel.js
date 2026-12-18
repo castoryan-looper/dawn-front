@@ -1,6 +1,6 @@
 import { airState, readAir, recall } from "./sorties.js";
 import { replayShot } from "./naval-wing.js";
-import { setExperience } from "./veterancy.js";
+import { setExperience, specializeVeteran } from "./veterancy.js";
 import { building, compatible } from "./rules.js";
 import { awareness } from "./perception.js";
 // Short head-to-head rounds on the same field. The host advances a single
@@ -125,6 +125,10 @@ export function synchronize({
       const [id, x, z, target, rush] = cmd,
         u = opponent(id);
       if (!u || u.s !== 1 || u.h <= 0 || building(u.k)) continue;
+      if (action === "firepower" || action === "protection") {
+        specializeVeteran(u, action === "firepower" ? 1 : 2);
+        continue;
+      }
       if (action === "recall") {
         recall(u);
         continue;
@@ -178,7 +182,7 @@ export function synchronize({
       }
       if (
         !Array.isArray(row) ||
-        row.length !== 14 ||
+        row.length !== 15 ||
         !row.every(Number.isFinite)
       )
         return;
@@ -194,7 +198,8 @@ export function synchronize({
       u.g.rotation.y = yaw;
       u.h = h;
       setExperience(u, Math.max(0, xp));
-      readAir(u, row.slice(9));
+      readAir(u, row.slice(9, 14));
+      u.training = row[14];
       u.ready = ready;
       u.fastUntil = boost;
       u.contact = opponent(target);
@@ -279,6 +284,7 @@ export function synchronize({
               u.contact?.number ?? -1,
               u.xp || 0,
               ...(airState(u)?.map((v) => v ?? 0) ?? [0, 0, 0, 0, 0]),
+              u.training || 0,
             ],
       );
       send({ rows, time: t + dt, shots: shots.splice(0), result });

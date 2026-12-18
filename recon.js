@@ -1,6 +1,11 @@
 import { awareness } from "./perception.js";
 // Vision is independent of weapon range, target acquisition and aggro.
+export function warningRange(X, u, t) {
+  if (u.parked || u.landed > 0.5) return 8;
+  return sightRange(X, 49) * (u.actionUntil > t ? 1.7 : 1);
+}
 export function sightRange(X, k) {
+  if (k === 49) return X > 300 ? 150 : X > 80 ? 66 : 30;
   const base = k === 3 ? 15 : k === 11 ? 14 : k === 22 ? 16 : awareness[k];
   if (X <= 80) return base;
   const factor = X > 300 ? 2.35 : 1.48;

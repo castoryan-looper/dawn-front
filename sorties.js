@@ -37,6 +37,8 @@ export const endurance = {
   35: 54,
   43: 49,
   48: 88,
+  49: 82,
+  50: 61,
 };
 export const aircraft = (k) => Object.hasOwn(endurance, k);
 export const airHeight = (u) =>
@@ -52,7 +54,7 @@ export const flightStatus = (u) =>
         ? "返航"
         : u.feeding
           ? "供油中"
-          : u.k === 48 && !u.goal
+          : (u.k === 48 || u.k === 49) && !u.goal
             ? "巡航空域"
             : "飞行";
 export function airState(u) {
@@ -67,6 +69,7 @@ export function airState(u) {
   ];
   if (u.k === 48)
     a.push(Math.round((u.supply ?? maxSupply) * 1000), u.feeding || 0);
+  if (u.k === 50) a.push(u.payload ?? 3, u.salvoAt || 0);
   return a;
 }
 export function readAir(u, state) {
@@ -80,6 +83,10 @@ export function readAir(u, state) {
   if (u.k === 48) {
     u.supply = state[5] / 1000;
     u.feeding = state[6];
+  }
+  if (u.k === 50) {
+    u.payload = state[5];
+    u.salvoAt = state[6];
   }
   const [fuel, landed, mode, id, bay] = state;
   Object.assign(u, {
@@ -149,6 +156,7 @@ export function flightControl({
     u.stand = p;
   }
   function place(u) {
+    if (u.k === 50) u.payload = 3;
     u.parked = true;
     u.rtb = false;
     u.landed = 1;
@@ -180,7 +188,7 @@ export function flightControl({
   }
   // Pump into a single receiver. Lock on until topped up so two
   // low aircraft do not steal the hose from each other every frame.
-  function refuel(u, dt) {
+  function refuel(u, dt, t) {
     let next = null;
     if (u.landed === 0 && u.supply > 0) {
       for (const v of nearby(u)) {
@@ -204,7 +212,11 @@ export function flightControl({
     }
     u.feeding = next?.netId || 0;
     if (!next) return;
-    const pumped = Math.min(dt * 0.15, u.supply, 0.96 - next.fuel);
+    const pumped = Math.min(
+      dt * 0.15 * (u.actionUntil > t ? 1.6 : 1),
+      u.supply,
+      0.96 - next.fuel,
+    );
     u.supply -= pumped;
     next.fuel += pumped;
     if (u.supply < 0.00001) recall(u);
@@ -218,6 +230,7 @@ export function flightControl({
     }
     if (!aircraft(u.k)) return false;
     u.fuel ??= 1;
+    if (u.k === 50) u.payload ??= 3;
     if (u.k === 48) u.supply ??= maxSupply;
     u.landed ??= 0;
     if (!u.airbase || u.airbase.h <= 0) {
@@ -251,6 +264,7 @@ export function flightControl({
       if (!u.goal && !u.target && !u.task && u.k !== 26) {
         if (
           u.k === 25 ||
+          u.k === 49 ||
           u.k === 48 ||
           u.stationary ||
           !nearby(u).some(
@@ -274,13 +288,21 @@ export function flightControl({
       endurance[u.k] * (width > 300 ? 3.2 : width > 80 ? 1.55 : 1);
     u.fuel = Math.max(
       0,
-      u.fuel - (dt / duration) * (u.k === 1 && u.actionUntil > t ? 0.5 : 1),
+      u.fuel -
+        (dt / duration) *
+          ((u.k === 26 || u.k === 1) && u.actionUntil > t ? 0.5 : 1),
     );
     const d = u.stand ? u.pos.distanceTo(u.stand) : Infinity;
     if (!u.rtb) {
       u.landed = Math.max(0, u.landed - dt * 1.48);
       u.idle =
-        u.goal || u.target || u.contact || u.task || u.k === 26 || u.k === 48
+        u.goal ||
+        u.target ||
+        u.contact ||
+        u.task ||
+        u.k === 26 ||
+        u.k === 48 ||
+        u.k === 49
           ? 0
           : (u.idle || 0) + dt;
       if (u.stand && (u.idle >= 5 || u.fuel * duration <= reserve(u, d))) {
@@ -298,7 +320,7 @@ export function flightControl({
       if (!u.s) tip("燃油耗尽 · 飞机损失");
       return true;
     }
-    if (u.k === 48 && !u.rtb) refuel(u, dt);
+    if (u.k === 48 && !u.rtb) refuel(u, dt, t);
     if (!u.rtb) return false;
     u.contact = u.task = null;
     if (u.stand) {
@@ -315,7 +337,7 @@ export function poseAircraft(u) {
   if (!u.flightFrame) return;
   const blend = u.landed || 0;
   const scale =
-    u.k === 48 ? 1.36 - 1.168 * blend : 1 - blend * (u.k === 26 ? 0.78 : 0.7);
+    u.k >= 48 ? 1.36 - 1.168 * blend : 1 - blend * (u.k === 26 ? 0.78 : 0.7);
   u.ring.position.y = 0.09 + 0.26 * blend;
   u.ring.scale.setScalar(1 - 0.66 * blend);
   u.flightFrame.scale.setScalar(scale);

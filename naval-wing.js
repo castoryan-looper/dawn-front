@@ -1,3 +1,5 @@
+import { missiles } from "./equipment.js";
+import { bombRun } from "./bomb-run.js";
 import { Vector3 } from "three";
 
 // Carrier flights reuse the two deck meshes, so their shadows, paint and
@@ -108,8 +110,27 @@ export function salvo(ship, target, damage, fx) {
 }
 
 // A client replays fire control locally. Damage only comes from host snapshots.
+export function missileVolley(u, target, damage, t, fx) {
+  const n = missiles(u, t);
+  for (let i = 0; i < n; i++) {
+    const rack = u.fit.shape === "rack";
+    const forward = u.fit.shape === "compact" ? 1.45 : 1.85;
+    const x = rack ? 2.1 : forward + (i % 4 < 2 ? -0.18 : 0.15);
+    const z =
+      (i % 2 ? 1 : -1) * (rack ? 0.42 : 0.16 + Math.floor(i / 4) * 0.143);
+    fx.launch(
+      u,
+      target,
+      damage / u.fit.count,
+      u.shell.localToWorld(new Vector3(x, rack ? 1.1 : 0.77, z)),
+      i * 0.089,
+    );
+  }
+}
 export function replayShot(a, b, now, fx) {
-  if (a.k === 37) scramble(a, b, 0, now);
+  if (a.k === 51) return missileVolley(a, b, 0, now, fx);
+  if (a.k === 50) bombRun(a, b, fx);
+  else if (a.k === 37) scramble(a, b, 0, now);
   else if (a.k === 36) {
     aimBatteries(a, b, 0.2, true);
     salvo(a, b, 0, fx);

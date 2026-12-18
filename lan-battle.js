@@ -1,3 +1,4 @@
+import { serviceState, receiveService } from "./field-service.js";
 import { airState, readAir } from "./sorties.js";
 import { replayShot } from "./naval-wing.js";
 import { building, lineFor, duration } from "./rules.js";
@@ -93,7 +94,7 @@ export function networkMatch({
   }
   function frame(s, t) {
     const see = viewOf(s),
-      visible = units().filter((u) => allied(s, u.s) || see(u.pos));
+      visible = units().filter((u) => allied(s, u.s) || see(u.pos, 0, u));
     const ids = new Set(visible.map((u) => u.netId));
     const rows = visible.map((u) => [
       u.netId,
@@ -121,6 +122,11 @@ export function networkMatch({
       u.actionUntil || 0,
       u.smokeUntil || 0,
       u.screenUntil || 0,
+      u.training || 0,
+      serviceState(u),
+      u.aegisUntil || 0,
+      u.fleetUntil || 0,
+      u.revealedUntil || 0,
     ]);
     const alive = players.some((_, i) => allied(s, i) && remaining[i] > 0);
     const won = !players.some((_, i) => !allied(s, i) && remaining[i] > 0);
@@ -154,7 +160,7 @@ export function networkMatch({
       ),
       scans: scans(s).map((a) => [a.pos.x, a.pos.z, a.vision, a.until]),
       deaths: losses
-        .filter((u) => allied(s, u.s) || see(u.pos))
+        .filter((u) => allied(s, u.s) || see(u.pos, 0, u))
         .map((u) => u.netId),
       shots: shots.filter(([a, b]) => ids.has(a) && ids.has(b)),
       tip: messages.get(s),
@@ -269,6 +275,11 @@ export function readUnit(u, row, V) {
     screenUntil,
   ] = row;
   readAir(u, flight);
+  u.training = row[25] || 0;
+  receiveService(u, row[26]);
+  u.aegisUntil = row[27] || 0;
+  u.fleetUntil = row[28] || 0;
+  u.revealedUntil = row[29] || 0;
   u.pulse = pulse ?? undefined;
   u.to = V(x, z);
   if (building(u.k) || u.pos.distanceToSquared(u.to) > 144) u.pos.copy(u.to);

@@ -29,7 +29,7 @@
           <button id="hubMusic" aria-pressed="false" aria-label="背景音乐" title="破晓前夜">播放音乐</button>
         </footer>
       </section>
-      <small class="release">V 0.17.0</small>
+      <small class="release">V 0.18.0</small>
       <main hidden id="skirmishLobby">
         <div id="brand">
           <h1>破晓战线</h1>
@@ -426,6 +426,9 @@
             全选作战单位。生产建筑自带集结点，点击建筑后左键可改设。
           </p>
           <p>
+            框选后右栏按兵种分组。左键选出该类，右键移出，点「恢复原队」还原。点击行尾技能键可仅让该类施放。<kbd>Z</kbd> 在当前选择与生产栏间切换。老兵可选一次火力或防护强化，建筑可安装抢修组。
+          </p>
+          <p>
             右键移动或攻击。<kbd>A</kbd> 后右键地面进攻移动，<kbd>S</kbd>
             原地警戒，<kbd>Q</kbd> 施放技能。闲置时自动迎击。
           </p>
@@ -577,7 +580,7 @@
         <button id="menuReturn" title="战局菜单 Esc">菜单</button>
       </div>
     </header>
-    <aside id="production" aria-label="战术地图与生产">
+    <aside id="production" aria-label="战术地图、所选目标与生产">
       <div class="radar">
         <canvas
           id="map"
@@ -601,6 +604,10 @@
         <p></p>
         <small></small>
       </section>
+      <div id="contextSwitch" hidden role="group" aria-label="侧栏视图">
+        <button id="inspectSelection" title="查看所选目标 · Z" aria-keyshortcuts="Z"></button>
+        <button id="showProduction" title="切换生产菜单 · Z" aria-keyshortcuts="Z"></button>
+      </div>
       <section id="detachment" hidden>
         <h3>快速编队</h3>
         <small>点击选择存活队员<br />F 全选　A 进攻　Q 技能</small>
@@ -622,6 +629,7 @@
           title="取消防御工程并全额退款"
         ></button>
       </section>
+      <section id="inspector" hidden aria-label="战场指令"></section>
       <nav>
         <button id="sites">基地</button><button id="defense">防御</button>
         <button id="troops">步兵</button><button id="vehicles">车辆</button>

@@ -1,8 +1,30 @@
+import { extra } from "./equipment.js";
 import { human, naval, air, building } from "./rules.js";
 
 // Durations and cooldowns are in simulation seconds. Area buffs refresh,
 // never stack, so selecting an entire formation cannot multiply a bonus.
 export const tactics = {
+  2: ["抢修模式", 28, "7 秒内维修间隔缩短 35%。"],
+  4: ["俯冲攻击", 27, "6 秒内对地伤害提高 35%。"],
+  25: ["紧急救援", 29, "7 秒内治疗间隔缩短 35%。"],
+  26: ["节油巡航", 32, "12 秒内耗油减半。"],
+  27: ["海上抢修", 28, "7 秒内维修间隔缩短 35%。"],
+  48: ["快速输油", 35, "10 秒内供油速度提高 60%，仍消耗储备。"],
+  51: [
+    "区域防空",
+    32,
+    "10 秒内对空火力 +40%，施放时 10 格内的友方舰艇受到的空袭伤害降低 35%。",
+  ],
+  49: [
+    "广域扫描",
+    40,
+    "持续 12 秒，雷达视野扩大 70%，与友军共享。右键指定巡航空域。",
+  ],
+  50: [
+    "密集投弹",
+    36,
+    "12 秒内下次攻击沿航线投下 3 枚炸弹，每枚为常规威力的 60%，消耗 1 组载弹。",
+  ],
   14: ["卧倒掩护", 19, "原地卧倒 7 秒，承伤降低 45%，移动解除。"],
   15: ["急救包", 26, "为周围 6 格内的友军步兵恢复 38 点耐久。"],
   0: ["烟幕掩护", 27, "为 5 格内友方地面载具提供 5 秒烟幕，承伤降低 30%。"],
@@ -48,6 +70,12 @@ export function activate(u, now, units, allied, tip) {
   const speed = (duration) =>
     (u.fastUntil = Math.max(u.fastUntil || 0, now + duration));
   const duration = {
+    2: 7,
+    4: 6,
+    25: 7,
+    26: 12,
+    27: 7,
+    48: 10,
     14: 7,
     0: 5,
     5: 7,
@@ -56,12 +84,15 @@ export function activate(u, now, units, allied, tip) {
     33: 8,
     39: 7,
     23: 9,
+    51: 10,
     24: 7,
     36: 8,
     1: 8,
     34: 6,
     35: 7,
     43: 5,
+    49: 12,
+    50: 12,
   }[u.k];
   if (u.k === 15 || u.k === 37) {
     const medic = u.k === 15;
@@ -85,6 +116,24 @@ export function activate(u, now, units, allied, tip) {
       (v) => !building(v.k) && !air(v.k) && !human(v.k) && !naval(v.k),
       (v) => (v.smokeUntil = now + 5),
     );
+  if (u.k === 51) {
+    const { id, time } = u.fit;
+    u.actionUntil = now + time;
+    if (id === "area")
+      apply(
+        10,
+        (v) => naval(v.k),
+        (v) => (v.aegisUntil = Math.max(v.aegisUntil || 0, now + time)),
+      );
+    if (id === "guard")
+      apply(
+        9,
+        (v) => naval(v.k),
+        (v) => (v.fleetUntil = Math.max(v.fleetUntil || 0, now + time)),
+      );
+    if (id === "dash") speed(time);
+    if (id === "repair") u.h = Math.min(u.a[3], u.h + u.a[3] * 0.16);
+  }
   if (u.k === 24)
     apply(
       8,
@@ -101,13 +150,31 @@ export function automatic(u, now) {
   return !!u.contact || ([7, 23, 1].includes(u.k) && !!u.task);
 }
 export function reload(u, t) {
-  return u.actionUntil > t ? ({ 6: 0.65, 39: 0.68, 43: 0.6 }[u.k] ?? 1) : 1;
+  const base =
+    u.actionUntil > t
+      ? ({
+          2: 0.65,
+          25: 0.65,
+          27: 0.65,
+          6: 0.65,
+          39: 0.68,
+          43: 0.6,
+          51: { dash: 0.78, range: 0.85 }[u.fit?.id],
+        }[u.k] ?? 1)
+      : 1;
+  return extra(u, t) === "b" ? base * 0.77 : base;
 }
 export function combatEffect(u, v, t) {
   let power = 1;
   if (u.actionUntil > t) {
+    if (u.k === 51) {
+      const id = u.fit?.id ?? "area";
+      if (id === "area" && air(v.k)) power = 1.4;
+      if (id === "aa" && air(v.k)) power = 1.65;
+      if (id === "surface") power = naval(v.k) ? 1.55 : building(v.k) ? 1.2 : 1;
+    }
     if (u.k === 36 && building(v.k)) power = 1.3;
-    if (u.k === 34 && !air(v.k) && !naval(v.k)) power = 1.35;
+    if ((u.k === 4 || u.k === 34) && !air(v.k) && !naval(v.k)) power = 1.35;
     if (u.k === 35 && air(v.k)) power = 1.3;
   }
   const guard =
@@ -122,6 +189,14 @@ export function combatEffect(u, v, t) {
       : 1;
   return (
     power *
-    Math.min(guard, v.smokeUntil > t ? 0.7 : 1, v.screenUntil > t ? 0.75 : 1)
+    Math.min(
+      guard,
+      extra(v, t) === "a" ? 0.76 : 1,
+      v.fleetUntil > t ? 0.7 : 1,
+      v.k === 51 && v.fit?.id === "repair" && v.actionUntil > t ? 0.75 : 1,
+      air(u.k) && v.aegisUntil > t ? 0.65 : 1,
+      v.smokeUntil > t ? 0.7 : 1,
+      v.screenUntil > t ? 0.75 : 1,
+    )
   );
 }

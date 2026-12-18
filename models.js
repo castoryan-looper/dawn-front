@@ -1,3 +1,5 @@
+import { equipment } from "./equipment.js";
+import { bomber } from "./bomber.js";
 import { tanker } from "./tanker.js";
 import { productionSite } from "./production-sites.js";
 import { refinery, detailBuilding } from "./architecture.js";
@@ -374,8 +376,14 @@ export function makeModels() {
         base = batch(material, building(k)),
         cap = batch(material);
       const nation = nations[f];
-      if (k === 48) {
-        tanker(base, nation, team);
+      if (k === 51) {
+        vessel(base, nation.style, k, team, g, material, equipment(f, k));
+        g.add(base.mesh());
+        return storeModel(g);
+      }
+      if (k >= 48) {
+        if (k === 50) bomber(base, nation, team);
+        else tanker(base, nation, team, k === 49);
         g.add(base.mesh());
         return storeModel(g);
       }
@@ -403,12 +411,15 @@ export function makeModels() {
       else if (k === 36 || k === 37)
         capitalShip(base, g, nation, k, team, () => batch(material));
       else if (k >= 17 && k <= 22) outpost(base, f, k, team, g, material);
-      else if (k === 23 || k === 24) vessel(base, f, k, team, g, material);
+      else if (k === 23 || k === 24)
+        vessel(base, f, k, team, g, material, equipment(country, k));
       else if (k === 8) refinery(base, nation, team, g, () => batch(material));
       else if (k === 3 || (k >= 9 && k <= 13)) facility(base, f, k, team);
       else if (k === 1 || k === 4) airframe(base, f, k, team, g, material);
       else if (k === 32) constructionRig(base, f, team);
       else vehicle(base, cap, f, k, team);
+      if ([0, 5, 6, 7, 33].includes(k))
+        vehicleDetails(base, cap, k, equipment(country, k), nation.paint);
       if (building(k) && k !== 8) detailBuilding(base, nation, k, team);
       g.add(base.mesh());
       if ([0, 5, 6, 7, 33].includes(k)) {
@@ -422,6 +433,108 @@ export function makeModels() {
     }
     return cache.get(key).clone();
   };
+}
+// Field equipment changes the silhouette and the way the platform reads at RTS distance.
+function vehicleDetails(base, turret, kind, fit, paint) {
+  const main = kind === 33,
+    heavy = kind === 5 || main,
+    small = kind === 7;
+  const width = main ? 0.98 : heavy ? 0.86 : small ? 0.49 : 0.69;
+  const length = main ? 1.55 : heavy ? 1.24 : small ? 0.71 : 1.02;
+  const khaki = new T.Color(paint).lerp(new T.Color(0x737960), 0.24);
+  for (const side of signs) {
+    if (fit.id === "a") {
+      for (let i = 0; i < 4; i++)
+        base.box(
+          -length * 0.69 + i * length * 0.44,
+          0.73,
+          width * side,
+          0.35,
+          0.19,
+          0.12,
+          khaki,
+          CAMO,
+          0.03,
+        );
+      turret.box(
+        -0.19,
+        0.21,
+        side * (width * 0.48),
+        0.46,
+        0.22,
+        0.075,
+        iron,
+        PLATE,
+      );
+    }
+    if (fit.id === "b") {
+      // Externally mounted lockers and extra ordnance cases.
+      base.box(
+        -length * 0.83,
+        0.95,
+        side * width * 0.65,
+        0.36,
+        0.27,
+        0.33,
+        khaki,
+        PLATE,
+      );
+      base.box(
+        -length * 0.83,
+        1.1,
+        side * width * 0.65,
+        0.36,
+        0.04,
+        0.34,
+        iron,
+        VENT,
+      );
+    }
+    if (fit.id === "c") {
+      for (let i = 0; i < 3; i++)
+        turret.box(
+          -0.32 + i * 0.23,
+          0.29,
+          side * width * 0.43,
+          0.23,
+          0.085,
+          0.28,
+          khaki,
+          CAMO,
+          0.06,
+          side * 0.05,
+        );
+    }
+    if (fit.id === "m")
+      base.box(
+        -length * 0.88,
+        0.8,
+        side * width * 0.6,
+        0.27,
+        0.24,
+        0.19,
+        khaki,
+        PLATE,
+      );
+    if (fit.id === "r") {
+      base.box(
+        -length * 0.8,
+        0.95,
+        side * width * 0.54,
+        0.43,
+        0.18,
+        0.27,
+        khaki,
+        ROLL,
+      );
+      base.can(-length * 0.95, 1.06, side * width * 0.54, 0.059, 0.16, alum);
+    }
+  }
+  if (fit.id === "p") {
+    turret.box(-0.25, 0.43, 0.19, 0.16, 0.2, 0.16, khaki, PLATE);
+    turret.box(-0.14, 0.47, 0.19, 0.04, 0.083, 0.12, white, GLASS);
+    turret.can(-0.4, 0.49, -0.23, 0.019, 0.38, iron);
+  }
 }
 function vehicle(
   { box: B, can: C, slope: P, wheel: beginWheel },
@@ -1448,11 +1561,34 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
     B(j * (edge - 0.55), 0.241, edge - 0.18, 0.73, 0.19, 0.16, team);
 }
 
-function vessel({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
+function vessel(
+  { box: B, can: C, slope: P, add },
+  f,
+  k,
+  team,
+  g,
+  material,
+  fit,
+) {
   const [a, b, roof, l] = colors[f],
-    large = k === 24,
-    L = (large ? 5.48 : 3.83) * [1, 0.98, 1.05, 0.91, 0.97, 1.07, 1, 0.94][f],
-    d = large ? 1.49 : 1.18;
+    large = k === 24 || k === 51,
+    L =
+      (k === 51
+        ? fit.shape === "compact"
+          ? 6.6
+          : fit.shape === "rack"
+            ? 8.7
+            : 8.5
+        : large
+          ? 5.48 * (fit?.id === "m" ? 0.94 : 1)
+          : 3.83 * (fit?.id === "a" ? 1.06 : 1)) *
+      [1, 0.98, 1.05, 0.91, 0.97, 1.07, 1, 0.94][f],
+    d =
+      k === 51
+        ? fit.shape === "compact"
+          ? 1.51
+          : 1.83
+        : (large ? 1.49 : 1.18) * (fit?.id === "a" ? 1.12 : 1);
   // Continuous hull with a tapered bow and a narrow painted waterline.
   const contours = [
     [-0.49, 0.32],
@@ -1521,6 +1657,10 @@ function vessel({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
         );
       }
     }
+  }
+  if (k === 51) {
+    destroyer(B, P, C, L, team, f, g, material, fit);
+    return;
   }
   for (let s of signs) {
     for (let i = 0; i < 5; i++) {
@@ -1760,4 +1900,313 @@ function constructionRig({ box: B, can: C, slope: P, wheel }, f, team) {
   }
   B(-0.92, 2.26, 0, 0.513, 0.142, 0.912, team, PLATE);
   B(-0.92, 2.34, 0, 0.414, 0.026, 0.73, white, STENCIL);
+}
+
+// The three deck groups follow the tapered hull. Local +X points forward.
+function destroyer(B, P, C, L, team, f, g, material, fit) {
+  const steel = [
+    0x899eaa, 0x8999a4, 0x829594, 0x88918f, 0x8a949b, 0x8b9ba5, 0x8a989b,
+    0x89959d,
+  ][f];
+  const shape = fit.shape;
+  const korean = fit.nation === 18,
+    chinese = fit.nation === 0;
+  const british = fit.nation === 8,
+    french = fit.nation === 9 || fit.nation === 5;
+  const aegis = shape === "array";
+  const tower =
+    shape === "dome"
+      ? 0.94
+      : shape === "tower"
+        ? 0.74
+        : shape === "rack"
+          ? 0.39
+          : 0.53;
+  const compact = shape === "compact";
+  const bridgeW = compact ? 1.1 : aegis ? 1.63 : 1.47;
+  const bridgeY = compact ? 1.42 : aegis ? 1.69 : 1.58;
+  const glass = 0x274452,
+    trim = 0x536572;
+  // Foredeck and aft vertical launch cells.
+  function cells(x, y, n) {
+    B(x, y, 0, n * 0.19 + 0.06, 0.056, 1.16, black, DECK);
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < 6; j++)
+        B(
+          x + (i - (n - 1) / 2) * 0.19,
+          y + 0.04,
+          (j - 2.5) * 0.187,
+          0.158,
+          0.03,
+          0.151,
+          (i + j) % 3 ? steel : trim,
+          PLATE,
+        );
+  }
+  if (shape === "rack") {
+    for (const sign of signs)
+      for (let i = 0; i < 2; i++) {
+        B(
+          1.65,
+          0.85 + i * 0.17,
+          sign * (0.41 + i * 0.105),
+          0.94,
+          0.18,
+          0.18,
+          trim,
+          PLATE,
+          0.32,
+        );
+        B(
+          2.1,
+          1 + i * 0.17,
+          sign * (0.41 + i * 0.105),
+          0.1,
+          0.16,
+          0.17,
+          black,
+          VENT,
+          0.32,
+        );
+      }
+  } else cells(L * 0.219, 0.647, fit.count >= 6 ? 5 : 3);
+
+  P(-0.4, 0.841, 0, 3.69, 0.48, 1.59, 3.45, 1.36, steel, PLATE);
+  P(0.55, 1.285, 0, 1.71, 0.466, 1.445, 1.3, 1.19, steel, PLATE, -0.08);
+  P(
+    0.49,
+    bridgeY,
+    0,
+    1.31,
+    0.169,
+    bridgeW * 0.88,
+    1.45,
+    bridgeW * 0.95,
+    glass,
+    GLASS,
+    0.054,
+  );
+  B(0.53, bridgeY + 0.113, 0, 1.51, 0.062, bridgeW, alum, DECK);
+  for (const s of signs) {
+    B(0.53, bridgeY + 0.15, s * bridgeW * 0.47, 1.5, 0.045, 0.092, team);
+    for (let i = 0; i < 5; i++)
+      B(
+        0.05 + i * 0.245,
+        bridgeY,
+        s * bridgeW * 0.46,
+        0.027,
+        0.174,
+        0.052,
+        steel,
+      );
+    B(0.64, 1.29, s * 0.684, 0.43, 0.306, 0.058, trim, PLATE, 0, 0, -s * 0.235);
+    B(-0.32, 0.849, s * 0.748, 0.84, 0.19, 0.078, trim, VENT);
+    B(-1.194, 0.851, s * 0.749, 0.74, 0.14, 0.091, team);
+    B(-0.31, 1.16, s * 0.587, 0.65, 0.162, 0.191, 0xc57a3b, PLATE);
+    for (const x of [-0.59, -0.085])
+      B(x, 1.193, s * 0.589, 0.032, 0.139, 0.21, iron);
+    C(-0.09, 1.84, 0.495 * s, 0.102, 0.221, white);
+    B(0.92, 1.793, 0.561 * s, 0.069, 0.123, 0.075, s > 0 ? 0xd93224 : 0x1da06a);
+    B(-0.7, 0.405, s * 0.894, 1.83, 0.107, 0.04, team);
+    B(L * 0.327, 0.664, s * 0.47, 0.215, 0.076, 0.093, alum);
+    C(L * 0.42, 0.66, s * 0.199, 0.052, 0.094, iron);
+  }
+  for (let i = -2; i <= 2; i++)
+    B(1.213, bridgeY, i * 0.227, 0.062, 0.187, 0.028, steel, 0, -0.49);
+  P(
+    0.36,
+    1.78 + tower * 0.5,
+    0,
+    0.69,
+    tower,
+    0.745,
+    0.408,
+    0.405,
+    steel,
+    PLATE,
+    -0.061,
+  );
+  const top = 1.8 + tower + (british ? 0.46 : 0);
+  if (aegis) {
+    P(0.63, 1.44, 0, 1.51, 0.59, 1.62, 1.32, 1.36, steel, PLATE);
+    for (const sign of signs) {
+      B(
+        0.68,
+        1.46,
+        sign * 0.809,
+        0.53,
+        0.44,
+        0.05,
+        0x566e7c,
+        PLATE,
+        0,
+        0,
+        -sign * 0.13,
+      );
+      B(
+        -0.16,
+        1.12,
+        sign * 0.772,
+        0.53,
+        0.37,
+        0.05,
+        0x566e7c,
+        PLATE,
+        0,
+        0,
+        sign * 0.12,
+      );
+    }
+    if (korean) P(-1.52, 1.24, 0, 1.57, 0.47, 1.61, 1.39, 1.37, steel, PLATE);
+  }
+  if (british)
+    P(0.3, top - 0.47, 0, 0.65, 0.95, 0.65, 0.3, 0.3, steel, PLATE, -0.12);
+  if (french) {
+    P(-1.31, 1.83, 0, 0.57, 0.92, 0.68, 0.31, 0.31, steel, PLATE, -0.12);
+    B(-1.43, 2.31, 0, 0.12, 0.27, 0.79, trim, VENT, 0, 0.2);
+    C(-1.43, 2.54, 0, 0.026, 0.28, iron);
+  }
+  if (chinese)
+    P(-0.32, 1.21, 0, 0.47, 0.61, 1.05, 0.42, 0.84, steel, PLATE, -0.12);
+
+  if (shape === "array" || shape === "tower") {
+    for (const sign of signs) {
+      B(
+        0.43,
+        1.38,
+        sign * 0.637,
+        0.52,
+        0.38,
+        0.055,
+        0x727f85,
+        PLATE,
+        0,
+        0,
+        -0.11 * sign,
+      );
+      B(
+        0.85,
+        1.89,
+        sign * 0.227,
+        0.058,
+        0.3,
+        0.37,
+        0x697a83,
+        PLATE,
+        0,
+        sign * 0.4,
+      );
+    }
+  }
+  if (shape === "dome" && !british) {
+    C(0.29, top + 0.14, 0, 0.32, 0.28, 0xd6dfdf);
+    P(0.29, top + 0.33, 0, 0.57, 0.19, 0.57, 0.16, 0.16, 0xd6dfdf, PLATE);
+  }
+  B(0.29, top, 0, 0.47, 0.067, 1.013, trim);
+  for (let s of signs) {
+    B(
+      0.348,
+      1.99,
+      0.299 * s,
+      0.342,
+      0.247,
+      0.042,
+      trim,
+      PLATE,
+      0,
+      0,
+      -s * 0.295,
+    );
+    C(0.31, top + 0.16, 0.455 * s, 0.013, 0.33, iron);
+  }
+  C(0.297, top + 0.14, 0, 0.065, 0.441, iron);
+  const scan = batch(material);
+  if (british) {
+    const radome = new T.SphereGeometry(1, 16, 12);
+    scan.add(radome, 0, 0.02, 0, 0.33, 0.29, 0.33, 0xd4dce0, PLATE);
+    scan.box(0, 0.03, 0, 0.34, 0.19, 0.05, trim, VENT);
+  } else {
+    scan.box(0, 0, 0, 0.086, 0.205, f === 2 ? 1.1 : 0.874, trim, VENT);
+  }
+  if (!british) scan.box(0, 0.113, 0, 0.098, 0.036, 0.9, alum);
+  scan.can(0, 0.252, 0, 0.017, 0.28, black);
+  const radar = scan.mesh();
+  radar.name = "scanner";
+  radar.position.set(0.297, top + 0.37 + (shape === "dome" ? 0.2 : 0), 0);
+  g.add(radar);
+  for (const x of compact || chinese
+    ? [-0.76]
+    : french
+      ? [-0.58, -1.04]
+      : [-0.441 - fit.rake, -0.995 - fit.rake]) {
+    P(
+      x,
+      1.417,
+      0,
+      chinese ? 0.68 : 0.436,
+      0.709,
+      0.889,
+      0.34,
+      0.704,
+      steel,
+      SIDING,
+      -0.148 - fit.rake,
+    );
+    B(x - 0.155, 1.813, 0, chinese ? 0.57 : 0.381, 0.141, 0.725, black, VENT);
+    for (let s of signs) C(x - 0.167, 1.9, s * 0.176, 0.136, 0.089, iron, VENT);
+  }
+  P(-1.945, 1.219, 0, 1.024, 0.522, 1.38, 0.83, 1.183, steel, PLATE);
+  B(-2.433, 0.967, 0, 0.044, 0.584, 0.904, trim, ROLL, 0, -0.0);
+  B(-2.442, 1.332, 0, 0.062, 0.067, 0.93, team);
+  if (shape === "rack") {
+    // Aft gun mount gives gun/missile destroyers a second turret silhouette.
+    C(-1.917, 1.57, 0, 0.27, 0.14, trim, PLATE);
+    P(-1.917, 1.77, 0, 0.55, 0.31, 0.42, 0.32, 0.29, steel, PLATE);
+    B(-2.37, 1.8, 0, 0.65, 0.085, 0.085, iron, PLATE, -0.12);
+  } else if (!compact)
+    cells(-1.917, korean ? 1.56 : 1.505, korean ? 6 : fit.count >= 6 ? 4 : 2);
+  // Flight deck markings.
+  const aft = -L * 0.389;
+  B(aft, 0.622, 0, 1.35, 0.023, 1.405, trim, DECK);
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8;
+    B(
+      aft + 0.518 * Math.sin(a),
+      0.64,
+      0.518 * Math.cos(a),
+      0.202,
+      0.012,
+      0.029,
+      white,
+      0,
+      0,
+      a,
+    );
+  }
+  for (let s of signs) B(aft + s * 0.133, 0.642, 0, 0.059, 0.015, 0.502, white);
+  B(aft, 0.643, 0, 0.281, 0.015, 0.06, white);
+  C(L * 0.327, 0.719, 0, 0.35, 0.196, trim, PLATE);
+  const gun = batch(material);
+  gun.slope(
+    0,
+    0.15,
+    0,
+    0.685,
+    0.322,
+    0.537,
+    0.458,
+    0.388,
+    steel,
+    PLATE,
+    -0.087,
+  );
+  for (const z of shape === "rack" ? [-0.071, 0.071] : [0]) {
+    gun.box(0.565, 0.211, z, 0.84, 0.064, 0.064, iron, 0, 0.137);
+    gun.box(0.371, 0.187, z, 0.295, 0.103, 0.102, trim, PLATE, 0.137);
+    gun.box(0.989, 0.271, z, 0.12, 0.079, 0.077, black, 0, 0.137);
+  }
+  const mount = gun.mesh();
+  mount.name = "bowGun";
+  mount.position.set(L * 0.327, 0.806, 0);
+  g.add(mount);
 }

@@ -1,7 +1,8 @@
 // IDs 0–13 preserve the existing roster. Indexes are shared by gallery,
 // production, simulation and AI. The first requirement is the production site.
-export const air = (k) => [1, 4, 25, 26, 34, 35, 40, 43, 48].includes(k);
-export const naval = (k) => [23, 24, 27, 36, 37].includes(k);
+export const air = (k) =>
+  [1, 4, 25, 26, 34, 35, 40, 43, 48, 49, 50].includes(k);
+export const naval = (k) => [23, 24, 51, 27, 36, 37].includes(k);
 export const human = (k) =>
   (k >= 14 && k <= 16) || (k >= 29 && k <= 31) || [38, 41, 42].includes(k);
 export const building = (k) =>
@@ -18,11 +19,11 @@ export const height = (k) =>
         ? 1.22
         : k === 34 || k === 35
           ? 2.6
-          : k === 36 || k === 37
+          : k === 36 || k === 37 || k === 51
             ? 1.14
             : k === 33
               ? 1.08
-              : k === 26 || k === 48
+              : k === 26 || (k >= 48 && k <= 50)
                 ? 3.4
                 : k === 25
                   ? 2.6
@@ -42,8 +43,8 @@ export const height = (k) =>
 export const sections = {
   troops: [14, 15, 16, 38, 40, 41, 42, 29, 30, 31],
   vehicles: [7, 0, 2, 5, 6, 28, 33, 39, 32],
-  fleet: [23, 24, 27, 36, 37],
-  flight: [1, 4, 25, 26, 34, 35, 43, 48],
+  fleet: [23, 24, 51, 27, 36, 37],
+  flight: [1, 4, 25, 26, 34, 35, 43, 48, 49, 50],
   sites: [12, 8, 17, 9, 10, 18, 19, 13, 47],
   defense: [20, 21, 11, 22, 44, 45, 46],
 };
@@ -99,6 +100,9 @@ export const requirements = {
   46: [47, 9, 12],
   47: [19, 12],
   48: [10, 19],
+  49: [10, 19],
+  50: [10, 19, 47],
+  51: [18, 19, 13],
 };
 export const duration = {
   44: 10,
@@ -119,7 +123,8 @@ export const duration = {
   22: 8,
 };
 export function compatible(k, other) {
-  if (k === 48) return false;
+  if (k === 48 || k === 49) return false;
+  if (k === 50) return !air(other) && !naval(other);
   if (k === 15) return human(other);
   if (k === 16) return building(other);
   if (k === 2)
@@ -133,18 +138,20 @@ export function compatible(k, other) {
 }
 
 export const radius = (k) =>
-  k === 36 || k === 37
-    ? 3.12
-    : k === 3
-      ? 3.65
-      : k === 20
-        ? 1.13
-        : k === 18
-          ? 2.88
-          : building(k)
-            ? 2.55
-            : human(k)
-              ? 0.48
-              : naval(k)
-                ? 1.74
-                : 0.91;
+  k === 51
+    ? 2.46
+    : k === 36 || k === 37
+      ? 3.12
+      : k === 3
+        ? 3.65
+        : k === 20
+          ? 1.13
+          : k === 18
+            ? 2.88
+            : building(k)
+              ? 2.55
+              : human(k)
+                ? 0.48
+                : naval(k)
+                  ? 1.74
+                  : 0.91;

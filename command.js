@@ -5,8 +5,10 @@ import { flag } from "./faction-menu.js";
 import { awareness } from "./perception.js";
 import { details } from "./balance.js";
 import { building, duration } from "./rules.js";
+import { equipment, performance as weaponStats } from "./equipment.js";
+import { unitStats } from "./stats.js";
 import { role, designation } from "./roster.js";
-import { signature, nations } from "./nations.js";
+import { nations } from "./nations.js";
 import { doctrine } from "./doctrine.js";
 const defaults = {
   master: 80,
@@ -194,6 +196,9 @@ export function commandDeck(el, side, thumbs, stats) {
       hint.querySelector("strong").textContent = designation(side, k);
       hint.querySelector("p").textContent =
         (describeSite(nations[side], k) || desc) +
+        (equipment(side, k)
+          ? "　" + weaponStats(k, unitStats(side, k), equipment(side, k))
+          : "") +
         (building(k)
           ? ""
           : "　基础 " + Number(trainTime(k, side).toFixed(2)) + " 秒") +
@@ -237,8 +242,7 @@ export function commandDeck(el, side, thumbs, stats) {
     el("condition").textContent = capacity
       ? Math.ceil(hp) + " / " + capacity + " HP"
       : "等待指令";
-    if (u && u.k !== 28)
-      el("sel").textContent = signature(side, u.k) || designation(side, u.k);
+    if (u && u.k !== 28) el("sel").textContent = designation(side, u.k);
     if (shelter) {
       el("sel").textContent =
         shelter.health <= 0

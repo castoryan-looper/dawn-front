@@ -2,9 +2,18 @@ import * as T from "three";
 
 // Original low-poly tanker family. The circular sections, swept planform,
 // engine spacing and high/low tail are kept in a single instanced material.
-export function tanker({ box: B, add, slope: P }, nation, team) {
-  const high = ["cn", "ru", "pk", "in"].includes(nation.code);
-  const quad = high || nation.code === "tr";
+export function tanker(
+  { box: B, add, slope: P, can: C },
+  nation,
+  team,
+  radar = false,
+) {
+  const high =
+    ["cn", "ru", "pk", "in"].includes(nation.code) ||
+    (radar && nation.code === "eg");
+  const quad =
+    (high && !(radar && nation.code === "eg")) ||
+    (radar ? ["us", "fr", "sa"].includes(nation.code) : nation.code === "tr");
   const paint = new T.Color(0xb0bcc1).lerp(new T.Color(nation.paint), 0.32),
     edge = 0x77858a,
     dark = 0x24333b,
@@ -149,6 +158,29 @@ export function tanker({ box: B, add, slope: P }, nation, team) {
         12,
       );
     }
+    if (radar) {
+      if (nation.code === "cn")
+        for (const offset of [0, 1]) {
+          const x = 0.427 - offset * 0.409,
+            z = (0.787 + offset * 0.621) * s,
+            h = wing - 0.234 + offset * 0.071;
+          for (let i = 0; i < 3; i++)
+            B(
+              x + 0.309,
+              h,
+              z,
+              0.042,
+              0.739,
+              0.056,
+              dark,
+              1,
+              0,
+              0,
+              (i * Math.PI) / 3,
+            );
+        }
+      continue;
+    }
     // Hose pods with a dark collar at each outlet.
     loft(
       -0.771,
@@ -166,6 +198,38 @@ export function tanker({ box: B, add, slope: P }, nation, team) {
     B(-1.076, wing - 0.036, s * 1.633, 0.058, 0.113, 0.109, 0xfcb94b);
   }
   B(1.59, y + 0.105, 0, 0.131, 0.115, 0.286, dark, 4, -0.43);
+  if (radar) {
+    for (const s of [-1, 1])
+      B(-0.517, y + 0.481, 0.19 * s, 0.32, 0.54, 0.071, edge, 1, -0.21);
+    if (["tr", "kr", "au"].includes(nation.code)) {
+      B(-0.468, y + 0.745, 0, 1.77, 0.147, 0.351, edge, 1);
+      B(-0.468, y + 0.835, 0, 1.78, 0.052, 0.36, paint, 1);
+    } else {
+      const bright = nation.code === "cn";
+      C(-0.517, y + 0.76, 0, 0.788, 0.119, bright ? 0xaeb8b9 : dark, 1);
+      C(-0.517, y + 0.829, 0, 0.718, 0.046, bright ? 0xb6c3c2 : 0x283036, 1);
+      C(-0.517, y + 0.863, 0, 0.573, 0.024, bright ? 0xb6c3c2 : dark, 1);
+      C(-0.517, y + 0.878, 0, 0.161, 0.024, edge, 1);
+      if (bright)
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI * 2) / 3;
+          B(
+            -0.517 + 0.412 * Math.cos(a),
+            y + 0.885,
+            -0.412 * Math.sin(a),
+            0.548,
+            0.013,
+            0.026,
+            edge,
+            0,
+            0,
+            a,
+          );
+        }
+      else B(-0.517, y + 0.884, 0, 1.414, 0.012, 0.153, trim);
+    }
+    return;
+  }
   B(-1.935, y - 0.221, 0, 1.06, 0.061, 0.067, edge, 1, 0.391);
   B(-2.431, y - 0.427, 0, 0.145, 0.07, 0.079, 0xf5b640);
   B(-2.291, y - 0.342, 0, 0.13, 0.035, 0.388, edge, 1);

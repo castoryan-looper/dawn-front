@@ -1,3 +1,4 @@
+import { refit } from "./equipment.js";
 import { configureSite } from "./technology.js";
 import { advanced, specialize, nations } from "./nations.js";
 import { building, air, naval, human } from "./rules.js";
@@ -43,6 +44,9 @@ export const stats = [
   ["远程炮台", "远程反设施", 1850, 485, 0, 17, 52, 1.64],
   ["科技中心", "解锁远程炮台", 2000, 570, 0, 0, 0, 1],
   ["空中加油机", "空域补给", 1800, 230, 12.1, 10, 0, 1],
+  ["空中预警机", "巡航预警", 2000, 240, 12.5, 0, 0, 1],
+  ["战略轰炸机", "对地范围轰炸", 3200, 365, 13, 6.5, 112, 4.5],
+  ["导弹驱逐舰", "舰队防空与反舰", 2250, 805, 4.35, 18, 33, 0.78],
 ];
 export function unitStats(f, k) {
   const a = [...stats[k]];
@@ -64,5 +68,6 @@ export function unitStats(f, k) {
     if (f === 6 && (k === 1 || k === 4)) a[3] = Math.round(a[3] * 1.12);
     if (f === 7 && !air(k) && !naval(k) && !human(k)) a[4] *= 1.09;
   }
+  refit(f, k, a);
   return a;
 }

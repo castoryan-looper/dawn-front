@@ -39,7 +39,7 @@ function rig(u) {
   } else {
     m.wheels = shell.children.find((c) => c.geometry?.userData.wheelRadius);
     m.load = find("load");
-    if ([23, 24, 39].includes(u.k)) m.scanner = find("scanner");
+    if ([23, 24, 39, 51].includes(u.k)) m.scanner = find("scanner");
   }
   return m;
 }
@@ -299,7 +299,7 @@ export function motion(scene, elev, fx, zone) {
         for (const plume of m.jets) plume.scale.y = 0.001;
         return;
       }
-      const cruising = (k === 26 || k === 48) && !u.goal && !u.rtb;
+      const cruising = (k === 26 || k === 48 || k === 49) && !u.goal && !u.rtb;
       for (const plume of m.jets)
         plume.scale.y =
           (u.fastUntil > t ? 1.95 : 0.8) + 0.22 * Math.sin(t * 39);

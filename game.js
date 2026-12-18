@@ -1,3 +1,16 @@
+import {
+  equipment,
+  extra,
+  weaponReach,
+  detects,
+  concealed,
+} from "./equipment.js";
+import { skillFor } from "./balance.js";
+import { missileVolley } from "./naval-wing.js";
+import { blast, bombRun } from "./bomb-run.js";
+import { selectionPanel } from "./inspector.js";
+import { canTrain, specializeVeteran, trainingChoices } from "./veterancy.js";
+import { installCrew, startRepair, serviceStep } from "./field-service.js";
 import { automatic, combatEffect, reload } from "./tactics.js";
 import {
   aircraft,
@@ -673,7 +686,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       C,
       sound,
       (shooter, victim) => {
-        if (award(shooter, victim, allied) && !shooter.s) {
+        const promoted = award(shooter, victim, allied);
+        if (promoted && shooter.s && !duel && !humanSeat(shooter.s)) {
+          specializeVeteran(shooter, shooter.armor >= 40 ? 2 : 1);
+        }
+        if (promoted && !shooter.s) {
           tip(shooter.a[0] + " 晋升 · " + experienceLabel(shooter));
           beep(1100);
         }
@@ -769,7 +786,15 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     g.add(ring);
     ring.visible = false;
     ring.scale.setScalar(
-      human(k) ? 0.79 : k === 36 || k === 37 ? 2.85 : naval(k) ? 1.61 : 1,
+      human(k)
+        ? 0.79
+        : k === 51
+          ? 2.24
+          : k === 36 || k === 37
+            ? 2.85
+            : naval(k)
+              ? 1.61
+              : 1,
     );
     const size =
       k === 32
@@ -800,10 +825,15 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       flightFrame,
       fuel: flightFrame ? 1 : undefined,
       holdUntil: humanSeat(s) ? Infinity : undefined,
-      peerVision:
-        lan?.host && s && humanSeat(s)
-          ? (v) => !humanSeat(s) || views[s]?.(v.pos)
-          : null,
+      fit: equipment(sides[s], k),
+      skill: skillFor(sides[s], k),
+      peerVision: s
+        ? (v) => {
+            if (lan?.host && humanSeat(s)) return views[s]?.(v.pos, 0, v);
+            if (!concealed(v, t)) return true;
+            return (views[s] ??= viewOf(s))(v.pos, 0, v);
+          }
+        : null,
       createdAt: t,
       perk: doctrine(teams[s], k),
       size,
@@ -1083,7 +1113,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     cam.position.set(6, 6 + y, 8);
     cam.lookAt(0, y, 0);
     cam.zoom =
-      k === 36 || k === 37
+      k === 36 || k === 37 || k === 51
         ? 0.46
         : human(k) || k === 40
           ? 1.78
@@ -1130,6 +1160,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         return;
       }
       rally.cancel();
+      inspected = null;
+      context.production();
       plan = k;
       preferredDoor = null;
       attack = false;
@@ -1281,7 +1313,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       $("build").append(b);
     }
   }
-  for (let type of Object.keys(sections)) $(type).onclick = () => panel(type);
+  for (let type of Object.keys(sections))
+    $(type).onclick = () => {
+      panel(type);
+      context.production();
+    };
   let locatedSite = null;
   for (const [type, k] of Object.entries({
     troops: 17,
@@ -1366,6 +1402,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       length,
       dt *
         u.a[4] *
+        (extra(u, t) === "m" ? 1.28 : 1) *
         land.motion(u, dir, length) *
         (u.fastUntil > t ? 1.35 : 1) *
         (u.k === 5 && u.actionUntil > t ? 0.7 : 1) *
@@ -1393,7 +1430,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       const plane = spawn(k, s, site.pos.x, site.pos.z);
       aviation.commission(plane, slot);
       if ((!s || humanSeat(s)) && site.manualRally) rally.send(site, plane);
-      if (k === 48 && s && !humanSeat(s) && destinations[s])
+      if ((k === 49 || k === 48) && s && !humanSeat(s) && destinations[s])
         plane.goal = site.pos.clone().lerp(destinations[s].pos, 0.48);
       return true;
     }
@@ -1741,6 +1778,19 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       Math.max(zoom, (zoom * H) / W) * 1.42 + 12
     );
   }
+  function weaponDamage(u, target) {
+    return u.a[6] < 0
+      ? u.a[6]
+      : u.a[6] *
+          multiplier(u.k, target.k, sides[u.s]) *
+          factor(u, target, t) *
+          (researched[u.s] ? benefit(teams[u.s], u.k) : 1) *
+          (u.furyUntil > t ? 1.4 : 1) *
+          armorFactor(u.k, target, u.k === 33 && u.actionUntil > t ? 48 : 0) *
+          combatEffect(u, target, t) *
+          coverFor(target) *
+          land.advantage(u, target);
+  }
   function tick(dt) {
     t += dt;
     fx.step(dt);
@@ -1762,6 +1812,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         }
       },
     );
+    for (let s = 1; s < players.length; s++) views[s] = null;
     if (lan)
       for (let s = 1; s < players.length; s++)
         if (humanSeat(s) && remaining[s]) {
@@ -1791,9 +1842,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     nearbyUnits.index(
       bunkers.active.size ? units.concat(bunkers.postList()) : units,
     );
-    bunkers.fire(dt, nearbyUnits);
+    bunkers.fire(dt, nearbyUnits, t);
     for (let u of units) {
       if (u.h <= 0) continue;
+      if (u.repairUntil) serviceStep(u, t, dt);
       if (u.descending || u.inside) continue;
       if (u.entering) {
         bunkers.walkIn(u, t, dt);
@@ -1851,7 +1903,15 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         if (u.s && !humanSeat(u.s) && u.ready <= t) mining.cast(u);
         continue;
       }
-      if (u.k === 26 || u.k === 48) {
+      if (u.k === 26 || u.k === 48 || u.k === 49) {
+        if (
+          u.s &&
+          !humanSeat(u.s) &&
+          !u.goal &&
+          u.ready <= t &&
+          (u.k !== 48 || u.feeding)
+        )
+          mining.cast(u);
         if (u.goal) {
           u.orbit = null;
           move(u, u.goal, dt);
@@ -1895,13 +1955,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
 
       u.cd = Math.max(-dt, u.cd - dt);
       const repair = u.a[6] < 0;
-      if (u.k === paths[u.s].favored)
-        u.a[5] = u.baseReach + (researched[u.s] ? 2 : 0);
-      if (u.k === 36)
-        u.a[5] =
-          u.baseReach +
-          (u.k === paths[u.s].favored && researched[u.s] ? 2 : 0) +
-          (u.actionUntil > t ? 2 : 0);
+      if (u.fit || u.k === paths[u.s].favored)
+        u.a[5] = weaponReach(
+          u,
+          t,
+          u.k === paths[u.s].favored && researched[u.s] ? 2 : 0,
+        );
       const { dest, target } = decide(
         u,
         nearbyUnits.around(u),
@@ -1913,14 +1972,14 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         multiplier,
       );
       if (dest && !building(u.k) && !u.braced) move(u, dest, dt);
-      if ([34, 35, 40, 41, 42, 43, 38].includes(u.k) && target && !dest) {
+      if ([34, 35, 40, 41, 42, 43, 38, 50].includes(u.k) && target && !dest) {
         const delta =
           Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
           u.g.rotation.y;
         u.g.rotation.y +=
           Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 5);
       }
-      if ((u.k === 23 || u.k === 24) && target) {
+      if ((u.k === 23 || u.k === 24 || u.k === 51) && target) {
         const gun = u.shell.getObjectByName("bowGun");
         const local = u.shell.worldToLocal(target.pos.clone());
         if (gun)
@@ -1956,20 +2015,31 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         }
         u.cd = u.a[7] * reload(u, t) + u.cd;
 
-        const damage = repair
-          ? u.a[6]
-          : u.a[6] *
-            multiplier(u.k, target.k, sides[u.s]) *
-            factor(u, target, t) *
-            (researched[u.s] ? benefit(teams[u.s], u.k) : 1) *
-            (u.furyUntil > t ? 1.4 : 1) *
-            armorFactor(u.k, target, u.k === 33 && u.actionUntil > t ? 48 : 0) *
-            combatEffect(u, target, t) *
-            coverFor(target) *
-            land.advantage(u, target);
-        if (!repair) session?.shot(u, target);
-        if (u.k === 37) scramble(u, target, damage, t);
+        const damage = weaponDamage(u, target);
+        if (!repair) {
+          u.revealedUntil = t + 2;
+          session?.shot(u, target);
+        }
+        if (u.k === 50) {
+          if (u.s && !humanSeat(u.s) && u.ready <= t && !(u.actionUntil > t))
+            mining.cast(u);
+          u.salvoAt = u.actionUntil > t ? t : 0;
+          u.actionUntil = 0;
+          bombRun(u, target, fx, (p, scale, hit) =>
+            blast(
+              u,
+              p,
+              scale,
+              bunkers.active.size ? units.concat(bunkers.postList()) : units,
+              allied,
+              weaponDamage,
+              hit,
+            ),
+          );
+          if (--u.payload === 0) recall(u);
+        } else if (u.k === 37) scramble(u, target, damage, t);
         else if (u.k === 36) salvo(u, target, damage, fx);
+        else if (u.k === 51) missileVolley(u, target, damage, t, fx);
         else fx.launch(u, target, damage);
       }
     }
@@ -2191,7 +2261,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
                 ? 2.4
                 : human(u.k)
                   ? 0.39
-                  : u.k === 36 || u.k === 37
+                  : u.k === 36 || u.k === 37 || u.k === 51
                     ? 3.2
                     : naval(u.k)
                       ? 1.6
@@ -2228,11 +2298,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     const eyes = units
       .filter((u) => u.h > 0 && allied(s, u.s))
       .concat(scans(s));
-    return (p, extra = 0) =>
+    return (p, extra = 0, target) =>
       eyes.some(
         (u) =>
           u.pos.distanceToSquared(p) <=
-          ((u.vision ?? sightRange(X, u.k)) + extra) ** 2,
+            ((u.vision ?? sightRange(X, u.k)) + extra) ** 2 &&
+          (!target || detects(u, target, t)),
       );
   }
   function support(s, k, p, visible) {
@@ -2279,10 +2350,78 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     aiming = false;
     beep(930);
   }
-  function select(list) {
+  let inspected = null;
+  const context = selectionPanel({
+    el: $,
+    side: sides[0],
+    nation: teams[0],
+    tech: paths[0],
+    thumbs,
+    duel,
+    deck,
+    queues,
+    rally,
+    canExpand,
+    choose: (list) => select(list, true),
+    cast: castGroup,
+    train(group, choice) {
+      if (!group.length || end || paused || spectator) return;
+      if (!guest && (!duel || duel.host))
+        for (const u of group) specializeVeteran(u, choice);
+      session?.order(group, choice === 1 ? "firepower" : "protection");
+      tip(trainingChoices[choice] + " · " + group.length + " 个单位");
+    },
+    service(b) {
+      if (
+        duel ||
+        end ||
+        paused ||
+        spectator ||
+        b !== inspected ||
+        b.h <= 0 ||
+        b.s
+      )
+        return;
+      const kind = b.crewAt ? "repair" : "install";
+      if (guest) return sendAction({ kind, id: b.netId });
+      if (kind === "repair") {
+        if (startRepair(b, t)) tip("应急抢修已启动");
+      } else {
+        const cost = installCrew(b, t, money);
+        money -= cost;
+        if (cost) tip("正在安装抢修组 · 10 秒");
+      }
+    },
+    locate(u) {
+      cx = u.pos.x;
+      cz = u.pos.z;
+      overview = null;
+      zoom = Math.min(zoom, 34);
+      view();
+    },
+    openLine(type, k) {
+      if (duel) return;
+      panel(type);
+      context.production();
+      if (k != null)
+        $("build")
+          .querySelector('[data-k="' + k + '"]')
+          ?.scrollIntoView({ block: "nearest" });
+    },
+    point(b) {
+      aiming = false;
+      attack = false;
+      plan = null;
+      if (rally.active() === b) rally.cancel();
+      else rally.choose(b);
+    },
+  });
+  function select(list, derived = false) {
     facility = null;
     aiming = false;
-    list = list.filter((u) => u.h > 0 && !u.inside);
+    inspected = null;
+    list = list.filter((u) => u.h > 0 && !u.inside && !u.s && !building(u.k));
+    context.pick(list, derived);
     const members = new Set(list);
     bunkers.clear();
     rally.cancel();
@@ -2293,6 +2432,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     } else beep(540);
   }
   function clear() {
+    inspected = null;
     facility = null;
     aiming = false;
     bunkers.clear();
@@ -2428,7 +2568,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     if (e.button !== 0 && e.button !== 2) return;
     if (e.button === 2) {
       if (plan || rally.active() || aiming) {
-        clear();
+        if (!plan && inspected) {
+          rally.cancel();
+          aiming = false;
+        } else clear();
         return;
       }
       let v = pick(e.clientX, e.clientY);
@@ -2557,18 +2700,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       view();
       return;
     }
-    if (rally.active()) {
-      if (v && !v.s && v.k === 19) rally.cancel();
-      else if (v && !v.s && [9, 10, 17, 18].includes(v.k)) {
-        facility = v.k === 10 ? v : null;
-        rally.choose(v);
-        panel(lineFor[{ 9: 0, 10: 1, 17: 14, 18: 23 }[v.k]]);
-        return;
-      }
-      if (rally.active()) {
-        rally.set(p);
-        return;
-      }
+    if (rally.active() && (!v || v.s)) {
+      rally.set(p);
+      return;
     }
     const shelter = !v && bunkers.pick(x, y, zoom);
     if (shelter) {
@@ -2584,22 +2718,26 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       (a) => a.known && a.pos.distanceTo(p) < 3.6,
     );
     if (publicSite && !v) {
-      if (publicSite.type === "airfield" && publicSite.s === 0) {
-        select([]);
+      select([]);
+      inspected = publicSite;
+      if (publicSite.type === "airfield" && publicSite.s === 0)
         rally.choose(publicSite);
-      } else
-        tip(
-          publicSite.name + " · " + publicSite.text + " · 工程兵驻留 5 秒接管",
-        );
+      else tip(publicSite.name + " · " + publicSite.text);
       return;
     }
     if (!attack && v && !v.s && !building(v.k)) {
-      if (e.shiftKey) v.ring.visible = !v.ring.visible;
+      if (e.shiftKey)
+        select(
+          v.ring.visible
+            ? selected().filter((u) => u !== v)
+            : [...selected(), v],
+        );
       else select([v]);
       return;
     }
     if (!attack && v && !v.s && building(v.k)) {
       select([]);
+      inspected = v;
       panel(
         {
           8: "vehicles",
@@ -2624,7 +2762,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       );
       if (!duel && supportTypes[v.k]) facility = v;
       if (v.k === 47) tip(paths[0].title + " · " + paths[0].effect);
-      rally.choose(v);
+      if (!duel) rally.choose(v);
       return;
     }
     if (!attack) select([]);
@@ -2689,8 +2827,15 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       if (aiming) tip(supportTypes[facility.k][0] + " · 左键选点，右键取消");
       return;
     }
-    const active = selected().filter(
+    castGroup(selected());
+  };
+  function castGroup(list) {
+    if (end || paused || spectator) return;
+    const active = list.filter(
       (u) =>
+        u.h > 0 &&
+        !u.s &&
+        !u.inside &&
         skills[u.k] &&
         (guest ? u.ready <= t && !u.parked && !u.rtb : mining.cast(u)),
     );
@@ -2700,11 +2845,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       speak(active, active.every((a) => a.k >= 40) ? "special" : "skill", 3);
       tip(
         active.length === 1
-          ? skills[active[0].k][0] + " 已执行"
+          ? active[0].skill[0] + " 已执行"
           : active.length + " 个单位执行技能",
       );
     }
-  };
+  }
   $("attack").onclick = () => {
     rally.cancel();
     plan = null;
@@ -2800,6 +2945,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       );
     }
     if (action) $(action).click();
+    if (key === "Z" && !e.ctrlKey && !e.altKey) context.toggle();
     if (key === "E" && !$("evacuate").hidden) $("evacuate").click();
     if (key === "V" && surveys) survey.click();
     if (key === "N") $("radarWide").click();
@@ -2927,6 +3073,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       post = posts[s];
     const owned = (u) => u.s === s && u.h > 0;
     const b = units.find((u) => u.netId === a.id && owned(u));
+    if (kind === "repair" || kind === "install") {
+      if (!b || !building(b.k)) return;
+      if (kind === "install") post.money -= installCrew(b, t, post.money);
+      else startRepair(b, t);
+      return;
+    }
     if (kind === "apron") {
       if (!b || b.k !== 10) return;
       const cost = extend(b, t, post.money);
@@ -2954,6 +3106,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     const group = units.filter(
       (u) => owned(u) && !building(u.k) && ids.has(u.netId),
     );
+    if (kind === "firepower" || kind === "protection") {
+      for (const u of group) specializeVeteran(u, kind === "firepower" ? 1 : 2);
+      return;
+    }
     if (kind === "recall") {
       group.forEach(recall);
       return;
@@ -2974,7 +3130,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       see = viewOf(s);
     if (kind === "move" && group.length) {
       const target = units.find(
-        (u) => u.h > 0 && u.netId === a.enemy && !allied(s, u.s) && see(u.pos),
+        (u) =>
+          u.h > 0 && u.netId === a.enemy && !allied(s, u.s) && see(u.pos, 0, u),
       );
       issueMove(group, p, target, a.attack === true);
     }
@@ -3167,6 +3324,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         for (const u of units) {
           const prev = u.pos.clone();
           if (u.to) u.pos.lerp(u.to, Math.min(1, dt * 18));
+          if (u.fit)
+            u.a[5] = weaponReach(
+              u,
+              t,
+              u.k === paths[u.s].favored && researched[u.s] ? 2 : 0,
+            );
           if (u.k === 37) updateWing(u, t, fx);
           u.stepLength = u.pos.distanceTo(prev);
           if (u.stepLength > 0.001) u.lastMoved = t;
@@ -3239,7 +3402,31 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         }
     }
     const selection = selected();
-    for (const scan of fog.scans) {
+    if (
+      inspected &&
+      (inspected.h <= 0 || spectator || end || plan || selection.length)
+    )
+      inspected = null;
+    if (inspected?.a && !rally.active() && !aiming && !overview) {
+      const [x, y] = project(inspected.pos, 0);
+      ctx.save();
+      ctx.strokeStyle = "#ffb553";
+      ctx.lineWidth = 1.7;
+      const r = Math.max(9, (radius(inspected.k) * W) / zoom);
+      ctx.beginPath();
+      ctx.ellipse(x, y, r * 1.18, r * 0.76, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const sweeps = units.filter(
+      (u) =>
+        u.k === 49 &&
+        !u.parked &&
+        u.h > 0 &&
+        allied(0, u.s) &&
+        (u.ring.visible || u.actionUntil > t),
+    );
+    for (const scan of [...fog.scans, ...sweeps]) {
       const [x, y] = project(scan.pos);
       ctx.save();
       ctx.strokeStyle = "#80eee4";
@@ -3259,7 +3446,21 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       ctx.stroke();
       ctx.fillStyle = "#bcfff3";
       ctx.textAlign = "center";
-      ctx.fillText("侦察 " + Math.ceil(scan.until - t) + "s", x, y);
+      if (scan.k === 49) {
+        if (scan.actionUntil > t) {
+          const end = scan.pos
+            .clone()
+            .add(
+              V(scan.vision * Math.cos(2 * t), scan.vision * Math.sin(2 * t)),
+            );
+          ctx.setLineDash([]);
+          ctx.strokeStyle = "#80eee478";
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(...project(end));
+          ctx.stroke();
+        }
+      } else ctx.fillText("侦察 " + Math.ceil(scan.until - t) + "s", x, y);
       ctx.restore();
       mc.strokeStyle = "#99ffee";
       mc.beginPath();
@@ -3327,7 +3528,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         )
           drawLane(ctx, site, project);
     }
-    if (selection.length === 1 && zoom < 115) {
+    if (selection.length === 1 && selection[0].k !== 49 && zoom < 115) {
       const u = selection[0];
       ctx.save();
       ctx.strokeStyle = u.contact ? "#ffd594a6" : "#bbdfd679";
@@ -3573,9 +3774,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       $("skill").disabled = wait > 0;
       const grounded = chosen.every((u) => u.parked || u.rtb);
       $("skill").disabled = wait > 0 || grounded;
-      $("skill").title = grounded ? "起飞后可以使用飞行技能" : skills[type][2];
+      $("skill").title = grounded
+        ? "起飞后可以使用飞行技能"
+        : chosen[0].skill[2];
       $("skill").textContent =
-        (chosen.every((u) => u.k === type) ? skills[type][0] : "集体技能") +
+        (chosen.every((u) => u.k === type) ? chosen[0].skill[0] : "集体技能") +
         (wait > 0 ? " " + Math.ceil(wait) + "s" : " Q");
     }
     if (facility && (facility.h <= 0 || spectator || end || plan)) {
@@ -3673,12 +3876,23 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     if (end && end !== "连接中断" && !$("msg").dataset.state)
       speak([], end === "行动胜利" ? "victory" : "defeat", 5);
     showSignal($, end, paused);
-    deck.update(
-      selection,
-      Object.keys(sections).filter((id) => jobs[id] || queues[id]?.length)
-        .length,
-      selection.length ? null : bunkers.focused(),
-    );
+    const busy = Object.keys(sections).filter(
+      (id) => jobs[id] || queues[id]?.length,
+    ).length;
+    const shelter = selection.length ? null : bunkers.focused();
+    const displayed = inspected?.a ? [inspected] : selection;
+    deck.update(displayed, busy, shelter);
+    if (inspected?.a) $("sel").textContent = unitName(inspected.k);
+    if (inspected?.type) $("sel").textContent = inspected.name;
+    context.update(selection, inspected || shelter, {
+      t,
+      money,
+      units,
+      busy,
+      aiming,
+      blocked: end || spectator || plan != null,
+      research: researched[0],
+    });
     $("tip").hidden =
       t > tipUntil && !spectator && !selection.some((u) => u.contact);
     if (t > tipUntil)
@@ -3713,7 +3927,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       }
       if (u.actionUntil > t && skills[u.k]) {
         $("tip").textContent =
-          skills[u.k][0] + " 生效中 · " + Math.ceil(u.actionUntil - t) + " 秒";
+          u.skill[0] + " 生效中 · " + Math.ceil(u.actionUntil - t) + " 秒";
       }
       $("tip").textContent +=
         "　·　感知 " +
@@ -3966,7 +4180,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       for (let u of units)
         if (
           u.g.visible &&
-          (t - u.lastMoved < 0.15 || ((u.k === 26 || u.k === 48) && !u.parked))
+          (t - u.lastMoved < 0.15 ||
+            ((u.k === 26 || u.k === 48 || u.k === 49) && !u.parked))
         ) {
           const distance = Math.hypot(u.pos.x - cx, u.pos.z - cz);
           const loud = Math.max(0, 1 - distance / (zoom * 0.6));

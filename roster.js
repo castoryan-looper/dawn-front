@@ -1,3 +1,4 @@
+import { equipment } from "./equipment.js";
 import { nations, signature, advanced } from "./nations.js";
 import { sections, building } from "./rules.js";
 const roles = [
@@ -157,6 +158,9 @@ export const catalog = [
 ];
 import { technology } from "./technology.js";
 export function role(f, k) {
+  if (k === 51) return "导弹驱逐舰";
+  if (k === 49) return "空中预警机";
+  if (k === 50) return "战略轰炸机";
   if (k === 48) return "空中加油机";
   if (k >= 44)
     return ["反装甲阵地", "近防系统", "远程炮台", "科技中心"][k - 44];
@@ -181,7 +185,223 @@ export function role(f, k) {
   if (k === 1 && f === 6) return "轻型无人机";
   return roles[k];
 }
+// Selected equipment is a visual reference. Historical and fictional
+// platforms fill gaps in the skirmish tech tree. No operator list is implied.
+// APC, heavy tank, mobile artillery, scout, patrol craft, escort, carrier.
+const localNames = [
+  ["ZBL-08", "96A 式", "PHL-03", "猛士", "022 型", "054A 型", "山东舰"],
+  ["M1126", "M60A3", "M142", "JLTV", "旋风级", "佩里级", "尼米兹级"],
+  ["BMP-3", "T-80U", "BM-30", "虎式", "猛禽级", "戈尔什科夫级", "库兹涅佐夫号"],
+  [
+    "VTT-323",
+    "先军号",
+    "M-1991",
+    "轻型越野车",
+    "大青级",
+    "罗津级",
+    "近海轻航母",
+  ],
+  ["獾式", "象式 Mk.1", "G6", "响尾蛇", "近岸快艇", "近海护卫舰", "护航航母"],
+  ["拳师犬", "豹 2A5", "M270", "野犬", "快速巡防艇", "FREMM", "加富尔号"],
+  [
+    "凯斯特雷尔",
+    "T-72M1",
+    "皮纳卡",
+    "吉普赛",
+    "近岸巡逻艇",
+    "什瓦利克级",
+    "维克兰特号",
+  ],
+  ["瓜拉尼", "TAM", "ASTROS II", "瓜拉", "河防快艇", "巡海护卫舰", "轻型航母"],
+  [
+    "拳师犬 MIV",
+    "挑战者 1",
+    "M270B1",
+    "豺狼",
+    "弓箭手级",
+    "23 型",
+    "伊丽莎白女王级",
+  ],
+  ["VBCI", "AMX-30", "LRU", "VBL", "猎豹级", "阿基坦级", "戴高乐号"],
+  [
+    "拳师犬",
+    "豹 1A5",
+    "MARS II",
+    "芬内克",
+    "猎豹级快艇",
+    "勃兰登堡级",
+    "齐柏林伯爵号",
+  ],
+  [
+    "埃坦",
+    "梅卡瓦 3",
+    "山猫火箭炮",
+    "狼式",
+    "超级德沃拉",
+    "萨尔 5 型",
+    "近海轻航母",
+  ],
+  [
+    "BTR-60",
+    "佐勒菲卡尔",
+    "黎明-5",
+    "萨菲尔",
+    "卡曼级",
+    "阿勒万德级",
+    "无人机母舰",
+  ],
+  [
+    "LAV-25",
+    "M60A3",
+    "ASTROS II",
+    "悍马",
+    "西迪克级",
+    "麦地那级",
+    "警戒轻航母",
+  ],
+  [
+    "拉巴丹",
+    "OF-40",
+    "约巴里亚",
+    "尼姆尔",
+    "加纳塔级",
+    "阿布扎比级",
+    "两栖轻航母",
+  ],
+  [
+    "VBTP-MR",
+    "豹 1A5BR",
+    "ASTROS II",
+    "瓜拉",
+    "马卡埃级",
+    "塔曼达雷级",
+    "圣保罗号",
+  ],
+  ["VCTP", "TAM", "VCLC", "高乔", "布沙尔级", "埃斯波拉级", "五月二十五日号"],
+  ["96 式装甲车", "90 式", "M270", "轻装甲机动车", "隼级", "最上级", "出云级"],
+  ["K808", "K1A1", "K239", "K151", "尹永夏级", "大邱级", "独岛级"],
+  ["眼镜蛇 II", "M60T", "T-300", "眼镜蛇", "克勒奇级", "岛级", "阿纳多卢号"],
+  [
+    "塔尔哈",
+    "阿扎拉",
+    "A-100",
+    "卫士",
+    "阿兹马特级",
+    "佐勒菲卡尔级",
+    "护航轻航母",
+  ],
+  ["ASLAV", "M1A1 AIM", "M142", "野犬", "阿米代尔级", "安扎克级", "堪培拉级"],
+  ["法赫德", "M60A3", "M270", "虎式巡逻车", "大使级", "戈文级", "西北风级"],
+  ["蜜獾", "象式 Mk.2", "瓦尔基里", "曼巴", "勇士级", "勇敢级", "近海支援母舰"],
+];
+const localColumn = [0, 5, 6, 7, 23, 24, 37];
+const battleships = [
+  "定远",
+  "艾奥瓦",
+  "甘古特",
+  "东海",
+  "海岬",
+  "罗马",
+  "海上卫士",
+  "南十字",
+  "前卫",
+  "黎塞留",
+  "俾斯麦",
+  "海岸卫士",
+  "波斯湾",
+  "红海",
+  "海湾",
+  "米纳斯吉拉斯",
+  "里瓦达维亚",
+  "大和",
+  "近海",
+  "亚武兹",
+  "远洋",
+  "南方",
+  "尼罗河",
+  "海角",
+];
+const heavyAircraft = [
+  "轰-6K",
+  "B-2A",
+  "图-160",
+  "伊尔-28",
+  "远程轰炸机",
+  "飞翼轰炸机",
+  "重型轰炸机",
+  "远程攻击机",
+  "火神",
+  "幻影 IV",
+  "重型轰炸机",
+  "飞翼轰炸机",
+  "远程轰炸机",
+  "重型轰炸机",
+  "飞翼轰炸机",
+  "远程轰炸机",
+  "堪培拉",
+  "飞翼轰炸机",
+  "远程轰炸机",
+  "重型轰炸机",
+  "重型轰炸机",
+  "F-111C",
+  "图-16",
+  "堪培拉",
+];
+const drones = [
+  "翼龙 II",
+  "MQ-9",
+  "猎户座",
+  "攻击无人机",
+  "巡飞无人机",
+  "欧洲无人机",
+  "长航时无人机",
+  "侦察攻击机",
+  "保护者",
+  "收割者",
+  "苍鹭 TP",
+  "赫尔墨斯 900",
+  "见证者 129",
+  "翼龙 II",
+  "翼龙 II",
+  "赫尔墨斯 450",
+  "远程无人机",
+  "大型无人机",
+  "中空无人机",
+  "TB2",
+  "彩虹-4",
+  "巡逻无人机",
+  "翼龙",
+  "秃鹰",
+];
 export function designation(f, k) {
+  const col = localColumn.indexOf(k);
+  if (col >= 0) return localNames[f][col];
+  const fit = equipment(f, k);
+  if (k === 51) return fit.title;
+  if (k === 36) return battleships[f] + "级";
+  if (k === 4) return drones[f];
+  if ([1, 32].includes(k)) return fit.name + "型" + role(f, k);
+  if (k === 50) return heavyAircraft[f];
+  if (k === 49)
+    return (
+      {
+        cn: "空警-500",
+        us: "E-3",
+        ru: "A-50",
+        tr: "E-7T",
+        fr: "E-3F",
+        jp: "E-767",
+        kr: "E-737",
+        au: "E-7A",
+        in: "A-50EI",
+        il: "G550 CAEW",
+        br: "E-99",
+        pk: "ZDK-03",
+        sa: "E-3A",
+        ae: "全球眼",
+        eg: "E-2C",
+      }[nations[f].code] || fit.name + "型预警机"
+    );
   // Equipment references for this fictional roster. Unspecified operators use a role label.
   if (k === 48)
     return (
@@ -200,7 +420,7 @@ export function designation(f, k) {
         tr: "KC-135R",
         pk: "伊尔-78",
         au: "KC-30A",
-      }[nations[f].code] || role(f, k)
+      }[nations[f].code] || fit.name + "型加油机"
     );
   if (k >= 44) return technology(nations[f]).names[k - 44];
   if (k >= 33) return signature(f, k) || role(f, k);

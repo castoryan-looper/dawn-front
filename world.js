@@ -1,6 +1,7 @@
+import { detects } from "./equipment.js";
 import { oceanMaterial } from "./ocean.js";
 import * as T from "three";
-import { sightRange, scanRange } from "./recon.js";
+import { warningRange, sightRange, scanRange } from "./recon.js";
 export function water(scene, X, Z, coast) {
   const surface = new T.PlaneGeometry(2 * X, 1, 2 * X, 1);
   const pos = surface.attributes.position;
@@ -52,20 +53,23 @@ export function sight(X, Z, allied, explored = false) {
     ctx.fillStyle = g;
     ctx.fillRect(x - r - 4, y - r - 4, 2 * r + 8, 2 * r + 8);
   }
-  function visible(p, extra = 0) {
+  function visible(p, extra = 0, target, t) {
     return eyes.some(
       (u) =>
-        u.pos.distanceToSquared(p) <= ((u.vision ?? radius(u.k)) + extra) ** 2,
+        u.pos.distanceToSquared(p) <=
+          ((u.vision ?? radius(u.k)) + extra) ** 2 &&
+        (!target || detects(u, target, t)),
     );
   }
   function update(units, t) {
+    for (const u of units) if (u.k === 49) u.vision = warningRange(X, u, t);
     eyes = units.filter((u) => u.h > 0 && allied(0, u.s));
     for (let i = scans.length - 1; i >= 0; i--) {
       if (t >= scans[i].until) scans.splice(i, 1);
       else eyes.push(scans[i]);
     }
     for (let u of units)
-      u.g.visible = !u.inside && (allied(0, u.s) || visible(u.pos));
+      u.g.visible = !u.inside && (allied(0, u.s) || visible(u.pos, 0, u, t));
     if (t >= last && t - last < 0.066) return;
     last = t;
     memory.globalCompositeOperation = "destination-out";

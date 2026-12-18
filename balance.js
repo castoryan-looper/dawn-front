@@ -1,3 +1,4 @@
+import { equipment, refitSkill } from "./equipment.js";
 import { tactics } from "./tactics.js";
 import { armor, penetration } from "./protection.js";
 import { nations } from "./nations.js";
@@ -18,6 +19,8 @@ export const modifiers = {
 };
 // Class exceptions used in both damage resolution and the equipment guide.
 export const matchups = {
+  51: [0.42, 0.68, 0.72, 0.58, 1.48, 1.56],
+  50: [0.8, 1.05, 0.85, 1.65, 0, 0],
   45: [1.38, 0.94, 0.27, 0.33, 1.41, 0.46],
   7: [2.04, 0.95, 0.22, 0.25, 0.45, 0.32],
   14: [1.18, 0.5, 0.14, 0.23, 0, 0.19],
@@ -42,6 +45,7 @@ export const damageType = {
   22: "拦截",
   23: "海巡",
   24: "海巡",
+  51: "海巡",
   33: "重击",
   34: "冲击",
   35: "追击",
@@ -53,6 +57,7 @@ export const damageType = {
   41: "速击",
   42: "守备",
   43: "重击",
+  50: "震荡",
 };
 export const bodyType = (k) =>
   human(k)
@@ -126,9 +131,13 @@ export function cardInfo(k, f = -1) {
     details(k, f)
   );
 }
+export function skillFor(f, k) {
+  return refitSkill(equipment(f, k), skills[k], k);
+}
 export function details(k, f) {
-  const skill = skills[k]
-    ? skills[k][0] + "　" + (k >= 40 ? "" : "Q　") + skills[k][2]
+  const def = skillFor(f, k);
+  const skill = def
+    ? def[0] + "　" + (def[2].startsWith("Q ") ? "" : "Q　") + def[2]
     : "";
   const type = damageType[k];
   if (!type) return skill || jobs[k] || "";

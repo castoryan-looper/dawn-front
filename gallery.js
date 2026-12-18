@@ -1,3 +1,5 @@
+import { equipment, performance as weaponStats } from "./equipment.js";
+import { unitStats } from "./stats.js";
 import { paintName } from "./livery.js";
 import { research, describeSite } from "./technology.js";
 import { cardInfo, targetClasses, bodyType } from "./balance.js";
@@ -72,7 +74,7 @@ export function gallery(teams) {
           ? 1.52
           : kind === 39
             ? 2.08
-            : kind === 48 || kind === 36 || kind === 37
+            : kind >= 48 || kind === 36 || kind === 37
               ? 4.75
               : kind >= 33
                 ? 2.65
@@ -125,8 +127,9 @@ export function gallery(teams) {
       targetClasses[bodyType(k)] + "　" + cardInfo(k, f);
     el("modelName").textContent = designation(f, k);
     const perk = doctrine(teams[f], k);
-    el("modelPerk").textContent =
-      k === 48
+    el("modelPerk").textContent = equipment(f, k)
+      ? weaponStats(k, unitStats(f, k), equipment(f, k))
+      : k === 48
         ? "空域补给　/　右键部署，自动为附近友机加油"
         : k >= 44
           ? describeSite(teams[f], k)

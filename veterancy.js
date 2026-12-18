@@ -1,6 +1,6 @@
 import { building } from "./rules.js";
 
-const grades = [
+export const grades = [
   ["新兵", 1, 1],
   ["老兵", 1.1, 0.94],
   ["精锐", 1.19, 0.89],
@@ -8,7 +8,7 @@ const grades = [
 ];
 export const eligible = (u) => u?.a?.[6] > 0 && !building(u.k);
 export const worth = (u) => (u.k === 3 ? 3000 : Number(u.a?.[2]) || 0);
-function thresholds(u) {
+export function thresholds(u) {
   const budget = Math.max(300, worth(u));
   return [0.8, 1.75, 3].map((v) => Math.round(budget * v));
 }
@@ -31,8 +31,22 @@ export function award(u, v, allied) {
   setExperience(u, (u.xp || 0) + worth(v));
   return u.rank > before;
 }
+export const trainingChoices = ["", "火力强化", "防护强化"];
+export function canTrain(u) {
+  return u.h > 0 && !u.inside && eligible(u) && u.rank >= 1 && !u.training;
+}
+export function specializeVeteran(u, choice) {
+  if (!canTrain(u) || (choice !== 1 && choice !== 2)) return false;
+  u.training = choice;
+  return true;
+}
 export function combatBonus(u, v) {
-  return grades[u.rank || 0][1] * grades[v.rank || 0][2];
+  return (
+    grades[u.rank || 0][1] *
+    grades[v.rank || 0][2] *
+    (u.training === 1 ? 1.08 : 1) *
+    (v.training === 2 ? 0.92 : 1)
+  );
 }
 export function experienceLabel(u) {
   if (!eligible(u)) return "";

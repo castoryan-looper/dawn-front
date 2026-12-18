@@ -10,6 +10,9 @@ import { multiplier } from "./balance.js";
 import { compatible } from "./rules.js";
 
 const scenarios = [
+  [51, 24, 23, 37, 35, 35],
+  [51, 51, 36, 24, 34, 43],
+  [50, 33, 5, 39, 0, 35, 34],
   [14, 14, 14, 7, 7, 0, 1, 38],
   [0, 0, 5, 6, 14, 7, 14, 38],
   [33, 33, 5, 0, 6, 39],

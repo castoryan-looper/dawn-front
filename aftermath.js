@@ -211,14 +211,18 @@ export function aftermath(
       root.position.y += size * h;
       a.phase = "fall";
       a.y = root.position.y;
-      a.speed = [34, 35, 26, 4, 48].includes(k) ? 6.1 : k === 40 ? 1.91 : 3.85;
+      a.speed = [34, 35, 26, 4, 48, 49, 50].includes(k)
+        ? 6.1
+        : k === 40
+          ? 1.91
+          : 3.85;
       a.spin = k === 25 ? 3.3 : 0.55;
       a.rotor = shell.getObjectByName("rotor");
       blast(root.position, 0.6);
       sound("fall", root.position);
     } else if (naval(k)) {
       a.phase = "sink";
-      a.life = [36, 37].includes(k) ? 6.15 : 4.16;
+      a.life = [36, 37, 51].includes(k) ? 6.15 : 4.16;
       root.position.y = 0;
       a.next = 0.27;
       if (u.sortie)

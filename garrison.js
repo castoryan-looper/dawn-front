@@ -1,3 +1,4 @@
+import { detects } from "./equipment.js";
 import * as T from "three";
 import { human, compatible } from "./rules.js";
 import { armorFactor } from "./protection.js";
@@ -334,7 +335,7 @@ export function garrisons({
       if (house) rifles[0].entering = house;
     }
   }
-  function fire(dt, nearby) {
+  function fire(dt, nearby, t) {
     for (const h of active) {
       const foes = nearby
         .around(h.post)
@@ -349,7 +350,7 @@ export function garrisons({
           best = Math.max(10, (kind === 14 ? 5 : u.a[5]) + 2.25);
         for (const v of foes) {
           const d = h.pos.distanceTo(v.pos);
-          if (d <= best && compatible(kind, v.k)) {
+          if (d <= best && compatible(kind, v.k) && detects(h.post, v, t)) {
             best = d;
             target = v;
           }
