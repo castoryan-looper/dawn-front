@@ -1,3 +1,4 @@
+import { tanker } from "./tanker.js";
 import { productionSite } from "./production-sites.js";
 import { refinery, detailBuilding } from "./architecture.js";
 import { specialModel } from "./specialists.js";
@@ -120,18 +121,15 @@ function atlas() {
       c.restore();
     }
     if (tile === CAMO) {
-      for (let i = 0; i < 41; i++) {
-        let x = random() * 512,
-          y = random() * 512,
-          color = ["#343b2dcc", "#a99f7988", "#161e2488", "#ffffff80"][i % 4];
-        for (let j = 0; j < 6; j++)
-          rect(
-            color,
-            Math.floor((x + random() * 84) / 18) * 18,
-            Math.floor((y + random() * 84) / 18) * 18,
-            18 * (1 + Math.floor(random() * 4)),
-            18 * (1 + Math.floor(random() * 3)),
-          );
+      // Continuous sprayed paint under the world-scale camouflage bands.
+      for (let i = 0; i < 84; i++) {
+        const x = random() * 512,
+          y = random() * 512;
+        const patch = c.createRadialGradient(x, y, 3, x, y, 42 + random() * 91);
+        patch.addColorStop(0, i % 3 ? "#514f3b35" : "#232d354a");
+        patch.addColorStop(1, "#44493800");
+        c.fillStyle = patch;
+        c.fillRect(0, 0, 512, 512);
       }
     }
     if (tile === SOLAR) {
@@ -342,7 +340,7 @@ export function makeModels() {
         `#include <color_fragment>
     vec3 p=fract(floor(artPos*146.)*vec3(.103,.116,.123));
     p+=dot(p,p.yzx+33.33);
-    float grit=fract((p.x+p.y)*p.z);
+    float grit=mix(.5,fract((p.x+p.y)*p.z),1.-smoothstep(.003,.02,length(fwidth(artPos))));
     float nearFade=1.-smoothstep(.005,.039,length(fwidth(artPos)));
     diffuseColor.rgb*=1.+.21*(grit-.5)*nearFade;
     float weather=(1.-smoothstep(.12,.68,artPos.y))*.195;
@@ -376,6 +374,11 @@ export function makeModels() {
         base = batch(material, building(k)),
         cap = batch(material);
       const nation = nations[f];
+      if (k === 48) {
+        tanker(base, nation, team);
+        g.add(base.mesh());
+        return storeModel(g);
+      }
       if (k >= 44) {
         emplacement(base, nation, k, team);
         g.add(base.mesh());
@@ -400,7 +403,7 @@ export function makeModels() {
       else if (k === 36 || k === 37)
         capitalShip(base, g, nation, k, team, () => batch(material));
       else if (k >= 17 && k <= 22) outpost(base, f, k, team, g, material);
-      else if (k === 23 || k === 24) vessel(base, f, k, team);
+      else if (k === 23 || k === 24) vessel(base, f, k, team, g, material);
       else if (k === 8) refinery(base, nation, team, g, () => batch(material));
       else if (k === 3 || (k >= 9 && k <= 13)) facility(base, f, k, team);
       else if (k === 1 || k === 4) airframe(base, f, k, team, g, material);
@@ -1445,7 +1448,7 @@ function facility({ box: B, slope: P, add, can: C }, f, k, team) {
     B(j * (edge - 0.55), 0.241, edge - 0.18, 0.73, 0.19, 0.16, team);
 }
 
-function vessel({ box: B, can: C, slope: P, add }, f, k, team) {
+function vessel({ box: B, can: C, slope: P, add }, f, k, team, g, material) {
   const [a, b, roof, l] = colors[f],
     large = k === 24,
     L = (large ? 5.48 : 3.83) * [1, 0.98, 1.05, 0.91, 0.97, 1.07, 1, 0.94][f],
@@ -1549,12 +1552,77 @@ function vessel({ box: B, can: C, slope: P, add }, f, k, team) {
   B(-0.1, 1.587, 0, 0.46, 0.044, d * 0.796, team);
   C(-0.38, 1.99, 0, 0.05, 0.96, iron);
   B(-0.38, 2.35, 0, 0.09, 0.069, 0.87, alum);
-  C(-0.36, 2.51, 0, 0.083, 0.132, amber);
+  // Aft braces and a rotating surface-search array, bridge glazing and windscreen dividers.
+  for (const s of signs) {
+    B(-0.38, 1.93, 0.168 * s, 0.038, 0.81, 0.046, iron, 0, 0, 0, -s * 0.374);
+    B(-0.35, 1.88, 0.347 * s, 0.069, 0.53, 0.041, alum);
+    B(-0.35, 2.138, 0.347 * s, 0.066, 0.13, 0.061, s > 0 ? 0xbe392c : 0x208a55);
+    B(0.14, 1.605, 0.33 * s, 0.14, 0.086, 0.094, black, PLATE);
+    C(-0.6, 1.806, 0.22 * s, 0.059, 0.46, alum);
+    for (let j = 0; j < 6; j++)
+      B(
+        (j - 2.5) * L * 0.045 - 0.1,
+        1.318,
+        s * d * 0.38,
+        0.037,
+        0.295,
+        0.035,
+        iron,
+      );
+    for (let j = 0; j < 5; j++)
+      B(
+        -L * 0.32 + j * 0.123,
+        0.9,
+        0.3 * s,
+        0.087,
+        0.103,
+        0.24,
+        iron,
+        VENT,
+        0.27,
+      );
+  }
+  const antenna = batch(material);
+  antenna.box(0, 0, 0, 0.45, 0.12, 0.066, iron, 1);
+  antenna.box(0.06, 0.081, 0, 0.091, 0.153, 0.73, l, 2);
+  antenna.box(0.089, 0.176, 0, 0.086, 0.044, 0.777, alum);
+  const sweep = antenna.mesh();
+  sweep.name = "scanner";
+  sweep.position.set(-0.38, 2.483, 0);
+  g.add(sweep);
+  const gun = batch(material);
+  gun.slope(0, 0.11, 0, 0.53, 0.287, 0.429, 0.351, 0.295, a, 1, -0.086);
+  gun.box(0.408, 0.118, 0, 0.774, 0.058, 0.058, iron, 1, 0.145);
+  gun.box(0.364, 0.115, 0, 0.222, 0.077, 0.078, alum, 1, 0.145);
+  gun.box(0.78, 0.17, 0, 0.104, 0.075, 0.075, black);
+  const mount = gun.mesh();
+  mount.name = "bowGun";
+  mount.position.set(large ? 1.28 : 1.012, large ? 0.947 : 0.712, 0);
+  mount.scale.setScalar(large ? 1 : 0.78);
+  g.add(mount);
   if (large) {
     P(-1.27, 1, 0, 0.54, 0.9, 0.71, 0.39, 0.56, b, SIDING, -0.18);
     B(-1.44, 1.501, 0, 0.423, 0.164, 0.59, black, VENT);
     C(1.28, 0.779, 0, 0.43, 0.36, a, PLATE);
-  } else B(-1.09, 0.771, 0, 0.63, 0.34, 0.742, trimColor(f), DECK);
+    for (const side of signs) {
+      B(-1.857, 0.751, 0.27 * side, 0.592, 0.147, 0.31, iron, 1);
+      for (const offset of [-0.074, 0.074])
+        B(
+          -1.88,
+          0.92,
+          0.279 * side + offset,
+          0.638,
+          0.137,
+          0.129,
+          l,
+          PLATE,
+          -0.38,
+        );
+    }
+  } else {
+    B(-1.09, 0.771, 0, 0.63, 0.34, 0.742, trimColor(f), DECK);
+    C(1.012, 0.662, 0, 0.221, 0.124, a, PLATE);
+  }
 }
 function trimColor(f) {
   return colors[f][1];

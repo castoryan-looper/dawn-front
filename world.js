@@ -1,3 +1,4 @@
+import { oceanMaterial } from "./ocean.js";
 import * as T from "three";
 import { sightRange, scanRange } from "./recon.js";
 export function water(scene, X, Z, coast) {
@@ -9,31 +10,12 @@ export function water(scene, X, Z, coast) {
     pos.setY(i, -z);
     surface.attributes.uv.setY(i, z - h);
   }
-  const sea = new T.Mesh(
-    surface,
-    new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
-      vertexShader: `varying vec2 v;varying float depth;void main(){vec4 w=modelMatrix*vec4(position,1.);depth=uv.y;v=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `varying vec2 v;varying float depth;uniform float time;
- float hash(vec2 p){return fract(45371.223*sin(dot(p,vec2(71.3,319.7))));}
- float noise(vec2 p){vec2 i=floor(p),s=fract(p);s=s*s*(3.-2.*s);return mix(mix(hash(i),hash(i+vec2(1,0)),s.x),mix(hash(i+vec2(0,1)),hash(i+1.),s.x),s.y);}
- void main(){
- float swell=noise(v*.54+vec2(.07,.21)*time);
- float d=depth+.39*sin(v.x*.72)+.43*swell;
- if(d<0.)discard;
- float a=noise(v*vec2(1.9,6.2)+time*.43+swell*2.);
- float b=noise(v*vec2(3.4,10.4)-time*.72);
- vec3 c=mix(vec3(.13,.43,.45),vec3(.044,.197,.265),smoothstep(0.,10.,d));
- c+=(swell-.55)*.078+(a+b-1.)*.073;
- c+=pow(max(.0,(a+b)*.51),10.)*.69;
- c+=vec3(.55,.59,.53)*(1.-smoothstep(.0,.54,d+.18*sin(time*2.+v.x*3.)))*(.47+a*.77);
- gl_FragColor=vec4(c,1.);}`,
-    }),
-  );
+  const clock = { value: 0 };
+  const sea = new T.Mesh(surface, oceanMaterial(clock));
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(0, 0.025, 0);
   scene.add(sea);
-  return (t) => (sea.material.uniforms.time.value = t);
+  return (t) => (clock.value = t);
 }
 // Two masks: the persistent exploration record and the live sight cones.
 export function sight(X, Z, allied, explored = false) {

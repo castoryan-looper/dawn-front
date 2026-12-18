@@ -1,3 +1,4 @@
+import { derrick } from "./derrick.js";
 import * as T from "three";
 
 const cellCapacity = 100;
@@ -105,6 +106,7 @@ export function oreFields({
   coast,
   waterways,
   elev,
+  road = () => false,
   obstacles,
   V,
 }) {
@@ -181,6 +183,22 @@ export function oreFields({
         });
       }
     if (!cells.length) continue;
+    // Keep the generator on dry, usable ground, even for clipped deposits.
+    const center = V(x, z);
+    cells.sort(
+      (a, b) =>
+        a.pos.distanceToSquared(center) - b.pos.distanceToSquared(center),
+    );
+    const candidate =
+      cells.find(
+        (c) => !road(c.pos.x, c.pos.z) && c.pos.distanceTo(center) <= 3,
+      ) ?? cells[0];
+    const origin = candidate.pos.clone();
+    if (cells.length > 6) cells.splice(cells.indexOf(candidate), 1);
+    for (const c of cells) c.ring = c.pos.distanceToSquared(origin);
+    cells.sort((a, b) => a.ring - b.ring);
+    const rig = derrick(diamond, oreRate);
+    rig.position.set(origin.x - x, elev(origin.x, origin.z), origin.z - z);
     const mesh = new T.InstancedMesh(
       shapes[+diamond],
       mat[+diamond],
@@ -188,13 +206,15 @@ export function oreFields({
     );
     mesh.receiveShadow = true;
     mesh.position.set(x, 0, z);
+    mesh.add(rig);
     scene.add(mesh);
     const dummy = new T.Object3D();
-    // Only mined cells need timers. The oldest undisturbed ones grow first.
+    // Recover the nearest eligible rings first. A cell being worked cannot block another.
     const recovering = new Set();
     const perSecond = (diamond ? 1 : 2) * oreRate;
     const field = {
-      pos: V(x, z),
+      pos: origin,
+      rig,
       cells,
       mesh,
       known: explored,
@@ -215,7 +235,6 @@ export function oreFields({
         this.dirty = true;
         if (oreRate && c.stock < cellCapacity) {
           c.recoverAt = now + restSeconds;
-          recovering.delete(c);
           recovering.add(c);
         }
         return taken;
@@ -223,12 +242,13 @@ export function oreFields({
       regenerate(now, dt) {
         this.growth = this.nextGrowth = this.growing.length = 0;
         if (!recovering.size || this.stock >= this.capacity) return;
-        for (const c of recovering) {
+        this.nextGrowth = Infinity;
+        for (const c of cells) {
           if (this.growing.length === growingCells) break;
-          // The queue is ordered by the last time a truck actually took ore.
+          if (!recovering.has(c)) continue;
           if (c.recoverAt >= now) {
-            if (!this.growing.length) this.nextGrowth = c.recoverAt;
-            break;
+            this.nextGrowth = Math.min(this.nextGrowth, c.recoverAt);
+            continue;
           }
           const remaining = Math.min(
             cellCapacity - c.stock,
@@ -248,6 +268,7 @@ export function oreFields({
         }
         if (Math.abs(this.capacity - this.stock) < 1e-8)
           this.stock = this.capacity;
+        if (!Number.isFinite(this.nextGrowth)) this.nextGrowth = 0;
         this.growth = this.growing.length * perSecond;
       },
       distance(p) {
@@ -301,9 +322,11 @@ export function oreFields({
 export function drawOreLabel(ctx, n, x, y, t) {
   const status = n.growth
     ? "+" + n.growth + "/秒"
-    : n.nextGrowth > t
-      ? Math.ceil(n.nextGrowth - t) + "秒后再生"
-      : "";
+    : !n.rig.userData.enabled
+      ? "再生关闭"
+      : n.nextGrowth > t
+        ? Math.ceil(n.nextGrowth - t) + "秒后再生"
+        : "";
   const w = status ? 168 : 104;
   const left = Math.round(x - w / 2),
     top = Math.round(y) - 16;

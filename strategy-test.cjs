@@ -60,6 +60,7 @@ withBrowser(async (open) => {
     }, low);
     console.log(id, JSON.stringify(r));
     assert(r.paid >= (low ? 2 : 14) && r.deliveries > 0 && r.guards >= 2);
+    if (low) assert(r.launches > 0, "minimum funds attack");
     if (!low) {
       assert(r.launches > 0 && r.rendezvous && r.tookPost);
       assert(r.tactics.includes(id === "16-midway" ? "海陆协同" : "装甲推进"));

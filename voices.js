@@ -67,6 +67,7 @@ export const calls = {
   24: ["horn", "wash", 0.78],
   25: ["rotor", "chime", 0.86],
   26: ["whirr", "wash", 0.74],
+  48: ["wash", "whirr", 0.66],
   27: ["wash", "metal", 0.81],
   28: ["gravel", "clamp", 1.05],
   29: ["gravel", "chime", 1.32],

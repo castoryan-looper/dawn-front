@@ -72,7 +72,7 @@ export function gallery(teams) {
           ? 1.52
           : kind === 39
             ? 2.08
-            : kind === 36 || kind === 37
+            : kind === 48 || kind === 36 || kind === 37
               ? 4.75
               : kind >= 33
                 ? 2.65
@@ -126,17 +126,19 @@ export function gallery(teams) {
     el("modelName").textContent = designation(f, k);
     const perk = doctrine(teams[f], k);
     el("modelPerk").textContent =
-      k >= 44
-        ? describeSite(teams[f], k)
-        : k >= 38
-          ? specialists[k - 38][1]
-          : perk
-            ? perk.name + "　/　" + perk.effect
-            : k === 36
-              ? "齐射　/　三座炮塔分批开火"
-              : k === 37
-                ? "舰载联队　/　双机出击，投放后自动返航"
-                : "";
+      k === 48
+        ? "空域补给　/　右键部署，自动为附近友机加油"
+        : k >= 44
+          ? describeSite(teams[f], k)
+          : k >= 38
+            ? specialists[k - 38][1]
+            : perk
+              ? perk.name + "　/　" + perk.effect
+              : k === 36
+                ? "齐射　/　三座炮塔分批开火"
+                : k === 37
+                  ? "舰载联队　/　双机出击，投放后自动返航"
+                  : "";
     el("legend").textContent =
       "拖动旋转 · 滚轮缩放　 /　" +
       (k === 3

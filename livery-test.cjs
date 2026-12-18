@@ -22,7 +22,7 @@ window.compare=()=>{
  const missing=[];
  for(const [i,n] of nations.entries()){
    const checkModel=makeModels();
-   for(let k=0;k<48;k++){
+   for(let k=0;k<49;k++){
     const m=checkModel(i,k,0x7f785f);
     const mark=m.getObjectByName("nationalPatch")||m.getObjectByName("nationalFlag");
     if(k===20 ? !!mark : !mark||mark.material!==banner(i))missing.push([n.name,k]);
@@ -84,12 +84,14 @@ window.compare=()=>{
     await p.setContent(
       "<head>" +
         flags +
-        "<style>body{display:grid;grid-template-columns:repeat(3,1fr);background:#121713;margin:0;padding:24px;gap:13px;color:#eef0e8;font-family:Microsoft YaHei,sans-serif}header{grid-column:1/4;font-size:24px;font-weight:700;border-left:5px solid #ffa345;padding-left:14px;line-height:34px}header i{float:right;font:16px/34px Consolas;letter-spacing:3px;color:#adb9b1}section{position:relative;background:#252c26;border:1px solid #464c41}section>img{display:block;width:100%}h2{position:absolute;top:12px;left:14px;margin:0;font-size:19px;display:flex;align-items:center;gap:10px}h2 img{width:36px}span{position:absolute;top:15px;right:14px;color:#ffda9a;font-size:15px}small{padding:0 16px;font-size:16px;line-height:39px;white-space:pre}</style></head><body><header>破晓战线　/　阵营涂装与防御阵地<i>DAWN FRONT　·　" + require("./package.json").version + "</i></header></body>",
+        "<style>body{display:grid;grid-template-columns:repeat(3,1fr);background:#121713;margin:0;padding:24px;gap:13px;color:#eef0e8;font-family:Microsoft YaHei,sans-serif}header{grid-column:1/4;font-size:24px;font-weight:700;border-left:5px solid #ffa345;padding-left:14px;line-height:34px}header i{float:right;font:16px/34px Consolas;letter-spacing:3px;color:#adb9b1}section{position:relative;background:#252c26;border:1px solid #464c41}section>img{display:block;width:100%}h2{position:absolute;top:12px;left:14px;margin:0;font-size:19px;display:flex;align-items:center;gap:10px}h2 img{width:36px}span{position:absolute;top:15px;right:14px;color:#ffda9a;font-size:15px}small{padding:0 16px;font-size:16px;line-height:39px;white-space:pre}</style></head><body><header>破晓战线　/　阵营涂装与防御阵地<i>DAWN FRONT　·　" +
+        require("./package.json").version +
+        "</i></header></body>",
     );
     await p.addScriptTag({ content: code });
     await p.waitForTimeout(350);
     const result = await p.evaluate(() => window.compare());
-    console.log("24 factions × 48 models", result);
+    console.log("24 factions × 49 models", result);
     assert.equal(result.colors, 24);
     assert.deepEqual(errors, []);
     if (process.env.DAWN_CAPTURE)

@@ -16,6 +16,7 @@ export const armor = {
   37: 64,
   39: 28,
   43: 12,
+  48: 8,
 };
 export const penetration = {
   44: 101,
@@ -46,9 +47,13 @@ export const penetration = {
   42: 18,
   43: 85,
 };
-export function armorFactor(k, target) {
+export function armorFactor(k, target, bonus = 0) {
   const points = target.armor ?? armor[target.k] ?? 0;
   if (!points) return 1;
-  const effective = Math.max(points * 0.18, points - (penetration[k] || 0));
+  // An activated round can also bypass the residual protection floor.
+  const effective = Math.max(
+    0,
+    Math.max(points * 0.18, points - (penetration[k] || 0)) - bonus,
+  );
   return 75 / (75 + effective);
 }

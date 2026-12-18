@@ -180,7 +180,7 @@ export function productionSite(
     b.can(0, -0.84, 0, 0.066, 0.145, steel);
     device(b, 1.54, 2.51, 0);
   } else {
-    // Ribbed arch hangar, glazed control cab, rotating approach radar and apron jet.
+    // Ribbed arch hangar, glazed control cab, rotating approach radar and expandable apron.
     const blue = style % 2 ? 0x206de1 : 0x0588cd;
     B(0, 0.247, 0.91, 4.01, 0.066, 1.99, 0x3a4652, 12);
     for (const s of signs) {
@@ -256,61 +256,29 @@ export function productionSite(
     b.box(0, 0.528, 0, 1.101, 0.054, 0.141, blue);
     b.can(0.48, 0.606, 0, 0.047, 0.131, amber);
     device(b, x, 3.89, z);
-    // Swept wings, twin stabilisers and a tinted canopy.
-    P(0.09, 0.524, 0.954, 2.54, 0.21, 0.25, 1.61, 0.176, white, 1, -0.105);
-    P(1.226, 0.494, 0.954, 0.56, 0.118, 0.161, 0.061, 0.04, zinc, 0, 0.23);
-    B(0.613, 0.656, 0.954, 0.46, 0.132, 0.147, glass, 4, -0.12);
-    for (const s of signs) {
-      B(
-        -0.131,
-        0.511,
-        0.954 + s * 0.398,
-        0.63,
-        0.069,
-        0.88,
-        white,
-        1,
-        0,
-        -s * 0.652,
-      );
-      B(
-        -0.365,
-        0.526,
-        0.954 + s * 0.73,
-        0.313,
-        0.08,
-        0.199,
-        blue,
-        1,
-        0,
-        -s * 0.652,
-      );
-      B(
-        -0.877,
-        0.517,
-        0.954 + s * 0.224,
-        0.406,
-        0.06,
-        0.498,
-        zinc,
-        1,
-        0,
-        -s * 0.42,
-      );
-      B(
-        -0.957,
-        0.681,
-        0.954 + s * 0.116,
-        0.267,
-        0.409,
-        0.057,
-        blue,
-        0,
-        0.47,
-        0,
-        s * 0.29,
-      );
-      B(-0.216, 0.399, 0.954 + s * 0.135, 1.7, 0.155, 0.116, steel, 2);
+    // Two pairs of alternate stands open in the service lane on upgrade.
+    for (let tier = 1; tier <= 2; tier++) {
+      const extra = batch();
+      for (let i = 2 * tier - 2; i < 2 * tier; i++) {
+        const cx = (i - 1.5) * 0.866;
+        extra.box(cx, 0.312, 0.458, 0.825, 0.018, 0.746, 0x4a5960, 12);
+        extra.box(cx, 0.327, 0.459, 0.552, 0.011, 0.054, amber);
+        extra.box(cx, 0.327, 0.621, 0.05, 0.011, 0.358, amber);
+        for (const s of signs)
+          extra.box(cx + s * 0.39, 0.329, 0.46, 0.028, 0.012, 0.736, white);
+        extra.box(cx, 0.331, 0.142, 0.107, 0.06, 0.045, 0x28d5bb);
+      }
+      const marking = extra.mesh();
+      marking.name = "stands" + tier;
+      marking.visible = false;
+      g.add(marking);
+    }
+    for (let i = 0; i < 4; i++) {
+      const cx = (i - 1.5) * 0.866;
+      B(cx, 0.307, 1.35, 0.618, 0.015, 0.053, amber);
+      B(cx, 0.31, 1.55, 0.052, 0.013, 0.45, amber);
+      for (const side of signs)
+        B(cx + side * 0.39, 0.309, 1.35, 0.027, 0.016, 0.82, white);
     }
   }
 }

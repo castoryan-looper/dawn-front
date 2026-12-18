@@ -1,3 +1,4 @@
+import { weatherFinish } from "./surface-detail.js";
 import * as T from "three";
 import { flag } from "./faction-menu.js";
 import { nations } from "./nations.js";
@@ -198,27 +199,33 @@ function painted(mat, f, category) {
     float neutral=1.-smoothstep(.15,.32,max(vColor.r,max(vColor.g,vColor.b))-min(vColor.r,min(vColor.g,vColor.b)));
     float coverage=smoothstep(.026,.076,lum)*(1.-smoothstep(.38,.68,lum))*neutral;
     vec3 q=panel*(scheme.x>2.5?2.6:1.);
-    if(scheme.y>.5)q=floor(q*8.)/8.;
+    q+=.071*sin(q.zxy*9.7+scheme.z)+.04*sin(q.yzx*17.+1.7);
+    if(scheme.y>.5)q+=.016*cos(24.*q.zxy);
     float wave=sin(5.*q.x+3.*q.z+scheme.z+sin(q.y*9.))+cos(7.*q.z-4.*q.y+q.x*2.)+.33*sin(dot(q,vec3(15.,14.,8.)));
     float amount=scheme.x<.5?.24:scheme.x>1.5&&scheme.x<2.5?.18:.84;
-    vec3 dye=mix(fieldTone,shadowTone,amount*smoothstep(.24,.46,wave));
-    dye=mix(dye,dustTone,amount*.53*(1.-smoothstep(-1.05,-.89,wave)));
+    vec3 dye=mix(fieldTone,shadowTone,amount*smoothstep(.025,.82,wave));
+    dye=mix(dye,dustTone,amount*.52*(1.-smoothstep(-1.36,-.58,wave)));
     float strength=scheme.x<.5?.56:scheme.x>2.5?.48:.75;
     diffuseColor.rgb=mix(diffuseColor.rgb,dye*clamp(.4+lum*2.65,.48,1.31),coverage*strength);
     // Protect highlights, deepen recesses and restore colour under the cool sky.
     float luma=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-    vec3 vivid=mix(vec3(luma),diffuseColor.rgb,1.54);
-    diffuseColor.rgb=clamp(vivid*(.87+.45*smoothstep(.02,.35,luma)),.004,1.);
+    vec3 vivid=mix(vec3(luma),diffuseColor.rgb,scheme.x<.5?1.42:1.275);
+    diffuseColor.rgb=clamp(vivid*(.91+.33*smoothstep(.02,.35,luma)),.006,1.);
+    if(scheme.x>.5){
+      float accent=smoothstep(.28,.7,max(vColor.r,max(vColor.g,vColor.b)))*(1.-neutral);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.63+vec3(.044,.031,.018),.7*accent);
+    }
   `,
         )
         .replace(
           "#include <opaque_fragment>",
           `
         float yLit=dot(outgoingLight,vec3(.2126,.7152,.0722));
-        outgoingLight=max(vec3(0.),mix(vec3(yLit),outgoingLight,1.17));
+        outgoingLight=max(vec3(0.),mix(vec3(yLit),outgoingLight,1.098));
         #include <opaque_fragment>
       `,
         );
+    weatherFinish(s);
   };
   cache.set(key, m);
   return m;

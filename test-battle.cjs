@@ -8,7 +8,7 @@ const source = fs
   .replace(
     "let last = performance.now()",
     `
-  window.battle = {scene:S,above,animation,sound,scramble,updateWing,aimBatteries,salvo,posts,opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
+  window.battle = {aviation,issueMove,mining,scene:S,above,animation,sound,scramble,updateWing,aimBatteries,salvo,posts,opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
     waterways,delivered,nodes,units:()=>units,clock:()=>t,stats,missing,
     select,deploy,produce,order,queues,remaining,land,coverFor,V,fx,fog,project,mini,move,tech:researched,
     focus(x,z,w=42){cx=x;cz=z;zoom=w;frame(last+50)},

@@ -200,13 +200,18 @@ export function aftermath(
     root.scale.setScalar(size);
     root.add(shell);
     scene.add(root);
-    if (flying) {
+    if (flying && u.landed > 0.52) {
+      root.position.y += 0.2;
+      shell.position.y -= height(k);
+      root.scale.multiplyScalar(0.56);
+      wreck(a, p);
+    } else if (flying) {
       const h = height(k);
       shell.position.y -= h;
       root.position.y += size * h;
       a.phase = "fall";
       a.y = root.position.y;
-      a.speed = [34, 35, 26, 4].includes(k) ? 6.1 : k === 40 ? 1.91 : 3.85;
+      a.speed = [34, 35, 26, 4, 48].includes(k) ? 6.1 : k === 40 ? 1.91 : 3.85;
       a.spin = k === 25 ? 3.3 : 0.55;
       a.rotor = shell.getObjectByName("rotor");
       blast(root.position, 0.6);

@@ -1,3 +1,4 @@
+import { airState, readAir, recall } from "./sorties.js";
 import { replayShot } from "./naval-wing.js";
 import { setExperience } from "./veterancy.js";
 import { building, compatible } from "./rules.js";
@@ -124,8 +125,12 @@ export function synchronize({
       const [id, x, z, target, rush] = cmd,
         u = opponent(id);
       if (!u || u.s !== 1 || u.h <= 0 || building(u.k)) continue;
+      if (action === "recall") {
+        recall(u);
+        continue;
+      }
       if (action === "skill") {
-        if ([40, 41, 42].includes(u.k)) cast(u);
+        cast(u);
         continue;
       }
       if (action !== "move" && action !== "stop") continue;
@@ -173,7 +178,7 @@ export function synchronize({
       }
       if (
         !Array.isArray(row) ||
-        row.length !== 9 ||
+        row.length !== 14 ||
         !row.every(Number.isFinite)
       )
         return;
@@ -189,6 +194,7 @@ export function synchronize({
       u.g.rotation.y = yaw;
       u.h = h;
       setExperience(u, Math.max(0, xp));
+      readAir(u, row.slice(9));
       u.ready = ready;
       u.fastUntil = boost;
       u.contact = opponent(target);
@@ -272,6 +278,7 @@ export function synchronize({
               u.fastUntil || 0,
               u.contact?.number ?? -1,
               u.xp || 0,
+              ...(airState(u)?.map((v) => v ?? 0) ?? [0, 0, 0, 0, 0]),
             ],
       );
       send({ rows, time: t + dt, shots: shots.splice(0), result });

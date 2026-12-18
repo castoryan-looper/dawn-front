@@ -226,7 +226,7 @@ export function lanRoom($, maps, factions, launch, getAudio) {
         const name = document.createElement("span"),
           side = document.createElement("select"),
           team = document.createElement("select"),
-          label = document.createElement("small");
+          label = document.createElement(bot ? "select" : "small");
         row.classList.toggle("mine", mine);
         name.textContent = bot
           ? "电脑 " + (i - m.people.length + 1)
@@ -238,21 +238,26 @@ export function lanRoom($, maps, factions, launch, getAudio) {
         side.value = p.side;
         team.value = p.group;
         side.disabled = team.disabled = !(mine || (bot && host));
-        side.onchange = team.onchange = () =>
-          send({
-            type: "pick",
-            side: +side.value,
-            group: +team.value,
-            bot: bot ? i - m.people.length : undefined,
-          });
+        if (bot) {
+          label.ariaLabel = name.textContent + " 难度";
+          for (const n of ["简单", "中等", "困难"]) label.add(new Option(n));
+          label.selectedIndex = p.difficulty;
+          label.disabled = !host;
+        }
+        side.onchange =
+          team.onchange =
+          label.onchange =
+            () =>
+              send({
+                type: "pick",
+                side: +side.value,
+                group: +team.value,
+                difficulty: bot ? label.selectedIndex : undefined,
+                bot: bot ? i - m.people.length : undefined,
+              });
         label.classList.toggle("ready", !!p.ready);
-        label.textContent = bot
-          ? "标准"
-          : !p.id
-            ? "房主"
-            : p.ready
-              ? "已准备"
-              : "待准备";
+        if (!bot)
+          label.textContent = !p.id ? "房主" : p.ready ? "已准备" : "待准备";
         row.append(name, flag(p.side), side, team, label);
         return row;
       }),

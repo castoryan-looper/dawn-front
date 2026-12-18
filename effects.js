@@ -1,3 +1,4 @@
+import { airHeight } from "./sorties.js";
 import { aftermath } from "./aftermath.js";
 import { ordnance, typeFor, flightTime } from "./ordnance.js";
 import { combatBonus } from "./veterancy.js";
@@ -469,10 +470,14 @@ export function effects(scene, camera, audio, destroyed, terrain) {
   }
   function aim(u) {
     let p = u.pos.clone();
-    p.y += height(u.k) * u.size + u.mount.position.y;
+    p.y += airHeight(u) + u.mount.position.y;
     return p;
   }
   function launch(u, target, damage, muzzle, delay = 0) {
+    if (!muzzle && u.k === 23) {
+      const gun = u.shell.getObjectByName("bowGun");
+      if (gun) muzzle = gun.localToWorld(new T.Vector3(0.825, 0.17, 0));
+    }
     let start = muzzle || aim(u),
       finish = aim(target);
     if (u.k === 0 || u.k === 5) start.y = 1.15 * u.size + u.mount.position.y;

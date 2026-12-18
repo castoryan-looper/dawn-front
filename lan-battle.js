@@ -1,3 +1,4 @@
+import { airState, readAir } from "./sorties.js";
 import { replayShot } from "./naval-wing.js";
 import { building, lineFor, duration } from "./rules.js";
 import { trainTime, productionRate } from "./market.js";
@@ -115,6 +116,11 @@ export function networkMatch({
       u.dump,
       !!u.stationary,
       u.descending || 0,
+      airState(u),
+      u.pulse ?? null,
+      u.actionUntil || 0,
+      u.smokeUntil || 0,
+      u.screenUntil || 0,
     ]);
     const alive = players.some((_, i) => allied(s, i) && remaining[i] > 0);
     const won = !players.some((_, i) => !allied(s, i) && remaining[i] > 0);
@@ -129,6 +135,8 @@ export function networkMatch({
           round(n.stock),
           n.boost,
           n.stock === n.capacity ? null : n.cells.map((c) => round(c.stock)),
+          n.growth,
+          n.nextGrowth,
         ]);
       }
     });
@@ -254,7 +262,14 @@ export function readUnit(u, row, V) {
     dump,
     stationary,
     descending,
+    flight,
+    pulse,
+    actionUntil,
+    smokeUntil,
+    screenUntil,
   ] = row;
+  readAir(u, flight);
+  u.pulse = pulse ?? undefined;
   u.to = V(x, z);
   if (building(u.k) || u.pos.distanceToSquared(u.to) > 144) u.pos.copy(u.to);
   u.g.rotation.y = yaw;
@@ -268,6 +283,9 @@ export function readUnit(u, row, V) {
     state,
     dump,
     stationary,
+    actionUntil,
+    smokeUntil,
+    screenUntil,
     descending,
     goal: gx == null ? null : V(gx, gz),
   });

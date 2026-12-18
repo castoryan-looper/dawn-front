@@ -115,6 +115,35 @@ export function capitalShip(b, g, n, k, team, part) {
     for (const x of [-2.82, -1.31, 0.48, 1.84])
       B(x, 0.53, side * s, 0.5, 0.26, 0.142, trim, plate);
   }
+  // Continuous lifelines around the weather deck. The deck edge on the
+  // flight deck stays clear for aircraft.
+  if (!carrier) {
+    for (let j = 0; j < form.length; j++) {
+      const [x0, z0] = form[j],
+        [x1, z1] = form[(j + 1) % form.length];
+      const span = Math.hypot(x1 - x0, z1 - z0),
+        yaw = -Math.atan2(z1 - z0, x1 - x0);
+      for (const h of [0.66, 0.753])
+        B((x0 + x1) / 2, h, (z0 + z1) / 2, span, 0.016, 0.016, trim, 0, 0, yaw);
+      const steps = Math.ceil(span / 0.46);
+      for (let i = 0; i < steps; i++)
+        C(
+          x0 + ((x1 - x0) * i) / steps,
+          0.647,
+          z0 + ((z1 - z0) * i) / steps,
+          0.014,
+          0.221,
+          trim,
+        );
+    }
+    for (const s of [-1, 1]) {
+      for (const x of [-2.07, 0.68, 1.91]) {
+        C(x, 0.68, s * side * 0.79, 0.08, 0.229, steel, plate);
+        C(x, 0.78, s * side * 0.79, 0.123, 0.08, trim);
+      }
+      B(-3.556, 0.623, s * 0.443, 0.48, 0.083, 0.17, steel, vent);
+    }
+  }
   if (carrier) {
     S(0, 0.71, 0, 7.64, 0.366, 1.7, 8.11, 2.16, hull, vent);
     profile(
@@ -254,7 +283,11 @@ export function capitalShip(b, g, n, k, team, part) {
         plate,
         -0.093,
       );
-      turret.box(-0.277, 0.47, 0, 0.2, 0.048, 0.64, team);
+      turret.box(-0.277, 0.47, 0, 0.16, 0.04, 0.64, team);
+      for (const s of [-1, 1]) {
+        turret.box(-0.14, 0.365, s * 0.383, 0.295, 0.163, 0.147, steel, vent);
+        turret.can(0.047, 0.475, s * 0.198, 0.105, 0.053, trim, plate);
+      }
       const m = turret.mesh();
       m.name = "battery" + i;
       m.position.set(x, i === 1 ? 0.823 : 0.647, 0);
@@ -325,6 +358,31 @@ export function capitalShip(b, g, n, k, team, part) {
   B(x, y + 0.72, z, 1.28, 0.227, 0.78, trim);
   B(x, y + 0.858, z, 1.19, 0.152, 0.736, 0x394d55, glass);
   B(x, y + 0.957, z, 1.35, 0.078, 0.829, trim);
+  for (const s of [-1, 1]) {
+    for (let i = -3; i <= 3; i++)
+      B(x + i * 0.157, y + 0.847, z + s * 0.376, 0.035, 0.163, 0.037, steel);
+    B(x, y + 0.68, z + s * 0.43, 1.49, 0.057, 0.147, hull, plate);
+    for (let j = 0; j < 5; j++)
+      B(
+        x - 0.43 + j * 0.22,
+        y + 0.423,
+        z + s * (carrier ? 0.23 : 0.493),
+        0.13,
+        0.079,
+        0.102,
+        steel,
+        vent,
+      );
+    C(x - 0.55, y + 1.225, z + s * 0.36, 0.022, 0.462, steel);
+    C(
+      x - 0.55,
+      y + 1.447,
+      z + s * 0.36,
+      0.039,
+      0.071,
+      s > 0 ? 0xd74d36 : 0x59c897,
+    );
+  }
   if (!carrier && integrated) {
     S(x, y + 1.405, 0, 1.084, 0.82, 0.802, 0.472, 0.398, hull, plate);
     for (const s of [-1, 1]) {

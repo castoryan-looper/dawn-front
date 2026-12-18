@@ -39,7 +39,7 @@ function rig(u) {
   } else {
     m.wheels = shell.children.find((c) => c.geometry?.userData.wheelRadius);
     m.load = find("load");
-    if (u.k === 39) m.scanner = find("scanner");
+    if ([23, 24, 39].includes(u.k)) m.scanner = find("scanner");
   }
   return m;
 }
@@ -286,9 +286,20 @@ export function motion(scene, elev, fx, zone) {
     m.distance += distance;
     const before = m.speed;
     m.speed = damp(before, distance / (u.a[4] * dt), 14, dt);
-    if (human(k)) walk(u, m, t, distance, detail);
-    else if (air(k)) {
-      const cruising = k === 26 && !u.goal;
+    if (human(k)) {
+      walk(u, m, t, distance, detail);
+      if (k === 14 && u.actionUntil > t) {
+        shell.rotation.z = -1.33;
+        shell.position.y = 0.21;
+      }
+    } else if (air(k)) {
+      if (u.parked) {
+        shell.position.y = 0;
+        shell.rotation.set(0, 0, 0);
+        for (const plume of m.jets) plume.scale.y = 0.001;
+        return;
+      }
+      const cruising = (k === 26 || k === 48) && !u.goal && !u.rtb;
       for (const plume of m.jets)
         plume.scale.y =
           (u.fastUntil > t ? 1.95 : 0.8) + 0.22 * Math.sin(t * 39);

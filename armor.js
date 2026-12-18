@@ -259,6 +259,32 @@ export function mainTank(base, t, n, team) {
       C(px, 0.328, s * (w + 0.246), r * 0.32, 0.047, metal, 0, Math.PI / 2);
       end();
     }
+    // Rubber track pads, split side armour and external tow eyes.
+    for (let j = 0; j < 22; j++) {
+      const px = ((j - 10.5) * (l - 0.21)) / 22;
+      B(px, 0.097, s * w, (l - 0.32) / 24, 0.061, 0.383, metal, 7);
+    }
+    for (const q of sides) {
+      B(
+        q * (l / 2 - 0.21),
+        0.672,
+        s * (w + 0.122),
+        0.22,
+        0.129,
+        0.31,
+        metal,
+        1,
+      );
+      B(
+        q * (l / 2 - 0.099),
+        0.691,
+        s * (w + 0.122),
+        0.058,
+        0.074,
+        0.124,
+        q === 1 ? 0xe0d7a4 : 0x891b0c,
+      );
+    }
     const plates = type === "type99" ? 10 : desert ? 6 : 8,
       step = (l - 0.12) / plates;
     for (let i = 0; i < plates; i++) {
@@ -373,6 +399,44 @@ export function mainTank(base, t, n, team) {
       0.021,
       metal,
     );
+  for (const s of sides) {
+    for (let i = 0; i < 4; i++) {
+      t.box(
+        x - 0.48 + i * 0.128,
+        h + 0.096,
+        s * 0.457,
+        0.08,
+        0.09,
+        0.074,
+        metal,
+        1,
+      );
+      t.box(
+        x - 0.48 + i * 0.128,
+        h + 0.134,
+        s * 0.457,
+        0.063,
+        0.04,
+        0.081,
+        glass,
+        4,
+      );
+    }
+    for (let j = 0; j < 3; j++) {
+      t.box(
+        x + 0.32 + j * 0.139,
+        h * 0.49,
+        s * (cheek + 0.018),
+        0.127,
+        0.153,
+        0.102,
+        metal,
+        1,
+        -0.31,
+      );
+    }
+    t.box(x - 0.61, h + 0.111, s * 0.446, 0.052, 0.08, 0.095, metal);
+  }
   const start = type === "chariot" ? 1.145 : 0.898;
   t.box(start, y, 0, 0.561, 0.287, 0.385, a, tile);
   loft(

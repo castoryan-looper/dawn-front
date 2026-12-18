@@ -193,7 +193,9 @@ export function createLobby(el, factions) {
       if (i) {
         level.setAttribute("aria-label", title + "难度");
         level.className = "aiLevel";
-        for (let label of ["新兵", "标准", "精锐"])
+        level.title =
+          "简单 · 留守为主，较慢出击\n中等 · 双矿车，多线出兵和增援\n困难 · 三矿车，更早进攻，连续增援";
+        for (let label of ["简单", "中等", "困难"])
           level.add(new Option(label));
         level.selectedIndex = s.difficulty;
         level.onchange = () => {

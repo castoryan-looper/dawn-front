@@ -29,7 +29,7 @@
           <button id="hubMusic" aria-pressed="false" aria-label="背景音乐" title="破晓前夜">播放音乐</button>
         </footer>
       </section>
-      <small class="release">V 0.16.0</small>
+      <small class="release">V 0.17.0</small>
       <main hidden id="skirmishLobby">
         <div id="brand">
           <h1>破晓战线</h1>
@@ -109,9 +109,9 @@
             <label
               ><small>电脑难度</small
               ><select id="level">
-                <option value="0">全部新兵</option>
-                <option value="1" selected>全部标准</option>
-                <option value="2">全部精锐</option>
+                <option value="0">全部简单</option>
+                <option value="1" selected>全部中等</option>
+                <option value="2">全部困难</option>
                 <option value="mixed" disabled>分别设置</option>
               </select></label
             >
@@ -410,7 +410,7 @@
             恢复自动采矿。部署精炼厂时按
             <kbd>R</kbd>
             转动卸货口。右键精炼厂可提前交货。矿车倒车入位后卸货，满车金矿
-            700，钻石 1,400。标准再生模式下停采 4 秒后再生，每片矿区每秒最多恢复
+            700，钻石 1,400。标准模式下停采 4 秒后从钻机向外恢复，每片矿区每秒最多恢复
             10 单位金矿或 5 单位钻石。
           </p>
           <p>
@@ -428,6 +428,10 @@
           <p>
             右键移动或攻击。<kbd>A</kbd> 后右键地面进攻移动，<kbd>S</kbd>
             原地警戒，<kbd>Q</kbd> 施放技能。闲置时自动迎击。
+          </p>
+          <p>
+            点击己方机场可将 4 个机位分两次扩至 8 个。飞机低油或空闲时自动返航，按
+            <kbd>B</kbd> 立即召回。建成机场和雷达站后可生产空中加油机，右键派往目标空域，自动为附近友机供油。
           </p>
           <p>
             按 N 展开小地图，滚轮缩放。中型和巨型地图按 V 后左键选点侦察 10 秒，冷却 35 秒。金圈标出全部候选出生区，空心红菱形是上次看到的敌方指挥部。长途移动自动提速，接敌或接近终点时恢复常速。击毁敌人按造价获得积分，晋升提高火力和生存能力。单选部队可查看脚下地形、移速和承伤变化，以及感知圈。轮式车辆走公路更快，步兵可以借林地掩护。选中雷达站按 Q 侦察 15 秒，选中机场按 Q 向可见陆地空降 4 名步兵。
@@ -653,6 +657,8 @@
       ><button id="home">基地 H</button
       ><button id="teamToggle">队伍 Tab</button>
     </div>
+    <button id="apron" hidden>扩建机场</button>
+    <button id="recall" hidden title="返航并补充燃油，满油后可执行已下达的指令。单架显示当前油量，多架显示最低值。">返航 B</button>
     <div id="squads" hidden></div>
     <div id="box"></div>
 

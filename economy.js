@@ -2,6 +2,7 @@ import { returnOre, undock } from "./loading-bay.js";
 import { orePrice } from "./market.js";
 import { nearestCell } from "./ore-fields.js";
 import { air, building, naval, human } from "./rules.js";
+import { activate, tactics } from "./tactics.js";
 import { skills } from "./balance.js";
 
 const nearest = (items, p) =>
@@ -172,7 +173,9 @@ export function economy({
       u.returning = u.cargo > 0;
       return true;
     }
-    if (u.k === 40) {
+    if (tactics[u.k]) {
+      if (!activate(u, now, units(), allied, tip)) return false;
+    } else if (u.k === 40) {
       u.fastUntil = now + 5;
     } else if (u.k === 41) {
       u.fastUntil = now + 6;

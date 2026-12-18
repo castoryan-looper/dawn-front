@@ -1,6 +1,6 @@
 // IDs 0–13 preserve the existing roster. Indexes are shared by gallery,
 // production, simulation and AI. The first requirement is the production site.
-export const air = (k) => [1, 4, 25, 26, 34, 35, 40, 43].includes(k);
+export const air = (k) => [1, 4, 25, 26, 34, 35, 40, 43, 48].includes(k);
 export const naval = (k) => [23, 24, 27, 36, 37].includes(k);
 export const human = (k) =>
   (k >= 14 && k <= 16) || (k >= 29 && k <= 31) || [38, 41, 42].includes(k);
@@ -22,7 +22,7 @@ export const height = (k) =>
             ? 1.14
             : k === 33
               ? 1.08
-              : k === 26
+              : k === 26 || k === 48
                 ? 3.4
                 : k === 25
                   ? 2.6
@@ -43,7 +43,7 @@ export const sections = {
   troops: [14, 15, 16, 38, 40, 41, 42, 29, 30, 31],
   vehicles: [7, 0, 2, 5, 6, 28, 33, 39, 32],
   fleet: [23, 24, 27, 36, 37],
-  flight: [1, 4, 25, 26, 34, 35, 43],
+  flight: [1, 4, 25, 26, 34, 35, 43, 48],
   sites: [12, 8, 17, 9, 10, 18, 19, 13, 47],
   defense: [20, 21, 11, 22, 44, 45, 46],
 };
@@ -98,6 +98,7 @@ export const requirements = {
   45: [19, 12, 17],
   46: [47, 9, 12],
   47: [19, 12],
+  48: [10, 19],
 };
 export const duration = {
   44: 10,
@@ -118,6 +119,7 @@ export const duration = {
   22: 8,
 };
 export function compatible(k, other) {
+  if (k === 48) return false;
   if (k === 15) return human(other);
   if (k === 16) return building(other);
   if (k === 2)

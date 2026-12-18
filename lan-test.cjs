@@ -75,6 +75,13 @@ async function test() {
     );
     await g.click("#lanList button:enabled");
     await g.waitForSelector("#lanRows>div:nth-child(3)");
+    const difficulty = '#lanRows select[aria-label*="难度"]';
+    await h.locator(difficulty).first().selectOption({ index: 2 });
+    await g.waitForFunction(
+      (s) => document.querySelector(s)?.selectedIndex === 2,
+      difficulty,
+    );
+    assert(await g.locator(difficulty).first().isDisabled());
     await g.locator("#lanRows .mine select").first().selectOption("6");
     await h.waitForFunction(
       () => document.querySelectorAll("#lanRows select")[2].value === "6",

@@ -1,6 +1,6 @@
 {
   "name": "dawn",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
@@ -22,13 +22,15 @@
     "test:balance": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON balance-test.mjs",
     "test:terrain": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON terrain-test.mjs",
     "test:operations": "node operations-test.cjs",
+    "test:sorties": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sorties-test.cjs",
     "test:combat": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON combat-test.cjs",
     "test:livery": "node livery-test.cjs",
     "lan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan.cjs",
     "test:lan": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-relay-test.cjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-test.cjs",
     "test:recon": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON recon-test.cjs",
     "test:lan-teams": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-team-test.cjs",
-    "test:discovery": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-discovery-test.cjs"
+    "test:discovery": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lan-discovery-test.cjs",
+    "test:airfield": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON airfield-test.cjs"
   },
   "keywords": [],
   "author": "",

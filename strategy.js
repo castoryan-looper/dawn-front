@@ -1,4 +1,4 @@
-import { building, air, naval } from "./rules.js";
+import { building, air, naval, lineFor } from "./rules.js";
 import {
   trainTime,
   productionRate,
@@ -9,10 +9,45 @@ import {
 import { awareness } from "./perception.js";
 // Reinforcing a garrison and authorising a sortie run on separate clocks.
 // A defeated sortie never draws the remaining army straight into its place.
-const drills = [
-  { rest: 110, first: 155, cap: 5, keep: 4, build: 21, damage: 0.48 },
-  { rest: 76, first: 115, cap: 6, keep: 5, build: 12, damage: 0.38 },
-  { rest: 57, first: 82, cap: 8, keep: 5, build: 8, damage: 0.3 },
+// Tiers change decision time, investment and unit commitment. All pay
+// the same prices, use the same income and share the combat tables.
+export const drills = [
+  {
+    rest: 85,
+    first: 136,
+    cap: 6,
+    keep: 5,
+    build: 14,
+    damage: 0.44,
+    think: 1.65,
+    miners: 1,
+    pace: 1.08,
+    relief: 0,
+  },
+  {
+    rest: 44,
+    first: 98,
+    cap: 10,
+    keep: 4,
+    build: 6,
+    damage: 0.27,
+    think: 1,
+    miners: 2,
+    pace: 1,
+    relief: 3,
+  },
+  {
+    rest: 25,
+    first: 69,
+    cap: 14,
+    keep: 3,
+    build: 3,
+    damage: 0.18,
+    think: 0.68,
+    miners: 3,
+    pace: 0.81,
+    relief: 5,
+  },
 ];
 const combined = [14, 0, 7, 41, 5, 14, 43, 6, 33, 14, 34, 42];
 const escort = [14, 38, 41, 42];
@@ -33,6 +68,64 @@ function mobilize(
   mission,
 ) {
   if (t < bot.trainAt) return;
+  if (!mission && bot.difficulty > 0) {
+    const vehicles = count(5) + count(33) + count(0);
+    const aa = count(38) + count(39);
+    const choose = (...list) => list.some((k) => make(k, reserve));
+    // A second income source matters more than a shipyard on an inland map.
+    if (
+      count(28) < doctrine.miners &&
+      count(9) &&
+      count(8) &&
+      !threat.home &&
+      (count(28) < 2 || t > 78)
+    ) {
+      if (!choose(28)) reserve += 1200;
+    }
+    const away = bot.phase === "advance";
+    const cap = bot.difficulty === 2 ? 54 : 40;
+    if (threat.strength >= cap && !threat.home) return;
+    if (threat.air && aa < 4) choose(39, 38);
+    if (threat.heavy && vehicles < 6) choose(33, 5, 43);
+    if (threat.fort && count(6) < 4) choose(6, 34);
+    if (threat.ship && count(24) < 3) choose(24, 43);
+    if (threat.services && !count(16)) choose(16);
+    if (!count(15) && count(14) > 2) choose(15);
+    if (!aa) choose(38);
+    if (count(18) && !count(23)) choose(23);
+    if (!count(2) && vehicles > 2) choose(2);
+    if (count(9) && (!vehicles || bot.funds > reserve + 1500)) {
+      if (count(preferred) < 3 && bot.wave % 4 === 1) choose(preferred);
+      if (vehicles >= 3 && !count(6)) choose(6);
+      choose(33, 5, 0, 7);
+    }
+    if (
+      bot.difficulty === 2 &&
+      bot.funds > reserve + 2800 &&
+      !count(48) &&
+      count(34) + count(35) + count(43) >= 3
+    )
+      choose(48);
+    if (bot.funds > reserve + 1850 && count(10))
+      choose(threat.air ? 35 : 34, 43, 4);
+    if (bot.funds > reserve + 3150 && count(18) && count(36) + count(37) < 2)
+      choose(preferred === 37 ? 37 : 36, 24);
+    const screen = count(14) + count(41);
+    if (screen >= 5 && !threat.home && bot.funds < reserve + 850) return;
+    if (
+      threat.home ||
+      screen < (away ? 6 : 9) + vehicles ||
+      bot.funds > reserve + 2400
+    ) {
+      if (bot.wave % 7 === 4 && screen >= 4 && bot.funds > reserve + 1750)
+        choose(42, 41);
+      else if (screen >= 3 && bot.wave % 4 === 2 && bot.funds > reserve + 950)
+        choose(41, 38);
+      choose(14);
+    }
+    bot.trainAt = t + doctrine.think;
+    return;
+  }
   const spare = bot.funds - reserve;
   const candidates = [];
   if (bot.trained < 2 && spare < 1100) candidates.push(14);
@@ -48,7 +141,7 @@ function mobilize(
   if (t > 80 && !count(2)) candidates.push(2);
   if (spare >= 2300 && !mission) {
     // Add a second harvester, then diversify income if stock allows it.
-    if (t >= 80 && count(28) < 2) candidates.push(28);
+    if (t >= 80 && count(28) < doctrine.miners) candidates.push(28);
     if (t >= 125 && !count(26)) candidates.push(26);
     if (t >= 175 && count(18) && !count(37) && !count(36))
       candidates.push(preferred === 37 ? 37 : 36);
@@ -109,10 +202,11 @@ export function commandAI({
       credit: 0,
       thinkAt: 0,
       stamp: 0,
-      trainAt: 24 + bot.s * 2,
+      lanes: {},
+      trainAt: 21 + bot.s * 1.1,
       patrolAt: 48 + bot.s * 4,
       patrol: [],
-      attackAt: (mission?.first ?? d.first) + (bot.s - 1) * 21,
+      attackAt: (mission?.first ?? d.first) + (bot.s - 1) * (mission ? 21 : 6),
       phase: "guard",
       column: [],
       observed: [],
@@ -134,7 +228,7 @@ export function commandAI({
     const { s, base, difficulty } = bot,
       doctrine = drills[difficulty];
     const interval = t - bot.stamp;
-    bot.thinkAt = t + 1.4;
+    bot.thinkAt = t + doctrine.think;
     bot.stamp = t;
     const mine = units().filter(
       (u) => u.s === s && u.h > 0 && !u.inside && !u.entering,
@@ -147,7 +241,10 @@ export function commandAI({
     bot.funds +=
       delivered[s] -
       bot.credit +
-      interval * (baseIncome + transitIncome * count(26));
+      interval *
+        (baseIncome +
+          transitIncome *
+            mine.filter((u) => u.k === 26 && !u.parked && !u.rtb).length);
     bot.credit = delivered[s];
     const contacts = units().filter(
       (v) =>
@@ -168,26 +265,31 @@ export function commandAI({
     const urgent = near.length > 0,
       repair = mine.find((u) => u.k === 13) || base;
     const buy = (k, reserve = 0) => {
+      const lane = lineFor[k];
+      if ((bot.lanes[lane] || 0) > t) return false;
       if (
         bot.funds - reserve < stats[k][2] ||
         missing(k, s).length ||
         !produce(k, s)
       )
         return false;
+      bot.lanes[lane] = t + trainTime(k, bot.side) / productionRate(count(12));
+      if (!mission && difficulty) bot.wave++;
       bot.trained++;
       return charge(bot, k);
     };
     const threat = {
+      strength: troops.length,
       air: enemyAir,
       heavy: enemyHeavy,
-      fort: bot.observed.some((c) => [11, 21, 22].includes(c.k)),
+      fort: bot.observed.some((c) => [11, 21, 22, 44, 45, 46].includes(c.k)),
       ship: bot.observed.some((c) => naval(c.k)),
       home: urgent,
       services: !mission && sites.length && t >= 38 && bot.trained >= 2,
     };
     if (!count(28) && count(8) && count(9)) {
       // A lost miner takes precedence over optional production and tech.
-      if (!buy(28)) reserve += stats[28][2];
+      buy(28);
     }
     mobilize(
       bot,
@@ -222,6 +324,8 @@ export function commandAI({
       if (
         !u.task &&
         !u.returningHQ &&
+        !u.rtb &&
+        !(u.parked && u.fuel < 0.96) &&
         !u.goal &&
         u.a[6] > 0 &&
         !naval(u.k) &&
@@ -275,11 +379,19 @@ export function commandAI({
           escort.includes(u.k) &&
           !u.task &&
           !u.returningHQ &&
+          !u.rtb &&
+          !(u.parked && u.fuel < 0.96) &&
           !u.contact &&
           u.h > 0.67 * u.a[3],
       );
       const engineer = troops.find(
-        (u) => u.k === 16 && !u.task && !u.returningHQ && u.h > 0.6 * u.a[3],
+        (u) =>
+          u.k === 16 &&
+          !u.task &&
+          !u.returningHQ &&
+          !u.rtb &&
+          !(u.parked && u.fuel < 0.96) &&
+          u.h > 0.6 * u.a[3],
       );
       if (engineer && squad.length && troops.length >= doctrine.keep + 2) {
         const prospects = sites.filter(
@@ -310,8 +422,8 @@ export function commandAI({
       if (
         !goal ||
         t > bot.recallAt ||
-        alive.length <= bot.column.length * 0.4 ||
-        near.length >= 3 ||
+        alive.length <= bot.column.length * [0.48, 0.35, 0.23][difficulty] ||
+        near.length >= 3 + difficulty ||
         (urgent && base.h < 0.63 * base.a[3])
       ) {
         for (const u of alive) home(u);
@@ -336,11 +448,13 @@ export function commandAI({
       const ready = troops.filter(
         (u) =>
           !u.returningHQ &&
+          !u.rtb &&
+          !(u.parked && u.fuel < 0.96) &&
           !u.task &&
           !u.defend &&
           u.h >= u.a[3] * 0.68 &&
           !naval(u.k) &&
-          ![16, 25, 26, 38, 39].includes(u.k) &&
+          ![16, 25, 26, 38, 39, 48].includes(u.k) &&
           u.a[6] > 0,
       );
       const strength = Math.min(
@@ -377,6 +491,8 @@ export function commandAI({
         (u) =>
           !u.task &&
           !u.returningHQ &&
+          !u.rtb &&
+          !(u.parked && u.fuel < 0.96) &&
           u.h > 0.7 * u.a[3] &&
           (enemyAir
             ? [38, 39]
@@ -397,11 +513,13 @@ export function commandAI({
               naval(u.k) &&
               !u.task &&
               !u.returningHQ &&
+              !u.rtb &&
+              !(u.parked && u.fuel < 0.96) &&
               u.a[6] > 0 &&
               u.h > 0.7 * u.a[3],
           )
           .sort((a, b) => b.a[5] - a.a[5])[0];
-      if (ship && (t > 170 || (waterways && span > 250))) wave.push(ship);
+      if (ship && (t > 135 || waterways)) wave.push(ship);
       bot.column = wave;
       bot.phase = "advance";
       bot.launches++;
@@ -415,8 +533,14 @@ export function commandAI({
           : ship && wave.includes(ship)
             ? "海陆协同"
             : "装甲推进";
-      bot.reinforceAt = t + Math.max(42, span / (waterways?.altitude ? 10 : 4));
-      bot.reinforced = !!mission || !difficulty || span < 190;
+      bot.reinforceAt =
+        t +
+        Math.max(
+          difficulty === 2 ? 17 : 26,
+          span / (waterways?.altitude ? 13 : 6),
+        );
+      bot.reinforced = !!mission || !doctrine.relief;
+      bot.reliefs = 0;
       bot.recallAt =
         t + Math.max(68, span / (waterways?.altitude ? 4 : 1.8) + 65);
       bot.assembly = null;
@@ -439,7 +563,7 @@ export function commandAI({
         }
       }
       bot.flankUntil = t + (bot.recallAt - t) * 0.8;
-      departure.set(goal.s, t + [97, 72, 52][difficulty]);
+      departure.set(goal.s, t + [85, 48, 26][difficulty]);
       for (const [i, u] of wave.entries()) {
         if (naval(u.k)) u.berth ??= u.pos.clone();
         u.task = goal;
@@ -451,13 +575,15 @@ export function commandAI({
       }
     }
     if (bot.phase === "advance") {
-      // One relief group per long march. Losses and a threatened home front
+      // Release formed groups in waves. Losses and a threatened home front
       // still trigger a retreat, with no trickle of solo replacements.
       if (!urgent && !bot.reinforced && t >= bot.reinforceAt) {
         const reserves = troops.filter(
           (u) =>
             !u.task &&
             !u.returningHQ &&
+            !u.rtb &&
+            !(u.parked && u.fuel < 0.96) &&
             !u.contact &&
             !naval(u.k) &&
             u.a[6] > 0 &&
@@ -465,9 +591,11 @@ export function commandAI({
             ![38, 39].includes(u.k),
         );
         if (reserves.length >= doctrine.keep + 3) {
-          bot.reinforced = true;
+          bot.reliefs++;
+          bot.reinforced = bot.reliefs >= difficulty;
+          bot.reinforceAt = t + 26;
           reserves.sort((a, b) => b.a[4] - a.a[4]);
-          for (const u of reserves.slice(0, difficulty + 1)) {
+          for (const u of reserves.slice(0, doctrine.relief)) {
             u.task = goal;
             u.holdUntil = 0;
             u.goal = u.anchor = u.path = null;
@@ -494,7 +622,9 @@ export function commandAI({
         )
           bot.assembly = null;
       }
-      const defenses = reported.find((v) => [21, 11, 22].includes(v.k));
+      const defenses = reported.find((v) =>
+        [21, 11, 22, 44, 45, 46].includes(v.k),
+      );
       const economy =
         reported.find((v) => v.k === 28) ||
         reported.find((v) => [8, 12, 9, 10].includes(v.k));

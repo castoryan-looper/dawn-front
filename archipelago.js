@@ -1,3 +1,4 @@
+import { oceanMaterial } from "./ocean.js";
 import { tints } from "./ground.js";
 import * as T from "three";
 import { basin } from "./maps/waterways.mjs";
@@ -176,26 +177,7 @@ export function islandScene(scene, field, tile, chart, env) {
   };
   mat.map = detail;
   const clock = { value: 0 };
-  const seaMat = new T.ShaderMaterial({
-    uniforms: { clock },
-    vertexShader: `
-    attribute float shore;varying vec2 pos;varying float d;
-    void main(){pos=position.xz;d=-shore;gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x,.024,position.z,1.);}`,
-    fragmentShader: `uniform float clock;varying vec2 pos;varying float d;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(81.57,35.18)))*13578.51);}
-      float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-      void main(){
-        float swell=noise(pos*.55+clock*.18);
-        float h=d+.48*swell+.07*sin(pos.x+clock);
-        if(h<0.) discard;
-        float m=noise(pos*vec2(1.9,5.9)+swell+clock*.79);
-        float n=noise(pos*vec2(3.4,12.)-clock*1.3+swell);
-        vec3 c=mix(vec3(.155,.485,.443),vec3(.039,.222,.289),smoothstep(0.,11.,h));
-        c+=(m+n-1.)*.088+(swell-.48)*.062+pow((m+n)*.5,11.)*.58;
-        c+=vec3(.58,.65,.62)*(1.-smoothstep(.05,.83,h))*(.42+.66*m);
-        gl_FragColor=vec4(c,1.);}`,
-  });
+  const seaMat = oceanMaterial(clock, true);
   const geo = new T.PlaneGeometry(1, 1, 216, 216);
   const p = geo.attributes.position,
     uv = geo.attributes.uv;

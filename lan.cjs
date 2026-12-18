@@ -56,6 +56,7 @@ function serve(port = 4174, localOnly = false, testUdpPort = null) {
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     if (!allowed(req) || req.method !== "GET") return res.writeHead(403).end();
+    if (req.url === "/favicon.ico") return res.writeHead(204).end();
     if (req.url === "/lan-rooms") {
       res.writeHead(200, {
         "Content-Type": "application/json",
@@ -276,6 +277,8 @@ function serve(port = 4174, localOnly = false, testUdpPort = null) {
         if (target) {
           target.side = m.side;
           target.group = m.group;
+          if (m.bot !== undefined && valid(m.difficulty, 3))
+            target.difficulty = m.difficulty;
           show(r);
         }
         return;

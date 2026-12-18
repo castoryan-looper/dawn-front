@@ -5,7 +5,7 @@ import { building, compatible, air, naval } from "./rules.js";
 export const awareness = [
   11, 18, 9, 9, 15, 10, 16, 13, 9, 10, 13, 9, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4,
   8, 13, 15, 19, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 22, 27, 14, 18, 12,
-  14, 16, 17, 14, 14, 20, 16,
+  14, 16, 17, 14, 14, 20, 16, 16,
 ];
 export function decide(
   u,

@@ -62,9 +62,8 @@ material.onBeforeCompile = (shader) => {
  float fade=1.-smoothstep(.004,.028,length(fwidth(rest)));
  diffuseColor.rgb*=1.+(grain-.5)*.24*fade;
  if(sid<1.5){
- float value=hash(floor(rest*9.)+floor(rest*17.)*.014);
- float d=hash(floor(rest*38.));
- diffuseColor.rgb*=mix(.87,value<.24?.39:(d<.34?1.25:.82),fade);
+ float mottling=sin(11.*rest.x+rest.z*8.)*cos(rest.y*9.+sin(rest.z*7.));
+ diffuseColor.rgb*=.89+.087*mottling+.055*(grain-.5)*fade;
  }
  if(abs(sid-10.)<.4){
  vec3 reflected=reflect(-normalize(vViewPosition),normalize(vNormal));

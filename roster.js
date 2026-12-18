@@ -157,6 +157,7 @@ export const catalog = [
 ];
 import { technology } from "./technology.js";
 export function role(f, k) {
+  if (k === 48) return "空中加油机";
   if (k >= 44)
     return ["反装甲阵地", "近防系统", "远程炮台", "科技中心"][k - 44];
   if (k >= 33) return advanced[k - 33][0];
@@ -181,6 +182,26 @@ export function role(f, k) {
   return roles[k];
 }
 export function designation(f, k) {
+  // Equipment references for this fictional roster. Unspecified operators use a role label.
+  if (k === 48)
+    return (
+      {
+        cn: "运油-20",
+        us: "KC-46A",
+        ru: "伊尔-78",
+        in: "伊尔-78MKI",
+        gb: "Voyager",
+        fr: "A330 MRTT",
+        de: "A330 MRTT",
+        sa: "A330 MRTT",
+        ae: "A330 MRTT",
+        jp: "KC-46A",
+        kr: "KC-330",
+        tr: "KC-135R",
+        pk: "伊尔-78",
+        au: "KC-30A",
+      }[nations[f].code] || role(f, k)
+    );
   if (k >= 44) return technology(nations[f]).names[k - 44];
   if (k >= 33) return signature(f, k) || role(f, k);
   const style = nations[f].style;

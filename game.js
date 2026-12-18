@@ -1,3 +1,17 @@
+import { automatic, combatEffect, reload } from "./tactics.js";
+import {
+  aircraft,
+  airHeight,
+  flightControl,
+  poseAircraft,
+  flightStatus,
+  recall,
+  stands,
+  expansion,
+  extend,
+  maxSupply,
+  hoseRange,
+} from "./sorties.js";
 import { lanRoom } from "./lan-room.js";
 import {
   commandPost,
@@ -25,7 +39,7 @@ import {
   trainTime,
   productionRate,
 } from "./market.js";
-import { commandAI } from "./strategy.js";
+import { commandAI, drills } from "./strategy.js";
 import { armor, armorFactor } from "./protection.js";
 import { terrainRules } from "./ground.js";
 import { flora, wildlands, canopyMask } from "./foliage.js";
@@ -723,7 +737,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     g.position.set(x, 0, z);
     g.rotation.y = k === 18 ? shorePoint(x, z).angle : s ? Math.PI : 0;
     const shell = getModel(sides[s], k, c);
-    g.add(shell);
+    const flightFrame = aircraft(k) ? new T.Group() : null;
+    if (flightFrame) {
+      g.add(flightFrame);
+      flightFrame.add(shell);
+    } else g.add(shell);
     const upper = shell.getObjectByName("upper");
     let shadow = new T.Mesh(plane, shade);
     shadow.rotation.x = -Math.PI / 2;
@@ -779,6 +797,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     if (!building(k)) a[4] *= 0.71;
     let u = {
       netId: ++nextNetId,
+      flightFrame,
+      fuel: flightFrame ? 1 : undefined,
       holdUntil: humanSeat(s) ? Infinity : undefined,
       peerVision:
         lan?.host && s && humanSeat(s)
@@ -980,6 +1000,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         coast,
         waterways,
         elev,
+        road: land.road,
         obstacles,
         V,
       });
@@ -987,8 +1008,23 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     selected = () => army().filter((u) => u.ring.visible),
     dist = (a, b) => a.pos.distanceTo(b.pos),
     count = (k, s = 0) => units.filter((u) => u.s === s && u.k === k).length;
+  const aviation = flightControl({
+    units: () => units,
+    nearby: (u) => nearbyUnits.around(u),
+    allied,
+    move,
+    duel,
+    width: X,
+    tip,
+  });
+  const transports = (s) =>
+    units.filter(
+      (u) => u.s === s && u.k === 26 && u.h > 0 && !u.parked && !u.rtb,
+    ).length;
   const income = () =>
-    spectator ? 0 : baseIncome + count(26) * transitIncome + civic.income(0);
+    spectator
+      ? 0
+      : baseIncome + transports(0) * transitIncome + civic.income(0);
   const delivered = players.map(() => 0);
   let receipt = null;
   const mining = economy({
@@ -1121,6 +1157,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     }
     if (k === 42 && (count(42) || queue.some((q) => q.k === 42)))
       return tip("突击英雄已在场或正在训练");
+    if (aircraft(k) && aviation.capacity(0, queue.length).full)
+      return tip("机位已满 · 选中机场扩建或另建机场");
     if (money < stats[k][2]) return tip("资金不足");
     if (guest) {
       sendAction({ kind: "buy", k });
@@ -1330,6 +1368,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         u.a[4] *
         land.motion(u, dir, length) *
         (u.fastUntil > t ? 1.35 : 1) *
+        (u.k === 5 && u.actionUntil > t ? 0.7 : 1) *
         speed,
     );
     u.pos.addScaledVector(dir.normalize(), u.stepLength);
@@ -1347,6 +1386,17 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         )) ||
       units.find((u) => u.h > 0 && u.s === s && u.k === requirements[k][0]);
     if (!site || missing(k, s).length) return false;
+    if (aircraft(k)) {
+      const slot = aviation.vacancy(s, site);
+      if (!slot) return false;
+      site = slot.base;
+      const plane = spawn(k, s, site.pos.x, site.pos.z);
+      aviation.commission(plane, slot);
+      if ((!s || humanSeat(s)) && site.manualRally) rally.send(site, plane);
+      if (k === 48 && s && !humanSeat(s) && destinations[s])
+        plane.goal = site.pos.clone().lerp(destinations[s].pos, 0.48);
+      return true;
+    }
     for (let i = 0; i < 90; i++) {
       let a = i * 2.4,
         r = 4 + i * 0.09;
@@ -1530,8 +1580,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     [17, 8, 0, -9],
     [23, 17, 8, -7],
     [31, 9, 9, 2],
+    [waterways ? 39 : 50, 18, 0, 0],
     [41, 10, 0, -17],
-    [50, 18, 0, 0],
     [59, 19, 8, -15],
     [67, 21, -8, 7],
     [75, 22, -8, -8],
@@ -1604,15 +1654,37 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     // Retry unbuilt or destroyed prerequisites. An inland dock cannot block
     // radar or the barracks, and a failed placement never spends money.
     if (t < bot.thinkAt) return;
+    // A low-cash start can otherwise spend every delivery on another
+    // structure before ever assembling an attack group.
+    const saveForSquad =
+      !mission && difficulty > 0 && rules.funds < 6000 && bot.trained < 9;
     const due = schedule.find(
       ([at, k]) =>
-        t >= at + (s - 1) * 2 &&
+        t >= at * (mission ? 1 : drills[difficulty].pace) + (s - 1) * 1.2 &&
+        (!saveForSquad || ![10, 13, 21, 22, 19].includes(k)) &&
+        (mission ||
+          !difficulty ||
+          ![10, 18, 21, 22].includes(k) ||
+          (k === 18 && waterways) ||
+          (bot.trained >= 4 && (k !== 18 || bot.funds > stats[k][2] + 1250))) &&
         (k < 44 || (bot.trained >= 9 && bot.funds > stats[k][2] + 1850)) &&
         !(bot.retryBuild.get(k) > t) &&
         !units.some((u) => u.h > 0 && u.s === s && u.k === k) &&
         !missing(k, s).length,
     );
     commander.plan(bot, t, destinations[s], due ? stats[due[1]][2] : 0);
+    if (
+      !due &&
+      !mission &&
+      difficulty === 2 &&
+      bot.funds > 3300 &&
+      aviation.capacity(s).full
+    ) {
+      const airfield = units.find(
+        (u) => u.s === s && expansion(u) && !u.apronUntil,
+      );
+      if (airfield) bot.funds -= extend(airfield, t, bot.funds);
+    }
     if (due && t >= bot.buildAt) {
       const [, kind, dx, dz] = due;
       if (bot.funds < stats[kind][2]) return;
@@ -1653,7 +1725,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         )
           continue;
         commander.charge(bot, kind);
-        bot.buildAt = t + (kind === 8 || kind === 9 ? 7 : 5);
+        bot.buildAt =
+          t +
+          (kind === 8 || kind === 9 ? 7 : 5) *
+            (mission ? 1 : drills[difficulty].pace);
         deploy(kind, s, x, z);
         rebuild();
         break;
@@ -1692,7 +1767,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         if (humanSeat(s) && remaining[s]) {
           views[s] = viewOf(s);
           posts[s].money +=
-            (baseIncome + count(26, s) * transitIncome + civic.income(s)) * dt;
+            (baseIncome + transports(s) * transitIncome + civic.income(s)) * dt;
           advanceProduction(posts[s], s, dt, count(12, s), missing, produce);
         }
     for (let n of nodes) {
@@ -1729,6 +1804,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         if (u.goal) move(u, u.goal, dt);
         continue;
       }
+      if (aviation.step(u, dt, t)) continue;
       if (u.pendingTruck && t >= u.retryAt) supplyTruck(u);
       u.dust -= dt;
       if (u.g.visible && !human(u.k) && u.h < u.a[3] * 0.38 && u.dust <= 0) {
@@ -1775,23 +1851,24 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         if (u.s && !humanSeat(u.s) && u.ready <= t) mining.cast(u);
         continue;
       }
-      if (u.k === 26) {
+      if (u.k === 26 || u.k === 48) {
         if (u.goal) {
           u.orbit = null;
           move(u, u.goal, dt);
         } else {
+          const radius = u.k === 48 ? 2.4 : 4.4;
           if (!u.orbit) {
             u.phase = -u.g.rotation.y - Math.PI / 2;
             u.orbit = u.pos
               .clone()
-              .sub(V(4.4 * Math.cos(u.phase), 4.4 * Math.sin(u.phase)));
+              .sub(V(radius * Math.cos(u.phase), radius * Math.sin(u.phase)));
           }
-          u.phase += dt * 0.74;
+          u.phase += dt * (u.k === 48 ? 1.13 : 0.74);
           const a = u.phase;
           u.pos.set(
-            clamp(u.orbit.x + 4.4 * Math.cos(a), X - 1),
+            clamp(u.orbit.x + radius * Math.cos(a), X - 1),
             0,
-            clamp(u.orbit.z + 4.4 * Math.sin(a), Z - 1),
+            clamp(u.orbit.z + radius * Math.sin(a), Z - 1),
           );
           u.g.rotation.y = -a - Math.PI / 2;
         }
@@ -1803,15 +1880,28 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         u.s &&
         !humanSeat(u.s) &&
         skills[u.k] &&
-        u.k >= 40 &&
-        u.contact &&
-        u.ready <= t
+        u.k !== 28 &&
+        automatic(u, t)
       )
         mining.cast(u);
+      if (
+        u.k === 14 &&
+        u.braced &&
+        (t >= u.actionUntil || u.goal || u.target)
+      ) {
+        u.braced = false;
+        u.actionUntil = 0;
+      }
+
       u.cd = Math.max(-dt, u.cd - dt);
       const repair = u.a[6] < 0;
       if (u.k === paths[u.s].favored)
         u.a[5] = u.baseReach + (researched[u.s] ? 2 : 0);
+      if (u.k === 36)
+        u.a[5] =
+          u.baseReach +
+          (u.k === paths[u.s].favored && researched[u.s] ? 2 : 0) +
+          (u.actionUntil > t ? 2 : 0);
       const { dest, target } = decide(
         u,
         nearbyUnits.around(u),
@@ -1822,13 +1912,22 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         waterways,
         multiplier,
       );
-      if (dest && !building(u.k)) move(u, dest, dt);
+      if (dest && !building(u.k) && !u.braced) move(u, dest, dt);
       if ([34, 35, 40, 41, 42, 43, 38].includes(u.k) && target && !dest) {
         const delta =
           Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
           u.g.rotation.y;
         u.g.rotation.y +=
           Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 5);
+      }
+      if ((u.k === 23 || u.k === 24) && target) {
+        const gun = u.shell.getObjectByName("bowGun");
+        const local = u.shell.worldToLocal(target.pos.clone());
+        if (gun)
+          gun.rotation.y = Math.atan2(
+            gun.position.z - local.z,
+            local.x - gun.position.x,
+          );
       }
       if (u.k === 37) updateWing(u, t, fx);
       if (u.k === 36 && !aimBatteries(u, target, dt, !!dest)) continue;
@@ -1855,7 +1954,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           lastContact = t + 40;
           speak([], "contact", 0);
         }
-        u.cd = u.a[7] + u.cd;
+        u.cd = u.a[7] * reload(u, t) + u.cd;
 
         const damage = repair
           ? u.a[6]
@@ -1864,7 +1963,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
             factor(u, target, t) *
             (researched[u.s] ? benefit(teams[u.s], u.k) : 1) *
             (u.furyUntil > t ? 1.4 : 1) *
-            armorFactor(u.k, target) *
+            armorFactor(u.k, target, u.k === 33 && u.actionUntil > t ? 48 : 0) *
+            combatEffect(u, target, t) *
             coverFor(target) *
             land.advantage(u, target);
         if (!repair) session?.shot(u, target);
@@ -1919,12 +2019,19 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     units = units.filter((u) => u.h > 0);
     if (changed) rebuild();
     for (let u of units)
-      if (!building(u.k) && !u.descending && !u.inside && !u.lockedToBay) {
+      if (
+        !building(u.k) &&
+        !u.descending &&
+        !u.inside &&
+        !u.parked &&
+        !u.lockedToBay
+      ) {
         for (let v of nearbyUnits.around(u))
           if (
             u !== v &&
             !building(v.k) &&
             !v.inside &&
+            !v.parked &&
             air(u.k) === air(v.k) &&
             naval(u.k) === naval(v.k)
           ) {
@@ -2066,7 +2173,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     v.project(C);
     return [((1 + v.x) * W) / 2, ((1 - v.y) * H) / 2];
   }
-  const screen = (u) => project(u.pos, height(u.k) * u.size, naval(u.k));
+  const screen = (u) => project(u.pos, airHeight(u), naval(u.k));
   function pick(x, y) {
     let closest = Infinity,
       result;
@@ -2222,6 +2329,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     group.sort((a, b) => a.pos.z - b.pos.z);
     group.forEach((u, i) => {
       u.entering = null;
+      if (u.braced) {
+        u.braced = false;
+        u.actionUntil = 0;
+      }
       u.path = null;
       u.retry = 0;
       if (u.k === 28) {
@@ -2579,7 +2690,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       return;
     }
     const active = selected().filter(
-      (u) => skills[u.k] && (guest ? u.ready <= t : mining.cast(u)),
+      (u) =>
+        skills[u.k] &&
+        (guest ? u.ready <= t && !u.parked && !u.rtb : mining.cast(u)),
     );
     if (active.length) {
       session?.order(active, "skill");
@@ -2615,6 +2728,25 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       }
     }
   }
+  $("apron").onclick = () => {
+    if (end || paused || spectator || facility?.k !== 10) return;
+    if (guest) return sendAction({ kind: "apron", id: facility.netId });
+    const price = extend(facility, t, money);
+    if (!price) return;
+    money -= price;
+    beep(780);
+    tip("扩建开始 · 原机位照常起降");
+  };
+  $("recall").onclick = () => {
+    const group = selected().filter(
+      (u) => aircraft(u.k) && !u.parked && !u.rtb,
+    );
+    if (!group.length) return;
+    if (!guest) group.forEach(recall);
+    session?.order(group, "recall");
+    speak(group, "move", 3);
+    tip("返航指令 · " + group.length + " 架");
+  };
   $("home").onclick = () => {
     cx = anchors[0].pos.x + 5;
     cz = anchors[0].pos.z;
@@ -2642,6 +2774,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       action = {
         D: "expand",
         Q: "skill",
+        B: "recall",
         G: "miners",
         F: "all",
         A: "attack",
@@ -2794,6 +2927,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       post = posts[s];
     const owned = (u) => u.s === s && u.h > 0;
     const b = units.find((u) => u.netId === a.id && owned(u));
+    if (kind === "apron") {
+      if (!b || b.k !== 10) return;
+      const cost = extend(b, t, post.money);
+      post.money -= cost;
+      if (cost) notify(s, "扩建开始 · 原机位照常起降");
+      return;
+    }
     if (kind === "expand") {
       if (b?.k === 32 && !expand(b)) notify(s, "展开空间不足，请移至开阔陆地");
       return;
@@ -2801,6 +2941,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     if (kind === "buy" || kind === "cancel") {
       if (!Number.isInteger(k) || !Object.hasOwn(lineFor, k)) return;
       if (kind === "buy" && missing(k, s).length) return;
+      if (
+        kind === "buy" &&
+        aircraft(k) &&
+        aviation.capacity(s, post.queues.flight.length).full
+      )
+        return notify(s, "机场机位已满");
       requestProduction(post, k, sides[s], kind === "cancel", count(42, s));
       return;
     }
@@ -2808,6 +2954,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     const group = units.filter(
       (u) => owned(u) && !building(u.k) && ids.has(u.netId),
     );
+    if (kind === "recall") {
+      group.forEach(recall);
+      return;
+    }
     if (kind === "stop") return stopGroup(group);
     if (kind === "skill") {
       for (const u of group) if (skills[u.k]) mining.cast(u);
@@ -2934,7 +3084,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     for (const [x, z, r, until] of m.scans) fog.scan(V(x, z), until, r);
     fog.update(units, t);
     civic.sync(m.sites, local);
-    for (const [i, stock, boost, values] of m.ore) {
+    for (const [i, stock, boost, values, growth, nextGrowth] of m.ore) {
       const n = nodes[i];
       if (fog.visible(n.pos) || n.cells.some((c) => fog.visible(c.pos)))
         n.known = true;
@@ -2947,6 +3097,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         n.update();
       }
       n.boost = boost;
+      n.growth = growth || 0;
+      n.nextGrowth = nextGrowth || 0;
     }
   }
   let session, refreshGroups;
@@ -3197,7 +3349,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     }
     for (let n of nodes)
       if (fog.visible(n.pos)) {
-        const [x, y] = project(n.pos, field ? 4.2 : 3.2);
+        const [x, y] = project(n.pos, field ? 4.35 : 3.97);
         if (zoom < 83 && y > 90 && y < innerHeight && x > 0 && x < W) {
           drawOreLabel(ctx, n, x, y, t);
         }
@@ -3226,6 +3378,67 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     for (let u of units) {
       if (!u.g.visible) continue;
       if (waterways && zoom > 360) continue;
+      if (u.k === 48 && !u.parked && !u.rtb && zoom < 155 && allied(0, u.s)) {
+        ctx.save();
+        if (u.ring.visible && !u.s) {
+          ctx.beginPath();
+          ctx.setLineDash([6, 6]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#78ddffc7";
+          for (let i = 0; i <= 56; i++) {
+            const theta = (i * Math.PI) / 28;
+            const pt = project(
+              V(
+                u.pos.x + hoseRange * Math.cos(theta),
+                u.pos.z + hoseRange * Math.sin(theta),
+              ),
+              0,
+            );
+            if (!i) ctx.moveTo(...pt);
+            else ctx.lineTo(...pt);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        const client =
+          u.feeding &&
+          units.find((p) => p.netId === u.feeding && p.h > 0 && p.g.visible);
+        if (client) {
+          // Use the aircraft transforms so the animated link follows both banks.
+          const endpoint = (v, x, y) => {
+            const p = v.shell.localToWorld(
+              new T.Vector3(x, height(v.k) + y, 0),
+            );
+            return project(p, 0, true);
+          };
+          const [ox, oy] = endpoint(u, -2.43, -0.427),
+            [tx, ty] = endpoint(client, 0.84, 0.04);
+          const [lx, ly] = project(client.pos, airHeight(client));
+          const sag = Math.min(31, Math.hypot(tx - ox, ty - oy) * 0.14);
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.quadraticCurveTo((ox + tx) / 2, (oy + ty) / 2 + sag, tx, ty);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#142123ea";
+          ctx.stroke();
+          ctx.setLineDash([4, 9]);
+          ctx.lineDashOffset = -22 * t;
+          ctx.strokeStyle = "#93ffde";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = "#0f2425e6";
+          ctx.fillRect(lx - 34, ly - 46, 68, 19);
+          ctx.fillStyle = "#c3ffeb";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(
+            "受油 " + Math.round(client.fuel * 100) + "%",
+            lx,
+            ly - 32,
+          );
+        }
+        ctx.restore();
+      }
       if (u.k === 28 && zoom < 83) {
         const [x, y] = project(u.pos, 2.66);
         ctx.fillStyle = "#151d22de";
@@ -3245,7 +3458,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
             ? 5.95
             : building(u.k)
               ? 4.2
-              : height(u.k) * u.size + (field ? 0.74 : 1.29),
+              : airHeight(u) + (field ? 0.74 : 1.29),
         ),
         w = building(u.k) ? 52 : unitBar;
       ctx.fillStyle = "#0e1720";
@@ -3253,6 +3466,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       ctx.fillStyle =
         u.h / u.a[3] < 0.28 ? "#ffab47" : u.s ? colors[u.s] : "#7adb78";
       ctx.fillRect(x - w / 2, y, (w * u.h) / u.a[3], 4);
+      if (aircraft(u.k) && !u.s) {
+        ctx.fillStyle = "#0e1720";
+        ctx.fillRect(x - w / 2 - 1, y + 4, w + 2, 4);
+        ctx.fillStyle = u.fuel < 0.25 ? "#ff994f" : "#68daff";
+        ctx.fillRect(x - w / 2, y + 5, w * u.fuel, 2);
+      }
       if (u.rank) {
         for (let i = 0; i < u.rank; i++) {
           ctx.fillStyle = "#201a0d";
@@ -3352,14 +3571,41 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       );
       let type = chosen[0].k;
       $("skill").disabled = wait > 0;
-      $("skill").title = skills[type][2];
+      const grounded = chosen.every((u) => u.parked || u.rtb);
+      $("skill").disabled = wait > 0 || grounded;
+      $("skill").title = grounded ? "起飞后可以使用飞行技能" : skills[type][2];
       $("skill").textContent =
-        (chosen.length === 1 ? skills[type][0] : "集体技能") +
-        (wait > 0 ? " " + Math.ceil(wait) + "s" : "");
+        (chosen.every((u) => u.k === type) ? skills[type][0] : "集体技能") +
+        (wait > 0 ? " " + Math.ceil(wait) + "s" : " Q");
     }
     if (facility && (facility.h <= 0 || spectator || end || plan)) {
       facility = null;
       aiming = false;
+    }
+    const apron = $("apron");
+    apron.hidden = facility?.k !== 10;
+    if (!apron.hidden) {
+      const next = expansion(facility),
+        busy = facility.apronUntil > t;
+      apron.textContent = busy
+        ? "机场扩建中 · " + Math.ceil(facility.apronUntil - t) + " 秒"
+        : next
+          ? "扩建至 " +
+            (stands(facility) + 2) +
+            " 机位 · " +
+            next.cost +
+            " / " +
+            next.seconds +
+            " 秒"
+          : "已扩至 8 个机位";
+      apron.disabled = !next || busy || money < next.cost || paused;
+      apron.title = busy
+        ? "原机位仍可起降"
+        : !next
+          ? "可另建机场增加机位"
+          : money < next.cost
+            ? "资金不足"
+            : "增加 2 个停机位，不占用飞机生产队列";
     }
     if (facility) {
       const k = facility.k,
@@ -3379,6 +3625,24 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       "部队 " + units.filter((u) => !u.s && !building(u.k)).length;
     $("time").textContent = new Date(t * 1000).toISOString().slice(14, 19);
     const first = selection[0];
+    const flight = selection.filter((u) => aircraft(u.k));
+    const back = $("recall");
+    back.hidden = !flight.length;
+    if (flight.length) {
+      back.disabled = !flight.some((u) => !u.rtb && !u.parked);
+      const fuel = Math.ceil(100 * Math.min(...flight.map((u) => u.fuel ?? 1)));
+      back.textContent =
+        (flight.length > 1 ? "最低油量" : flightStatus(flight[0])) +
+        " " +
+        fuel +
+        "%  ·  返航 B";
+      if (first.k === 48 && flight.length === 1)
+        back.textContent +=
+          "　供油储备 " +
+          Math.round((100 * (first.supply ?? maxSupply)) / maxSupply) +
+          "%";
+      back.classList.toggle("low", fuel < 25);
+    }
     $("sel").textContent =
       selection.length !== 1
         ? "已选 " + selection.length
@@ -3446,6 +3710,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           land.describe(u, nearHouse(u)) +
           (u.armor ? "　装甲 " + u.armor : "") +
           (experienceLabel(u) ? "　·　" + experienceLabel(u) : "");
+      }
+      if (u.actionUntil > t && skills[u.k]) {
+        $("tip").textContent =
+          skills[u.k][0] + " 生效中 · " + Math.ceil(u.actionUntil - t) + " 秒";
       }
       $("tip").textContent +=
         "　·　感知 " +
@@ -3537,7 +3805,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           ? "空降 · 左键选择可见陆地，右键取消"
           : "侦察 · 左键选择任意区域，右键取消"
         : facility.k === 10
-          ? "机场　左键设集结点　·　Q 空降"
+          ? "机场 " +
+            units.filter((u) => u.h > 0 && u.homeId === facility.netId).length +
+            "/" +
+            stands(facility) +
+            "　左键设集结点 · Q 空降"
           : "雷达站　Q 区域侦察　·　持续 15 秒";
     }
     if (
@@ -3552,6 +3824,23 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     const queue = queues[tab] || [],
       job = jobs[tab];
     const rate = productionRate(count(12));
+    const parking =
+      tab === "flight" ? aviation.capacity(0, queues.flight.length) : null;
+    if (tab === "flight")
+      $("tech").textContent =
+        "机位 " +
+        parking.used +
+        "/" +
+        parking.total +
+        " · 预留 " +
+        queues.flight.length +
+        (parking.full
+          ? parking.total
+            ? units.some((u) => !u.s && expansion(u))
+              ? " · 选机场扩建"
+              : " · 需新机场"
+            : " · 需机场"
+          : " · B 返航");
     const totals = new Map();
     for (const item of queue) totals.set(item.k, 1 + (totals.get(item.k) || 0));
     for (let b of $("build").children) {
@@ -3576,6 +3865,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         end ||
         (k === 42 && count(42)) ||
         (locked && !qty) ||
+        (aircraft(k) && parking.full && !qty) ||
         (!current && !qty && (money < stats[k][2] || (building(k) && job)))
       );
       b.classList.toggle("active", current);
@@ -3587,21 +3877,25 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
             : Math.floor(100 * (1 - job.left / job.total)) + "%"
         : k === 42 && count(42)
           ? "已部署"
-          : locked
-            ? "需" + unitName(missing(k)[0])
-            : building(k)
-              ? (duration[k] / (1 + 0.12 * count(12))).toFixed(1) + " 秒"
-              : queue[0]?.k === k
-                ? queue[0].remaining <= 0
-                  ? "出口受阻"
-                  : "剩 " +
-                    (Math.ceil((queue[0].remaining / rate) * 10) / 10).toFixed(
-                      1,
-                    ) +
-                    " 秒"
-                : (qty ? "排队 · " : "") +
-                  (trainTime(k, sides[0]) / rate).toFixed(1) +
-                  " 秒";
+          : aircraft(k) && parking.full && !qty && parking.total > 0
+            ? "机位已满"
+            : locked
+              ? "需" + unitName(missing(k)[0])
+              : building(k)
+                ? (duration[k] / (1 + 0.12 * count(12))).toFixed(1) + " 秒"
+                : queue[0]?.k === k
+                  ? queue[0].remaining <= 0
+                    ? aircraft(k)
+                      ? "等待机位"
+                      : "出口受阻"
+                    : "剩 " +
+                      (
+                        Math.ceil((queue[0].remaining / rate) * 10) / 10
+                      ).toFixed(1) +
+                      " 秒"
+                  : (qty ? "排队 · " : "") +
+                    (trainTime(k, sides[0]) / rate).toFixed(1) +
+                    " 秒";
     }
     for (const line of Object.keys(sections)) {
       const activeJob = jobs[line] || queues[line]?.[0];
@@ -3670,7 +3964,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     const motion = {};
     if (!paused && !end)
       for (let u of units)
-        if (u.g.visible && (t - u.lastMoved < 0.15 || u.k === 26)) {
+        if (
+          u.g.visible &&
+          (t - u.lastMoved < 0.15 || ((u.k === 26 || u.k === 48) && !u.parked))
+        ) {
           const distance = Math.hypot(u.pos.x - cx, u.pos.z - cz);
           const loud = Math.max(0, 1 - distance / (zoom * 0.6));
           const id = air(u.k)
@@ -3691,6 +3988,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     waves(t);
     fog.update(units, t);
     for (let u of units) {
+      poseAircraft(u);
+      if (u.smokeUntil > t && u.g.visible && inView(u.pos) && !(u.mistAt > t)) {
+        fx.puff(above(u.pos), 1.62, 0xbfc1b5);
+        u.mistAt = t + 0.32;
+      }
       u.mount.position.y =
         naval(u.k) || u.k === 18 ? 0 : elev(u.pos.x, u.pos.z);
       u.mount.visible =
@@ -3698,11 +4000,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     }
     if (waterways)
       for (const a of civic.all) a.group.visible = a.known && zoom < 340;
-    for (const n of nodes)
+    for (const n of nodes) {
       n.mesh.visible =
         n.known &&
         zoom < 340 &&
         Math.hypot(n.pos.x - cx, n.pos.z - cz) < zoom * 1.7 + 18;
+      if (n.mesh.visible && zoom < 150) n.rig.cycle(t, n.growth > 0);
+    }
     displayGhost();
     animation.draw(t);
     fx.draw();
