@@ -28,6 +28,9 @@ const foundries = {
   eg: [0, 3, 0x9f6b39, 0xbba077],
   za: [3, 3, 0x9d6131, 0x948971],
 };
+export function architecturalProfile(nation) {
+  return foundries[identity(nation)];
+}
 const coal = 0x262c2a,
   iron = 0x485150,
   silver = 0xbfc4be,

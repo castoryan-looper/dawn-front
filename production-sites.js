@@ -1,5 +1,6 @@
 // Production landmarks. The silhouette and roof colour encode the service;
 // cladding, trim and national flags still identify the owner.
+import { architecturalProfile } from "./architecture.js";
 const steel = 0x344351,
   dark = 0x192630,
   zinc = 0x9aacb8,
@@ -19,6 +20,7 @@ export function productionSite(
 ) {
   const paint = nation.paint,
     style = nation.style;
+  const [facade, module, trim] = architecturalProfile(nation);
   B(0, 0.07, 0, 4.32, 0.21, 4.32, steel, 14);
   B(0, 0.18, 0, 4.22, 0.075, 4.22, concrete, 6);
   for (const s of signs) {
@@ -39,7 +41,7 @@ export function productionSite(
   if (k === 17) {
     // Paired barracks, raised chevrons, drill yard and a braced observation tower.
     const green = [0x389c43, 0x298463, 0x6e9a32, 0x599537][style % 4];
-    const a = 0.47 + (style % 3) * 0.055;
+    const a = 0.43 + facade * 0.036 + module * 0.009;
     for (const s of signs) {
       const x = -0.57,
         z = 0.89 * s;
@@ -131,12 +133,12 @@ export function productionSite(
         B(-1.56 + i * 0.54, 1.01, z + s * 0.25, 0.11, 1.48, 0.108, zinc, 1);
       B(-0.35, 1.63, z + s * 0.25, 2.78, 0.17, 0.14, team);
       const x = -1.41,
-        h = s === 1 ? 3.83 : 4.33;
+        h = (s === 1 ? 3.83 : 4.33) + (facade - 2) * 0.085 + module * 0.044;
       C(x, 2.03, z, 0.32, 0.95, dark, 1);
       C(x, (h + 2.3) / 2, z, 0.218, h - 2.3, steel, 3);
       for (const [j, c] of [white, orange, white, orange].entries())
         C(x, h - 0.19 * j, z, 0.23, 0.193, c);
-      C(x, h + 0.11, z, 0.253, 0.08, steel);
+      C(x, h + 0.11, z, 0.253, 0.08, trim);
       C(x, h + 0.153, z, 0.185, 0.01, 0x151419);
       B(1.28, 0.25, s * 0.63, 1.51, 0.05, 0.125, steel, 1);
       B(1.28, 0.26, s * 0.86, 1.47, 0.043, 0.086, amber);
@@ -234,7 +236,18 @@ export function productionSite(
       B(-0.57 + s * 1.16, 0.92, -0.17, 0.155, 1.361, 0.218, white, 3);
     const x = 1.391,
       z = -1.14;
-    P(x, 1.53, z, 1.06, 2.62, 1.14, 0.643, 0.643, white, 3);
+    P(
+      x,
+      1.53,
+      z,
+      1.06 + facade * 0.038,
+      2.62,
+      1.14 + module * 0.05,
+      0.643 + facade * 0.019,
+      0.643 + module * 0.025,
+      white,
+      3,
+    );
     B(x, 1.64, z + 0.47, 0.257, 2.756, 0.152, blue, 1);
     C(x, 2.86, z, 0.762, 0.19, steel, 1);
     C(x, 3.09, z, 0.578, 0.35, blue, 1);
