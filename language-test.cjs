@@ -3,7 +3,7 @@ const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const path = require("node:path");
-const { factions, units } = require("./audio/voices.json");
+const { factions } = require("./audio/voices.json");
 const labels = require("./locales/labels.json");
 const languages = ["zh-CN", "zh-TW", "en", "ja", "ko", "ru", "es"];
 const languageNames = [
@@ -94,7 +94,7 @@ async function run() {
         await page.locator("#language option").allTextContents(),
         languageNames,
       );
-      await checkFits("#preferences,#previewVoice,#closeSettings");
+      await checkFits("#preferences,#closeSettings");
       await page.click("#closeSettings");
     }
     await set("en");
@@ -105,26 +105,8 @@ async function run() {
     await page.waitForSelector("#menu:not([inert])");
     assert.equal(await page.inputValue("#hubLanguage"), "en");
     await page.click("#hubSettings");
-    assert.equal(await page.locator("#voiceSide option").count(), 24);
-    for (const [i, f] of factions.entries()) {
-      await select("voiceSide", i);
-      assert(
-        (await page.textContent("#voiceSide option:checked")).endsWith(f.label),
-      );
-      await page.evaluate(() => {
-        window.voices.length = 0;
-      });
-      await page.click("#previewVoice");
-      await page.waitForFunction(() => window.voices.length > 0, null, {
-        timeout: 6000,
-      });
-      if (i)
-        assert.deepEqual(
-          await page.evaluate(() => window.voices.at(-1)),
-          f.cuts[22 + units.indexOf(33) * 3 + 1],
-          f.id,
-        );
-    }
+    assert.equal(await page.locator("#voiceSide,#previewVoice").count(), 0);
+    assert.equal(await page.locator("#radio").count(), 1);
     await page.click("#closeSettings");
     await page.click("#skirmish");
     assert.equal(await page.textContent("#sideCard strong"), "China");
@@ -148,16 +130,14 @@ async function run() {
     await page.waitForFunction(
       ([offset, duration]) =>
         window.voices.some(([a, b]) => a === offset && b === duration),
-      factions[2].cuts[14],
+      factions[2].cuts[3],
       { timeout: 8000 },
     );
     await page.click("#menuReturn");
     await page.click("#openSettings");
-    assert.equal(await page.inputValue("#voiceSide"), "2");
     for (const lang of ["ru", "ko", "es", "zh-CN", "ja", "zh-TW", "en"]) {
       await set(lang, "language");
-      assert.equal(await page.inputValue("#voiceSide"), "2");
-      await checkFits("#preferences,#previewVoice,#closeSettings");
+      await checkFits("#preferences,#closeSettings");
     }
     await page.click("#closeSettings");
     await page.keyboard.press("Escape");
@@ -167,7 +147,7 @@ async function run() {
     await checkFits("#production nav button");
     assert.deepEqual(errors, []);
     console.log(
-      "Language controls, saved preferences, offline preview routing, atlas, faction, in-match switching and deployment OK",
+      "Language controls, saved preferences, bound faction radio, atlas, faction, in-match switching and deployment OK",
       languages.length,
       factions.length,
     );

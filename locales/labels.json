@@ -212,6 +212,7 @@
   "音效": ["Sound","音声","소리","Звук","Sonido"],
   "主音量": ["Master volume","全体音量","전체 음량","Общая громкость","Volumen"],
   "战场音效": ["Battle effects","戦闘効果音","전투 효과음","Звуки боя","Efectos"],
+  "AI 合成语音随阵营切换": ["AI-generated voices follow your faction","AI 合成音声は陣営に連動","진영별 AI 합성 음성","ИИ-озвучка зависит от фракции","Voces generadas por IA según tu facción"],
   "部队语音": ["Unit voices","部隊音声","부대 음성","Голоса","Voces"],
   "画面与操作": ["Graphics & controls","画面と操作","화면 및 조작","Графика и управление","Gráficos y controles"],
   "渲染比例": ["Render scale","描画倍率","렌더링 배율","Масштаб","Escala"],
@@ -224,8 +225,6 @@
   "战区入场动画": ["Battlefield intro","戦域導入","전장 도입","Вступление","Entrada al campo"],
   "完成": ["Done","完了","완료","Готово","Listo"],
   "界面语言": ["Language","表示言語","표시 언어","Язык","Idioma"],
-  "阵营语音": ["Faction radio","陣営音声","진영 음성","Голоса","Voces"],
-  "试听": ["Play","試聴","듣기","Тест","Probar"],
   "关闭音乐": ["Stop music","音楽を停止","음악 끄기","Выкл. музыку","Parar música"],
   "开启声音": ["Unmute","消音解除","소리 켜기","Со звуком","Activar sonido"],
   "已保存到本机": ["Saved locally","保存しました","저장 완료","Сохранено","Guardado"],
@@ -1438,7 +1437,6 @@
   "11 秒内立即恢复本舰 16% 耐久，随后承伤 −25%。": ["11 s · HP +16% · Taken −25%","11 秒 · 耐久 +16% · 被害 −25%","11 초 · 내구 +16% · 피해 −25%","11 с · ОЗ +16% · Урон −25%","11 s · PV +16% · Recibido −25%"],
   "机动截击": ["Speed","速度","속도","Ход","Vel."],
   "7 秒内航速 +35%，装填时间 −22%。": ["7 s · Speed +35% · Reload −22%","7 秒 · 速度 +35% · 装填 −22%","7 초 · 속도 +35% · 장전 −22%","7 с · Ход +35% · Перезарядка −22%","7 s · Vel. +35% · Recarga −22%"],
-  "仅试听，实战语音跟随出战阵营": ["Preview only. Battle voices follow your faction.","試聴専用。戦闘時は自陣営の音声になります。","미리 듣기 전용입니다. 전투 시 선택한 진영의 음성이 나옵니다.","Только прослушивание. В бою звучит голос вашей фракции.","Solo prueba. En combate se oye la voz de tu facción."],
   "工程兵驻留 5 秒": ["Engineer · 5 s","工兵駐留5秒","공병 주둔 5초","Инженер · 5 с","Ingeniero · 5 s"],
   "工程兵驻留 5 秒可接管": ["Capture with an engineer in 5 s","工兵で5秒間占拠","공병으로 5초간 점령","Захват инженером за 5 с","Captura con un ingeniero en 5 s"],
   "36 格内强化治疗步兵": ["Boosted infantry healing within 36 tiles","36マス内の歩兵回復強化","36칸 내 보병 치료 강화","Усиленное лечение пехоты в радиусе 36 кл.","Curación mejorada de infantería a 36 casillas"],
@@ -1839,5 +1837,9 @@
   "至少两名真人、两支队伍，且所有人已准备": ["Need two players, two teams and everyone ready.","2人以上、2チーム以上、全員準備が必要です。","플레이어 2명과 2팀 이상, 전원 준비가 필요합니다.","Нужны два игрока, две команды и готовность всех.","Se necesitan dos jugadores, dos equipos y todos listos."],
   "空域补给 / 右键部署，自动为附近友机加油": ["Refuel · Right-click to supply nearby aircraft","給油 · 右クリックで近くの機体に補給","우클릭해 주변 아군기에 급유","ПКМ — заправка ближайших самолётов","Clic derecho para repostar aviones cercanos"],
   "齐射 / 三座炮塔分批开火": ["Salvo · Three turrets fire in sequence","斉射 · 三つの砲塔が順次射撃","일제 사격 · 포탑 3기 순차 사격","Залп · Три башни по очереди","Salva · Tres torretas por turnos"],
-  "舰载联队 / 双机出击，投放后自动返航": ["Air wing · Two aircraft return after attacking","艦載機 · 2機発進、投下後自動帰投","함재기 2대 공격 후 자동 귀환","Два самолёта возвращаются после атаки","Dos aviones regresan tras el ataque"]
+  "舰载联队 / 双机出击，投放后自动返航": ["Air wing · Two aircraft return after attacking","艦載機 · 2機発進、投下後自動帰投","함재기 2대 공격 후 자동 귀환","Два самолёта возвращаются после атаки","Dos aviones regresan tras el ataque"],
+  "遭到攻击！": ["Taking fire!","攻撃を受けている！","공격받고 있다!","Нас обстреливают!","¡Nos disparan!"],
+  "请求紧急支援！": ["We need help, now!","至急応援を！","지원이 필요하다!","Срочно нужна помощь!","¡Necesitamos ayuda ya!"],
+  "快，转移！": ["Move, move!","急げ！","빨리 이동해!","Быстро, вперёд!","¡Vamos, vamos!"],
+  "立即还击！": ["Return fire!","反撃しろ！","대응 사격!","Ответный огонь!","¡Respondan al fuego!"]
 }

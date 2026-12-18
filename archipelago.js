@@ -1,3 +1,4 @@
+import {groundFinish} from "./surfaces.js";
 import { oceanMaterial } from "./ocean.js";
 import { tints } from "./ground.js";
 import * as T from "three";
@@ -176,6 +177,7 @@ export function islandScene(scene, field, tile, chart, env) {
       );
   };
   mat.map = detail;
+  groundFinish(mat);
   const clock = { value: 0 };
   const seaMat = oceanMaterial(clock, true);
   const geo = new T.PlaneGeometry(1, 1, 216, 216);

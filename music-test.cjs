@@ -23,6 +23,12 @@ async function run() {
     await page.addInitScript(() => {
       const tracks = (window.tracks = []);
       const next = new WeakMap();
+      window.radioEnvelope = [];
+      const ramp = AudioParam.prototype.setTargetAtTime;
+      AudioParam.prototype.setTargetAtTime = function (...args) {
+        if (this === tracks[0]?.gains[3]) window.radioEnvelope.push(args[0]);
+        return ramp.apply(this, args);
+      };
       const connect = AudioNode.prototype.connect;
       AudioNode.prototype.connect = function (...args) {
         next.set(this, args[0]);
@@ -62,8 +68,9 @@ async function run() {
     assert.equal(await page.inputValue("#music"), "60");
     assert.equal(await page.evaluate(() => tracks[0].seconds), 96);
     await page.locator("#radio").press("ArrowLeft");
-    await wait(() => tracks[0].gains[3].value < 0.7);
-    await wait(() => tracks[0].gains[3].value > 0.95);
+    // The volume control no longer starts a preview. Wait for the actual
+    // commander's greeting before checking ducking and recovery.
+    assert.deepEqual(await page.evaluate(()=>radioEnvelope), []);
     await page.click("#closeSettings");
     await page.click("#hubMusic");
     await wait(() => peak() < 0.0001);
@@ -79,6 +86,10 @@ async function run() {
       [96, 128, 64],
     );
     assert(await page.evaluate(() => tracks[1].at === tracks[2].at));
+    await wait(() => radioEnvelope.length>=2);
+    const [underSpeech,recovery]=await page.evaluate(()=>radioEnvelope);
+    assert(underSpeech<.7 && recovery===1);
+    await wait(() => tracks[1].gains[3].value>.95);
     await wait(() => tracks[1].gains[0].value > 1.22);
     console.log("Field gain before master",await page.evaluate(()=>tracks[1].gains[0].value*tracks[1].gains[1].value));
     await page.click("#pause");

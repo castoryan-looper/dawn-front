@@ -25,7 +25,7 @@ async function main() {
       const decode = AudioContext.prototype.decodeAudioData;
       AudioContext.prototype.decodeAudioData = function (...args) {
         return decode.apply(this, args).then((b) => {
-          // Stereo soundtrack loops are independent from the eight mono files.
+          // Stereo soundtrack loops are independent from the six mono files and the active faction.
           if (b.numberOfChannels === 1) {
             clips.add(b);
             window.observed.decoded++;
@@ -126,7 +126,7 @@ async function main() {
     await page.click("#go");
     await page.waitForSelector("#menu", { state: "hidden" });
     await page.waitForSelector("#arrival", { state: "hidden" });
-    await page.waitForFunction(() => observed.decoded === 8);
+    await page.waitForFunction(() => observed.decoded === 7);
 
     assert.equal(await page.locator("#mode").count(), 0);
     assert.match(await page.locator("#hp").innerText(), /未知/);

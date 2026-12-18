@@ -27,12 +27,6 @@ CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 Edits: trimmed individual excerpts, mixed to mono, resampled to 32 kHz,
 applied soft limiting and fades.
 
-Unit replies (audio/radio.wav)
-Original Chinese text in audio/replies.json. Speech synthesized locally
-using Windows voices Huihui, Yaoyao and Kangkang. Trimmed, filtered and
-packed as one 16 kHz mono file. Offsets and lengths in audio/offsets.json.
-Other effects are synthesized in sound.js and voices.js.
-
 Original music (audio/overture.ogg, audio/march.ogg and audio/surge.ogg)
 Composed and synthesized for Dawn Front. See audio/score.py for the score
 and synthesis code. The three renders and their source are provided under
@@ -76,12 +70,23 @@ GeoTIFF overviews onto 289 by 177 grids. Classes are interpreted for scenery
 and gameplay. Waterways, spawn clearings and seasonal effects are game edits.
 
 
-Faction radio and interface text (0.20)
-Non-Mandarin faction speech was rendered from the project's scripts with
-eSpeak NG via espeakng-loader 0.2.4, processed locally and encoded as
-Ogg Opus via FFmpeg. The game embeds the resulting audio and does not
-include the synthesis engine. Mandarin uses the existing Windows speech
-workflow. The character conversion table in locales/traditional.json
-was prepared using OpenCC (opencc-python-reimplemented 0.1.7).
-https://github.com/espeak-ng/espeak-ng
+Faction radio and interface text (0.21)
+All spoken lines in audio/net and the radio-021.mp3 preview are AI-generated
+from the project's scripts. Mandarin uses Kokoro 1.1 via sherpa-onnx.
+The other radio packs use Supertonic 3. Voice presets are provided by each
+model. No models or inference engines are included in the game.
+https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
+https://github.com/k2-fsa/sherpa-onnx
+https://huggingface.co/Supertone/supertonic-3
+The character conversion table in locales/traditional.json was prepared
+using OpenCC (opencc-python-reimplemented 0.1.7).
 https://github.com/BYVoid/OpenCC
+
+Additional material maps (surfaces/)
+1K diffuse and OpenGL normal maps from Poly Haven, CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/dirt_aerial_03
+https://polyhaven.com/a/rocky_terrain_02
+https://polyhaven.com/a/brushed_concrete
+https://polyhaven.com/a/rusty_iron

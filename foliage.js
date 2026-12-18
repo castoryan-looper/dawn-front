@@ -275,3 +275,149 @@ export function canopyMask(cards) {
     mask.needsUpdate = true;
   };
 }
+
+// A reusable tuft with bent blades. Populate small, world-anchored cells only
+// while the camera is low enough to see them. No collision or simulation RNG.
+export function groundCover(scene, map, land, dry, elev) {
+  const r = random(27181),
+    verts = [],
+    tones = [],
+    index = [];
+  for (let i = 0; i < 17; i++) {
+    const a = r() * Math.PI * 2,
+      dx = Math.cos(a),
+      dz = Math.sin(a);
+    const len = 0.34 + r() * 0.62,
+      lean = 0.13 + r() * 0.52;
+    const x = dx * r() * 0.46,
+      z = dz * r() * 0.46,
+      j = verts.length / 3;
+    const twist = r() * 6.28,
+      w = 0.025 + r() * 0.035;
+    const px = w * Math.cos(twist),
+      pz = w * Math.sin(twist);
+    const midX = x + dx * lean * 0.27,
+      midZ = z + dz * lean * 0.27;
+    verts.push(
+      x - px,
+      -0.06,
+      z - pz,
+      x + px,
+      -0.06,
+      z + pz,
+      midX - px * 0.68,
+      len * 0.67,
+      midZ - pz * 0.68,
+      midX + px * 0.68,
+      len * 0.67,
+      midZ + pz * 0.68,
+      x + dx * lean + 0.13,
+      len,
+      z + dz * lean,
+    );
+    const dryTip = r() > 0.67;
+    tones.push(
+      0.22,
+      0.18,
+      0.12,
+      0.22,
+      0.18,
+      0.12,
+      0.78,
+      0.78,
+      0.65,
+      0.78,
+      0.78,
+      0.65,
+      1,
+      dryTip ? 0.76 : 1,
+      0.94,
+    );
+    index.push(j, j + 1, j + 2, j + 1, j + 3, j + 2, j + 2, j + 3, j + 4);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const material = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  const patch = new T.InstancedMesh(geo, material, 3200);
+  const item = new T.Object3D(),
+    color = new T.Color();
+  scene.add(patch);
+  patch.receiveShadow = true;
+  let previous;
+  return (cx, cz, span) => {
+    patch.visible = span <= 52;
+    if (!patch.visible) return;
+    const a = Math.floor(cx / 9),
+      b = Math.floor(cz / 9),
+      radius = span < 23 ? 2 : 4;
+    const key = a + "/" + b + "/" + radius;
+    if (previous === key) return;
+    previous = key;
+    patch.count = 0;
+    for (let i = a - radius; i <= a + radius; i++)
+      for (let j = b - radius; j <= b + radius; j++) {
+        const rng = random(
+          (Math.imul(i, 378509) | 0) ^ Math.imul(j, 23427) ^ map.seed ^ 0x1feb,
+        );
+        for (let q = 0; q < 12; q++) {
+          const sx = (i + rng()) * 9,
+            sz = (j + rng()) * 9;
+          const type = land.at(sx, sz, 14);
+          const density =
+            {
+              plain: 0.69,
+              woods: 0.85,
+              wet: 0.88,
+              brush: 1,
+              crop: 0.72,
+              rock: 0.14,
+              sand: 0.09,
+              snow: 0.08,
+              town: 0.08,
+            }[type] || 0;
+          if (rng() >= density) continue;
+          const lush = type === "woods" || type === "wet",
+            straw = type === "sand" || type === "crop" || type === "snow";
+          const tint = straw
+            ? 0xaf9053
+            : !lush && rng() < 0.33
+              ? 0x9b8b55
+              : land.cold
+                ? 0x696738
+                : lush
+                  ? 0x566939
+                  : 0x71763a;
+          const count = 1 + Math.floor(rng() * 6);
+          for (let t = 0; t < count; t++) {
+            const x = sx + (rng() - 0.5) * 1.43,
+              z = sz + (rng() - 0.5) * 1.12;
+            if (
+              !dry(x, z, 0.48) ||
+              land.road(x, z) ||
+              patch.count >= patch.instanceMatrix.count
+            )
+              continue;
+            const h = (0.068 + rng() * 0.143) * (lush ? 1.56 : 1);
+            item.scale.set(h * 1.69, h, h * 1.32);
+            item.position.set(x, elev(x, z) - 0.009, z);
+            item.rotation.y = rng() * 6.28;
+            item.updateMatrix();
+            patch.setColorAt(
+              patch.count,
+              color.set(tint).multiplyScalar(0.73 + rng() * 0.61),
+            );
+            patch.setMatrixAt(patch.count++, item.matrix);
+          }
+        }
+      }
+    patch.instanceMatrix.needsUpdate = true;
+    if (patch.instanceColor) patch.instanceColor.needsUpdate = true;
+    patch.computeBoundingSphere();
+  };
+}

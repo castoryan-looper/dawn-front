@@ -437,6 +437,106 @@ export function mainTank(base, t, n, team) {
     }
     t.box(x - 0.61, h + 0.111, s * 0.446, 0.052, 0.08, 0.095, metal);
   }
+  // Tie-downs sit on the rotating rear rack, while intake slats, toolboxes
+  // and the exhaust shield stay on the engine deck.
+  const rear = (type === "round" ? 0 : x) - tail - 0.072;
+  const rack = cheek * (type === "round" ? 0.65 : 0.87);
+  const kit = desert ? 0x988965 : type === "round" ? 0x5c6044 : 0x575743;
+  t.box(rear, h * 0.59, 0, 0.356, 0.043, rack * 2, metal, 1);
+  t.can(
+    rear - 0.04,
+    h * 0.59 + 0.121,
+    -rack * 0.18,
+    0.126,
+    rack * 1.27,
+    kit,
+    3,
+    Math.PI / 2,
+  );
+  for (const sign of sides) {
+    t.can(
+      rear - 0.04,
+      h * 0.59 + 0.121,
+      -rack * 0.18 + sign * rack * 0.39,
+      0.135,
+      0.058,
+      track,
+      1,
+      Math.PI / 2,
+    );
+    t.box(
+      rear - 0.17,
+      h * 0.59 + 0.12,
+      sign * rack,
+      0.035,
+      0.279,
+      0.036,
+      metal,
+      1,
+    );
+    t.box(rear, h * 0.59 + 0.235, sign * rack, 0.355, 0.033, 0.039, metal, 1);
+    t.box(
+      rear - 0.171,
+      h * 0.59 + 0.12,
+      sign * 0.25,
+      0.029,
+      0.27,
+      0.033,
+      metal,
+      1,
+    );
+    B(engine + 0.09, 0.978, sign * 0.77, 0.721, 0.105, 0.268, kit, 3);
+    for (const q of sides)
+      B(
+        engine + 0.09 + q * 0.201,
+        1.035,
+        0.77 * sign,
+        0.046,
+        0.022,
+        0.274,
+        metal,
+      );
+    B(-l * 0.5 - 0.023, 0.527, 0.52 * sign, 0.08, 0.138, 0.174, track, 7);
+    B(-l * 0.5 - 0.067, 0.556, 0.52 * sign, 0.019, 0.041, 0.171, 0x7b7761);
+    for (let i = 0; i < 3; i++) {
+      const z = sign * cheek;
+      t.can(
+        x + 0.32 + i * 0.139,
+        h * 0.49 + 0.086,
+        z + sign * 0.06,
+        0.057,
+        0.195,
+        metal,
+        1,
+        sign * 0.73,
+      );
+      t.can(
+        x + 0.32 + i * 0.139,
+        h * 0.49 + 0.159,
+        z + sign * 0.125,
+        0.043,
+        0.015,
+        track,
+        7,
+        sign * 0.73,
+      );
+    }
+  }
+  for (const dy of [0.1, 0.235])
+    t.box(rear - 0.17, h * 0.59 + dy, 0, 0.033, 0.032, rack * 2, metal, 1);
+  t.box(rear, h * 0.59 + 0.107, rack * 0.695, 0.266, 0.193, rack * 0.42, a, 3);
+  for (let i = -4; i <= 4; i++)
+    B(
+      engine + i * 0.065,
+      0.984,
+      0,
+      0.03,
+      0.026,
+      type === "leopard" ? 0.29 : 0.975,
+      0x606255,
+      1,
+      0.17,
+    );
   const start = type === "chariot" ? 1.145 : 0.898;
   t.box(start, y, 0, 0.561, 0.287, 0.385, a, tile);
   loft(

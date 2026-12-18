@@ -8,7 +8,7 @@ const source = fs
   .replace(
     "let last = performance.now()",
     `
-  window.battle = {aviation,issueMove,mining,scene:S,above,animation,sound,scramble,updateWing,aimBatteries,salvo,posts,opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
+  window.battle = {command,speak,aviation,issueMove,mining,scene:S,above,animation,sound,scramble,updateWing,aimBatteries,salvo,posts,opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
     waterways,delivered,nodes,units:()=>units,clock:()=>t,stats,missing,
     select,deploy,produce,order,queues,remaining,land,coverFor,V,fx,fog,project,mini,move,tech:researched,
     focus(x,z,w=42){cx=x;cz=z;zoom=w;frame(last+50)},
@@ -27,7 +27,11 @@ const bundle = require("esbuild").buildSync({
   stdin: { contents: source, resolveDir: process.cwd() },
   bundle: true,
   write: false,
-  define: { __MAPS__: maps, __AUDIO__: "{}" },
+  define: {
+    __SURFACES__: require("./surfaces/read.cjs"),
+    __MAPS__: maps,
+    __AUDIO__: "{}",
+  },
 }).outputFiles[0].text;
 const template = require("./template.cjs").replace("/*GAME*/", () => bundle);
 exports.maps = JSON.parse(maps);

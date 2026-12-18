@@ -4,15 +4,14 @@ const code = require("esbuild").buildSync({
   bundle: true,
   minify: true,
   define: {
+    __SURFACES__: require("./surfaces/read.cjs"),
     __MAPS__: require("./maps/read.cjs"),
     __AUDIO__: JSON.stringify({
       radios: Object.fromEntries(
-        require("./audio/voices.json")
-          .factions.slice(1)
-          .map(({ id }) => [
-            id,
-            fs.readFileSync("audio/net/" + id + ".ogg").toString("base64"),
-          ]),
+        require("./audio/voices.json").factions.map(({ id }) => [
+          id,
+          fs.readFileSync("audio/net/" + id + ".ogg").toString("base64"),
+        ]),
       ),
       music: Object.fromEntries(
         ["overture", "march", "surge"].map((name) => [
@@ -23,7 +22,7 @@ const code = require("esbuild").buildSync({
       ...Object.fromEntries(
         fs
           .readdirSync("audio")
-          .filter((n) => n.endsWith(".wav"))
+          .filter((n) => /^[ab][012]\.wav$/.test(n))
           .map((n) => [
             n.slice(0, -4),
             fs.readFileSync("audio/" + n).toString("base64"),

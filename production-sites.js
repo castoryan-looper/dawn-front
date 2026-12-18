@@ -6,7 +6,7 @@ const steel = 0x344351,
   zinc = 0x9aacb8,
   white = 0xfff9df,
   amber = 0xffb221,
-  glass = 0x80ddf7,
+  glass = 0x6797a4,
   concrete = 0xa6a895,
   signs = [-1, 1];
 
@@ -40,7 +40,7 @@ export function productionSite(
   };
   if (k === 17) {
     // Paired barracks, raised chevrons, drill yard and a braced observation tower.
-    const green = [0x389c43, 0x298463, 0x6e9a32, 0x599537][style % 4];
+    const green = [0x517b48, 0x3e745d, 0x77854b, 0x608245][style % 4];
     const a = 0.43 + facade * 0.036 + module * 0.009;
     for (const s of signs) {
       const x = -0.57,
@@ -89,6 +89,40 @@ export function productionSite(
         for (const j of [-0.31, 0.12])
           B(x + j, y + 0.081, rz, 0.155, 0.029, 1.0, white, 0, 0, 0, d * a);
       }
+      // Standing seams on both pitches, gutters and a downpipe by the door.
+      for (const d of signs) {
+        for (let i = -4; i <= 4; i++)
+          B(
+            x + i * 0.317,
+            1.499 + 0.407 * Math.tan(a),
+            z + d * 0.413,
+            0.026,
+            0.032,
+            1.002,
+            0x667455,
+            1,
+            0,
+            0,
+            d * a,
+          );
+        B(x, 1.396, z + d * 0.865, 2.89, 0.073, 0.069, steel, 1);
+      }
+      C(0.581, 0.842, z + s * 0.827, 0.044, 1.157, steel, 1);
+      B(-1.196, 0.701, z + s * 0.855, 0.745, 0.74, 0.184, 0x595f53, 1);
+      for (let i = 0; i < 6; i++)
+        B(
+          -1.196,
+          0.453 + i * 0.091,
+          z + s * 0.968,
+          0.653,
+          0.039,
+          0.102,
+          zinc,
+          1,
+          0,
+          0,
+          s * 0.28,
+        );
       B(x, ridge + 0.022, z, 2.92, 0.11, 0.08, green);
       C(-1.44, ridge + 0.136, z, 0.113, 0.32, steel, 1);
       C(-1.44, ridge + 0.312, z, 0.16, 0.064, zinc);
@@ -115,13 +149,29 @@ export function productionSite(
     C(x, 4.11, z, 0.07, 0.11, amber);
   } else if (k === 9) {
     // The crane spans the loading bay. Two heat-banded stacks break the skyline.
-    const orange = style % 2 ? 0xff9a18 : 0xff7015;
+    const orange = style % 2 ? 0xce7627 : 0xc45924;
     B(-0.63, 0.97, 0, 2.57, 1.53, 3.32, paint, 3);
     B(-0.63, 1.78, 0, 2.74, 0.19, 3.57, steel, 1);
     for (let i = 0; i < 3; i++) {
       const x = -1.53 + i * 0.86;
       B(x, 1.99, 0, 0.79, 0.37, 3.21, glass, 4);
       B(x, 2.17, 0, 0.91, 0.105, 3.43, orange, 11, 0.245);
+      // Sawtooth roof with inset north lights, flashing and mullions.
+      B(x + 0.054, 2.257, 0, 0.476, 0.046, 2.628, steel, 1, 0.245);
+      for (let j = -3; j <= 3; j++)
+        B(
+          x + 0.047,
+          2.283,
+          j * 0.368,
+          0.393,
+          0.023,
+          0.328,
+          j % 3 ? 0x668188 : 0x4d6268,
+          4,
+          0.245,
+        );
+      B(x - 0.421, 2.127, 0, 0.051, 0.051, 3.342, 0x945330, 1, 0.245);
+      B(x + 0.39, 2.33, 0, 0.079, 0.042, 3.396, 0xb49267, 1, 0.245);
       for (const s of signs)
         B(x, 2.17, s * 1.7, 0.91, 0.132, 0.069, zinc, 1, 0.245);
     }
@@ -140,6 +190,43 @@ export function productionSite(
         C(x, h - 0.19 * j, z, 0.23, 0.193, c);
       C(x, h + 0.11, z, 0.253, 0.08, trim);
       C(x, h + 0.153, z, 0.185, 0.01, 0x151419);
+      // Stack inspection ladder, safety bands, intake duct and service pipes.
+      const top = h - 0.684;
+      for (const q of signs)
+        B(
+          x + 0.277,
+          (top + 2.33) / 2,
+          z + q * 0.109,
+          0.025,
+          top - 2.33,
+          0.026,
+          zinc,
+          1,
+        );
+      for (let cy = 2.418; cy < top; cy += 0.146)
+        B(x + 0.28, cy, z, 0.029, 0.028, 0.22, steel, 1);
+      for (const dy of [2.56, top - 0.133, top + 0.133])
+        C(x, dy, z, 0.246, 0.044, 0x80867b, 1);
+      B(-0.535, 1.342, s * 1.858, 0.804, 0.598, 0.2, steel, 1);
+      for (let j = 0; j < 6; j++)
+        B(
+          -0.535,
+          1.132 + j * 0.082,
+          s * 1.98,
+          0.722,
+          0.033,
+          0.117,
+          zinc,
+          1,
+          0,
+          0,
+          s * 0.34,
+        );
+      for (const shift of [0, 0.144]) {
+        C(0.279 + shift, 1.099, s * 1.921, 0.046, 1.568, 0x917960, 1);
+        for (const dy of [0.621, 1.55])
+          C(0.279 + shift, dy, s * 1.921, 0.058, 0.071, steel);
+      }
       B(1.28, 0.25, s * 0.63, 1.51, 0.05, 0.125, steel, 1);
       B(1.28, 0.26, s * 0.86, 1.47, 0.043, 0.086, amber);
       B(1.54, 1.46, s * 1.52, 0.17, 2.52, 0.27, orange, 1);
@@ -183,7 +270,7 @@ export function productionSite(
     device(b, 1.54, 2.51, 0);
   } else {
     // Ribbed arch hangar, glazed control cab, rotating approach radar and expandable apron.
-    const blue = style % 2 ? 0x206de1 : 0x0588cd;
+    const blue = style % 2 ? 0x365f9c : 0x2376a0;
     B(0, 0.247, 0.91, 4.01, 0.066, 1.99, 0x3a4652, 12);
     for (const s of signs) {
       B(0, 0.291, 0.91 + s * 0.881, 3.92, 0.018, 0.047, white);

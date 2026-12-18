@@ -1,9 +1,12 @@
-import { radioLibrary, radioTake, radios } from "./radio.js";
+import {
+  radioLibrary,
+  radioTake,
+  radios,
+  transceiver,
+  isOperator,
+} from "./radio.js";
 import { battleSounds, cueGap } from "./battle-sounds.js";
 import { soundtrack } from "./music.js";
-import replies from "./audio/replies.json";
-import speech from "./audio/command.json";
-import offsets from "./audio/offsets.json";
 import { calls, strikes, assist, hitSounds, foleyBank } from "./voices.js";
 // Effects are mixed locally. The samples are embedded by build.cjs.
 const { music, radios: encoded, ...library } = __AUDIO__;
@@ -56,15 +59,12 @@ export function createAudio(audio = new AudioContext()) {
   const bank = {};
   foleyBank(audio, bank);
   battleSounds(audio, bank);
-  let commandReady,
-    speechReady,
-    request = 0;
-  for (let [name, data] of Object.entries(library)) {
-    let buffer = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const decoded = audio.decodeAudioData(buffer.buffer);
-    if (name === "radio") speechReady = decoded.catch(() => null);
-    else if (name === "command") commandReady = decoded.catch(() => null);
-    else decoded.then((b) => (bank[name] = b));
+  let request = 0,
+    side = 0;
+  const channel = transceiver(audio, radioBus);
+  for (const [name, data] of Object.entries(library)) {
+    const buffer = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    audio.decodeAudioData(buffer.buffer).then((b) => (bank[name] = b));
   }
   // Short metal rattles, low impacts, UI relays and a diffuse outdoor tail.
   function texture(name, length, kind) {
@@ -148,8 +148,7 @@ export function createAudio(audio = new AudioContext()) {
     src.onended = () => voices--;
     src.start(audio.currentTime + delay);
   }
-  let transmission = null,
-    turn = 0;
+  let turn = 0;
   const previousLine = new Map();
   const next = new Map();
   function admit(key, period) {
@@ -174,100 +173,53 @@ export function createAudio(audio = new AudioContext()) {
         0.014,
       );
     },
-    loadRadio,
-    acknowledge(group, action = "move", side = 0) {
-      const pack = radios[side],
-        localized = !!pack?.cuts;
-      const kinds = [...new Set(group.map((u) => u.k))].filter(
-        (k) =>
-          speech[action]?.[k] ||
-          (action === "move" && replies[k]) ||
-          ((localized || action === "special") && speech.select[k]),
+    bindFaction(id) {
+      if (!radios[id]) throw new RangeError("Invalid faction");
+      side = id;
+      turn = 0;
+      request++;
+      channel.stop();
+      previousLine.clear();
+      return loadRadio(side);
+    },
+    acknowledge(group, action = "move") {
+      const kinds = [...new Set(group.map((u) => u.k).filter(isOperator))].sort(
+        (a, b) => a - b,
       );
-      const global =
-        speech[action]?.all ||
-        (!localized &&
-        action === "special" &&
-        !group.some((u) => speech.special[u.k])
-          ? speech.skill.all
-          : null);
-      if (!kinds.length && !global) return;
-      kinds.sort((a, b) => a - b);
-      const kind = global
-        ? (group[0]?.k ?? -1)
-        : kinds.length === 1
-          ? kinds[0]
-          : kinds[turn++ % kinds.length];
-      const clips = global || speech[action]?.[kind],
-        key = side + "-" + action + "-" + (global ? "all" : kind);
-      const turnIndex = (previousLine.get(key) ?? -1) + 1;
-      const depth = group.find((u) => u.k === 52)?.dived;
-      const index =
-        action === "special" && kind === 52 && typeof depth === "boolean"
-          ? depth
-            ? 0
-            : 1
-          : turnIndex % (clips?.length ?? 3);
-      previousLine.set(key, turnIndex);
+      const kind =
+        kinds.length > 1 ? kinds[turn++ % kinds.length] : (kinds[0] ?? -1);
+      const key = kind + "/" + action;
+      const index = previousLine.get(key) ?? 0;
       const take = radioTake(
         action,
         kind,
-        turnIndex,
+        index,
         group.find((u) => u.k === kind),
+        side,
       );
-      if (localized && !take) return;
-      const [text, offset, seconds] = localized
-        ? [take.caption, ...pack.cuts[take.cut]]
-        : clips
-          ? clips[index]
-          : [replies[kind][2 + index], ...offsets[kind][index]];
-      const rate =
-        localized || clips ? 1 : Math.min(1.08, replies[kind][1] * 1.045);
-      const serial = ++request,
-        ready = localized
-          ? loadRadio(side)
-          : clips
-            ? commandReady
-            : speechReady;
-      if (!muted && ready)
-        ready.then((clip) => {
+      if (!take) return;
+      previousLine.set(key, index + 1);
+      const [offset, seconds] = radios[side].cuts[take.cut];
+      const serial = ++request;
+      if (!muted)
+        loadRadio(side)?.then((clip) => {
           if (!clip || muted || serial !== request) return;
           const now = audio.currentTime;
-          if (transmission) {
-            transmission.level.gain.setTargetAtTime(0, now, 0.009);
-            transmission.source.stop(now + 0.036);
+          channel.play(clip, take, offset, seconds);
+          for (const [control, value] of [
+            [musicDuck.gain, take.urgent ? 0.46 : 0.64],
+            [duck.gain, take.urgent ? 0.36 : 0.53],
+          ]) {
+            control.cancelScheduledValues(now);
+            control.setTargetAtTime(
+              radioBus.gain.value > 0.001 ? value : 1,
+              now,
+              0.022,
+            );
+            control.setTargetAtTime(1, now + seconds + 0.05, 0.14);
           }
-          const source = audio.createBufferSource(),
-            level = audio.createGain();
-          source.buffer = clip;
-          source.playbackRate.value = rate;
-          level.gain.value = clips ? 0.97 : 1;
-          source.connect(level).connect(radioBus);
-          // Leave the melody audible during acknowledgements, while making
-          // more room in the effects bus for speech consonants.
-          const backing = musicDuck.gain;
-          backing.cancelScheduledValues(now);
-          backing.setTargetAtTime(
-            radioBus.gain.value > 0.001 ? 0.65 : 1,
-            now,
-            0.027,
-          );
-          backing.setTargetAtTime(1, now + seconds / rate, 0.14);
-          const dip = duck.gain;
-          dip.cancelScheduledValues(now);
-          dip.setTargetAtTime(
-            radioBus.gain.value > 0.001 ? 0.46 : 1,
-            now,
-            0.026,
-          );
-          dip.setTargetAtTime(1, now + seconds / rate, 0.17);
-          source.start(now + 0.028, offset, seconds);
-          transmission = { source, level };
-          source.onended = () => {
-            if (transmission?.source === source) transmission = null;
-          };
         });
-      return [kind, text, seconds / rate, take?.caption];
+      return [kind, take.caption, seconds];
     },
     call(k, action) {
       const [start, end, pitch] = calls[crew[k] ?? k] || ["radio", "click", 1];
@@ -336,8 +288,7 @@ export function createAudio(audio = new AudioContext()) {
       muted = !muted;
       if (muted) {
         request++;
-        transmission?.source.stop();
-        transmission = null;
+        channel.stop();
       }
       master.gain.setTargetAtTime(muted ? 0 : volume, audio.currentTime, 0.014);
       return muted;

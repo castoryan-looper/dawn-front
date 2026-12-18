@@ -1,6 +1,6 @@
 {
   "name": "dawn",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
@@ -35,7 +35,8 @@
     "test:support": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON support-test.cjs",
     "test:naval": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON naval-test.cjs",
     "test:languages": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON language-test.cjs",
-    "test:voices": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON voice-test.cjs"
+    "test:voices": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON voice-test.cjs",
+    "test:health": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON health-test.cjs"
   },
   "keywords": [],
   "author": "",

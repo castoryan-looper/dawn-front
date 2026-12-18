@@ -1,4 +1,5 @@
 import { translate } from "./language.js";
+import { surfaceMaps } from "./surfaces.js";
 import { derrick } from "./derrick.js";
 import * as T from "three";
 
@@ -61,7 +62,7 @@ function depositGeometry(diamond) {
   };
   const matrix = diamond
     ? [0x444e58, 0x525762, 0x625d6b]
-    : [0x977140, 0x76502e, 0x64533b];
+    : [0x79684f, 0x65533d, 0x493e38];
   rock(0, 0, 0.94, 0.115, matrix);
   for (let j = 0; j < 14; j++) {
     const a = j * 2.39996,
@@ -83,12 +84,12 @@ function depositGeometry(diamond) {
       ? j % 3
         ? [0x78e6fa, 0xa6ffff, 0x428ecf, 0x48c8d9, 0xe8fbff]
         : [0xb2b9fb, 0xe7efff, 0x887add, 0x818bea]
-      : [0xe2a624, 0xffdc74, 0xf6c044, 0xffe490, 0xbc7a19];
+      : [0xc09038, 0xe0b765, 0xc3933a, 0xe9c876, 0x997231];
     rock(
       Math.cos(a) * r,
       Math.sin(a) * r,
       size,
-      size * (diamond ? 2.5 : 1.72),
+      size * (diamond ? 1.92 : 1.37),
       palette,
       diamond,
     );
@@ -122,6 +123,35 @@ export function oreFields({
         metalness: d ? 0.12 : 0.32,
       }),
   );
+  for (const mineral of mat) {
+    mineral.onBeforeCompile = (shader) => {
+      if (!surfaceMaps(shader, { seamRock: "rocky_terrain_02-Diffuse" }))
+        return;
+      shader.vertexShader =
+        "varying vec3 localRock;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nlocalRock=position;",
+        );
+      shader.fragmentShader =
+        "varying vec3 localRock;\n" +
+        shader.fragmentShader.replace(
+          "#include <roughnessmap_fragment>",
+          `
+        #include <roughnessmap_fragment>
+        vec2 veinUv=localRock.xz*.51+localRock.y*vec2(.174,.42);
+        vec3 grain=texture2D(seamRock,veinUv).rgb;
+        float weathering=texture2D(seamRock,veinUv*3.54).r;
+        float fissure=smoothstep(.22,.64,grain.r*.66+.34*weathering);
+        float mineral=step(.29,max(diffuseColor.r,diffuseColor.b));
+        vec3 gangue=vec3(.152,.124,.092);
+        diffuseColor.rgb*=clamp(.38+grain.r*1.03+weathering*.42,.43,1.39);
+        diffuseColor.rgb=mix(diffuseColor.rgb,gangue*grain,(1.-fissure)*(.30+.37*mineral));
+        roughnessFactor=mix(.92,roughnessFactor,fissure*.81+.19);
+      `,
+        );
+    };
+  }
   const fields = [];
   for (let [index, [x, z, type]] of config.mines.entries()) {
     const diamond = type === "diamond";
@@ -372,6 +402,7 @@ export function drawOreLabel(ctx, n, x, y, t) {
     ctx.fillText(status, left + part + extra / 2, top + 15);
   }
   ctx.restore();
+  return { left, top, width: w, height: 24 };
 }
 export function nearestCell(field, p, available = () => true) {
   let best = Infinity,

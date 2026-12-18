@@ -1,0 +1,204 @@
+{
+ "units": [
+  0,
+  1,
+  2,
+  4,
+  5,
+  6,
+  7,
+  14,
+  15,
+  16,
+  23,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39,
+  40,
+  41,
+  42,
+  43,
+  48,
+  49,
+  50,
+  51,
+  52,
+  53,
+  54
+ ],
+ "roles": [
+  1,
+  6,
+  5,
+  6,
+  1,
+  8,
+  2,
+  0,
+  7,
+  5,
+  4,
+  4,
+  7,
+  3,
+  5,
+  5,
+  2,
+  7,
+  6,
+  5,
+  1,
+  3,
+  3,
+  4,
+  4,
+  8,
+  8,
+  2,
+  0,
+  0,
+  3,
+  7,
+  6,
+  8,
+  4,
+  2,
+  6,
+  4
+ ],
+ "sides": [
+  {
+   "id": "cn",
+   "tag": "zh-CN",
+   "label": "普通话"
+  },
+  {
+   "id": "us",
+   "tag": "en-US",
+   "label": "English · US"
+  },
+  {
+   "id": "ru",
+   "tag": "ru",
+   "label": "Русский"
+  },
+  {
+   "id": "kp",
+   "tag": "ko-KP",
+   "label": "조선말"
+  },
+  {
+   "id": "africa",
+   "tag": "sw",
+   "label": "Kiswahili"
+  },
+  {
+   "id": "eu",
+   "tag": "fr-BE",
+   "label": "Français"
+  },
+  {
+   "id": "in",
+   "tag": "hi",
+   "label": "हिन्दी"
+  },
+  {
+   "id": "sam",
+   "tag": "es-419",
+   "label": "Español"
+  },
+  {
+   "id": "gb",
+   "tag": "en-GB",
+   "label": "English · UK"
+  },
+  {
+   "id": "fr",
+   "tag": "fr-FR",
+   "label": "Français"
+  },
+  {
+   "id": "de",
+   "tag": "de",
+   "label": "Deutsch"
+  },
+  {
+   "id": "il",
+   "tag": "he",
+   "label": "עברית"
+  },
+  {
+   "id": "ir",
+   "tag": "fa",
+   "label": "فارسی"
+  },
+  {
+   "id": "sa",
+   "tag": "ar-SA",
+   "label": "العربية"
+  },
+  {
+   "id": "ae",
+   "tag": "ar-AE",
+   "label": "العربية"
+  },
+  {
+   "id": "br",
+   "tag": "pt-BR",
+   "label": "Português"
+  },
+  {
+   "id": "ar",
+   "tag": "es-AR",
+   "label": "Español"
+  },
+  {
+   "id": "jp",
+   "tag": "ja",
+   "label": "日本語"
+  },
+  {
+   "id": "kr",
+   "tag": "ko-KR",
+   "label": "한국어"
+  },
+  {
+   "id": "tr",
+   "tag": "tr",
+   "label": "Türkçe"
+  },
+  {
+   "id": "pk",
+   "tag": "ur",
+   "label": "اردو"
+  },
+  {
+   "id": "au",
+   "tag": "en-AU",
+   "label": "English · AU"
+  },
+  {
+   "id": "eg",
+   "tag": "ar-EG",
+   "label": "العربية"
+  },
+  {
+   "id": "za",
+   "tag": "af",
+   "label": "Afrikaans"
+  }
+ ]
+}

@@ -1,3 +1,5 @@
+import { layoutHealth, drawHealth } from "./health-bars.js";
+import { groundFinish, preloadSurfaces } from "./surfaces.js";
 import {
   submerged,
   antiSubWeapon,
@@ -62,7 +64,7 @@ import {
 import { commandAI, drills } from "./strategy.js";
 import { armor, armorFactor } from "./protection.js";
 import { terrainRules } from "./ground.js";
-import { flora, wildlands, canopyMask } from "./foliage.js";
+import { flora, wildlands, canopyMask, groundCover } from "./foliage.js";
 import { islandScene } from "./archipelago.js";
 import { garrisons } from "./garrison.js";
 import { publicSites } from "./civic.js";
@@ -104,7 +106,7 @@ import { navigatorFor } from "./navigation.js";
 import { designation, role, label } from "./roster.js";
 import { gallery } from "./gallery.js";
 import { briefing, showSignal } from "./interface.js";
-import { setupLanguage, voiceCaption, translate } from "./language.js";
+import { setupLanguage, translate } from "./language.js";
 import { controls, commandDeck, arrival } from "./command.js";
 import { doctrine, factor } from "./doctrine.js";
 import { makeModels } from "./models.js";
@@ -145,7 +147,7 @@ function getAudio() {
   engine.resume();
   return engine;
 }
-const language = setupLanguage(el, getAudio);
+setupLanguage(el);
 settings = controls(
   el,
   {
@@ -154,7 +156,6 @@ settings = controls(
       musicStatus(values.music);
     },
     ui: (pitch) => getAudio().ui(pitch),
-    acknowledge: (...args) => getAudio().acknowledge(...args),
   },
   () => window.onresize?.(),
 );
@@ -200,7 +201,7 @@ async function launch(mapId, players, mission = null, duel = null, lan = null) {
   sound.scene("battle");
   const terrain = new Image();
   terrain.src = "terrain.png";
-  await terrain.decode();
+  await Promise.all([terrain.decode(), preloadSurfaces()]);
   run(region, players, terrain, sound, mission, duel, rules, lan);
 }
 function run(region, players, terrain, sound, mission, duel, rules, lan) {
@@ -243,8 +244,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   }
   const above = (p) => p.clone().setY(elev(p.x, p.z));
   const px = field ? 3.2 : 16;
-  language.setSide(players[0].side);
-  sound.loadRadio(players[0].side);
+  sound.bindFaction(players[0].side);
   const sides = players.map((p) => p.side),
     starts = players.map((p) => config.spawns[p.start]),
     worldStarts = lan
@@ -266,12 +266,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   R.shadowMap.enabled = true;
   R.shadowMap.type = T.PCFSoftShadowMap;
   S.background = new T.Color(waterways ? 0x050b11 : 0xe7bc89);
-  S.add(new T.HemisphereLight(0xeaf2ff, 0xc6bba5, 1.81));
+  R.toneMapping = T.NoToneMapping;
+  S.add(new T.HemisphereLight(0xd8e6ff, 0xbfb7a7, 1.87));
   const allied = alliesOf(players),
     fog = sight(X, Z, allied, rules.explored),
     waves = waterways ? () => {} : water(S, X, Z, coast);
-  const sun = new T.DirectionalLight(0xffefd6, 2.52);
-  sun.position.set(-58, 89, 46);
+  const sun = new T.DirectionalLight(0xffedd2, 2.74);
+  sun.position.set(-79, 76, -32);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
     left: -66,
@@ -282,8 +283,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   sun.shadow.camera.far = 205;
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(3072, 3072);
-  sun.shadow.normalBias = 0.014;
+  sun.shadow.normalBias = 0.018;
+  sun.shadow.bias = -0.000155;
   S.add(sun, sun.target);
+  const bounce = new T.DirectionalLight(0xc1d7ee, 0.56);
+  bounce.position.set(10, 7, 29);
+  S.add(bounce);
 
   const shadowCanvas = document.createElement("canvas");
   shadowCanvas.width = shadowCanvas.height = 128;
@@ -453,6 +458,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         : new T.PlaneGeometry(128, 128),
       landMat,
     );
+    groundFinish(landMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     S.add(floor);
@@ -573,7 +579,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           land,
         )
       : null;
-  const pine = new T.ConeGeometry(1, 1, 7);
+  const undergrowth = groundCover(S, config, land, dry, elev);
   if (!field) {
     for (let i = -57; i <= 57; i += 5) grove(i, -35, 2);
     for (let sign of [-1, 1])
@@ -626,20 +632,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     )
       continue;
     let h = 0.05 + rand() * 0.16;
-    if (zone === 0)
-      for (let j = -1; j <= 1; j++)
-        part(
-          forest,
-          j ? 0x505f32 : 0x9c9c51,
-          x + j * 0.09,
-          h * 0.36,
-          z,
-          0.06,
-          h,
-          0.06,
-          pine,
-        ).rotation.z = -j * 0.48;
-    else
+    if (zone !== 0)
       part(
         forest,
         zone === 1 ? 0x8995a2 : 0x915734,
@@ -1622,11 +1615,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     select,
     button: $("evacuate"),
   });
+  const healthHistory = new WeakMap();
   let replyUntil = 0,
     priority = 0,
     lastVoice = -1000,
     lastBase = 0,
     lastContact = 0,
+    nextDistress = 0,
     lastReady = -20;
   function speak(group, action, rank = 1) {
     const now = performance.now();
@@ -1635,16 +1630,36 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       (rank === priority && now - lastVoice < 360)
     )
       return;
-    const voice = sound.acknowledge(group, action, sides[0]);
+    if (
+      (action === "move" || action === "attack") &&
+      group.some((u) => u.combatUntil > t)
+    ) {
+      action = action === "move" ? "evade" : "returnFire";
+    }
+    const voice = sound.acknowledge(group, action);
     if (!voice) return;
     priority = rank;
     lastVoice = now;
     $("reply").textContent =
-      "◖ " +
-      (voice[0] < 0 ? "指挥部" : unitName(voice[0])) +
-      "　" +
-      voiceCaption(voice);
+      "◖ " + (voice[0] < 0 ? "指挥部" : unitName(voice[0])) + "　" + voice[1];
     replyUntil = now + Math.max(1160, voice[2] * 1000 + 180);
+    return true;
+  }
+  // Observe local health after simulation or LAN replication. This does not
+  // influence combat or reveal the position of an unseen attacker.
+  function checkRadio(u) {
+    if (u.s || u.h <= 0 || building(u.k) || u.inside || end || paused) return;
+    const prev = u.radioHealth ?? u.a[3];
+    u.radioHealth = u.h;
+    if (u.h >= prev) return;
+    u.combatUntil = t + 6;
+    const critical = u.h <= u.a[3] * 0.32 && prev > u.a[3] * 0.32;
+    if (u.nextReport > t || t < nextDistress || performance.now() < replyUntil)
+      return;
+    if (speak([u], critical ? "critical" : "hit", 1)) {
+      u.nextReport = t + 18;
+      nextDistress = t + 6;
+    }
   }
   const schedule = [
     [9, 12, 0, 9],
@@ -2060,7 +2075,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           t > lastContact
         ) {
           lastContact = t + 40;
-          speak([], "contact", 0);
+          speak(building(u.k) ? [] : [u], "contact", 0);
         }
         const asw = antiSubWeapon(u, target);
         u.cd =
@@ -2071,6 +2086,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
 
         const damage = weaponDamage(u, target);
         if (!repair) {
+          u.combatUntil = t + 5;
           u.revealedUntil = t + (u.k === 52 ? 3 : 2);
           session?.shot(u, target);
         }
@@ -2245,7 +2261,17 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     });
     const k = Math.max(1, zoom / 46, (zoom * H) / W / 46);
     C.position.set(cx + 19 * k, 37 * k, cz + 39 * k);
-    sun.position.set(cx - 58, 89, cz + 46);
+    sun.position.set(cx - 79, 76, cz - 32);
+    const halfShadow = zoom < 34 ? 31 : zoom < 70 ? 55 : 98;
+    if (sun.shadow.camera.right !== halfShadow) {
+      Object.assign(sun.shadow.camera, {
+        left: -halfShadow,
+        right: halfShadow,
+        top: halfShadow,
+        bottom: -halfShadow,
+      });
+      sun.shadow.camera.updateProjectionMatrix();
+    }
     sun.target.position.set(cx, 0, cz);
     sun.castShadow = settings.shadows && zoom < 155;
     C.lookAt(cx, 0, cz);
@@ -2256,7 +2282,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       scenery.visible = extent < 390;
       refreshIslands(cx, cz, extent, t);
     }
-    scatter?.(cx, cz, Math.max(zoom, ((zoom * H) / W) * 1.4));
+    const span = Math.max(zoom, ((zoom * H) / W) * 1.4);
+    scatter?.(cx, cz, span);
+    undergrowth(cx, cz, span);
   }
   window.onresize = () => {
     const inserting = document.body.classList.contains("inserting");
@@ -2306,7 +2334,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       result;
     for (let u of units) {
       if (!u.g.visible) continue;
-      let [a, b] = screen(u),
+      let [a, b] =
+          waterways && zoom >= 155 ? project(u.pos, 0, true) : screen(u),
         d = Math.hypot(x - a, y - b);
       if (
         d < closest &&
@@ -3613,34 +3642,38 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       ctx.stroke();
       ctx.restore();
     }
+    const reserved = [];
     for (let n of nodes)
       if (fog.visible(n.pos)) {
         const [x, y] = project(n.pos, field ? 4.35 : 3.97);
         if (zoom < 83 && y > 90 && y < innerHeight && x > 0 && x < W) {
-          drawOreLabel(ctx, n, x, y, t);
+          reserved.push(drawOreLabel(ctx, n, x, y, t));
         }
       }
     for (let u of units)
-      if (u.g.visible && u.pulse !== undefined && t - u.pulse < 0.76) {
-        ctx.strokeStyle = u.k === 29 ? "#f7c66c" : "#88d8bd";
-        ctx.lineWidth = 2;
+      if (
+        zoom < 155 &&
+        u.g.visible &&
+        u.pulse !== undefined &&
+        t - u.pulse < 0.76
+      ) {
+        const age = (t - u.pulse) / 0.76;
+        ctx.save();
+        ctx.globalAlpha = (1 - age) ** 1.4 * (u.s ? 0.51 : 0.86);
+        ctx.strokeStyle =
+          u.k === 29 ? "#f7c66c" : allied(0, u.s) ? "#88d8bd" : "#ffbd89";
+        ctx.lineWidth = 1.35;
         ctx.beginPath();
         for (let j = 0; j <= 60; j++) {
           let a = (j * Math.PI) / 30,
-            r = (t - u.pulse) * 10;
+            r = (t - u.pulse) * (u.k === 29 ? 10 : 5.25);
           ctx.lineTo(
             ...project(u.pos.clone().add(V(r * Math.cos(a), r * Math.sin(a)))),
           );
         }
         ctx.stroke();
+        ctx.restore();
       }
-    // Keep the selection rings readable when the projected bars would overlap.
-    const compactBars = selection.length > 32 && W / zoom < 36;
-    const unitBar = compactBars
-      ? Math.max(12, Math.min(field ? 17 : 26, Math.round((0.87 * W) / zoom)))
-      : field
-        ? 17
-        : 30;
     for (let u of units) {
       if (!u.g.visible) continue;
       if (waterways && zoom > 360) continue;
@@ -3716,46 +3749,32 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       }
       if (u.k === 28 && zoom < 83) {
         const [x, y] = project(u.pos, 2.66);
+        reserved.push({ left: x - 26, top: y, width: 52, height: 6 });
         ctx.fillStyle = "#151d22de";
         ctx.fillRect(x - 26, y, 52, 6);
         ctx.fillStyle = "#ffbf42";
         ctx.fillRect(x - 25, y + 1, u.cargo * 0.5, 4);
       }
-      if (
-        u.h === u.a[3] &&
-        u.k !== 3 &&
-        (!u.ring.visible || (compactBars && u !== hover))
-      )
-        continue;
-      let [x, y] = project(
-          u.pos,
-          u.k === 3
-            ? 5.95
-            : building(u.k)
-              ? 4.2
-              : airHeight(u) + (field ? 0.74 : 1.29),
-        ),
-        w = building(u.k) ? 52 : unitBar;
-      ctx.fillStyle = "#0e1720";
-      ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6);
-      ctx.fillStyle =
-        u.h / u.a[3] < 0.28 ? "#ffab47" : u.s ? colors[u.s] : "#7adb78";
-      ctx.fillRect(x - w / 2, y, (w * u.h) / u.a[3], 4);
-      if (aircraft(u.k) && !u.s) {
-        ctx.fillStyle = "#0e1720";
-        ctx.fillRect(x - w / 2 - 1, y + 4, w + 2, 4);
-        ctx.fillStyle = u.fuel < 0.25 ? "#ff994f" : "#68daff";
-        ctx.fillRect(x - w / 2, y + 5, w * u.fuel, 2);
-      }
-      if (u.rank) {
-        for (let i = 0; i < u.rank; i++) {
-          ctx.fillStyle = "#201a0d";
-          ctx.fillRect(x - w / 2 + i * 5 - 1, y - 6, 5, 5);
-          ctx.fillStyle = "#ffd574";
-          ctx.fillRect(x - w / 2 + i * 5, y - 5, 3, 3);
-        }
-      }
     }
+    drawHealth(
+      ctx,
+      layoutHealth(units, {
+        project,
+        altitude: airHeight,
+        zoom,
+        width: W,
+        height: H,
+        hover,
+        focus: inspected,
+        dots: !!waterways && zoom >= 155,
+        selected: selection.length,
+        clock: t,
+        history: healthHistory,
+        reserved,
+      }),
+      colors,
+      allied,
+    );
     if (locatedSite) {
       const { building: u, until } = locatedSite;
       const left = until - t;
@@ -4279,6 +4298,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     waves(t);
     fog.update(units, t);
     for (let u of units) {
+      checkRadio(u);
       poseAircraft(u);
       if (u.smokeUntil > t && u.g.visible && inView(u.pos) && !(u.mistAt > t)) {
         fx.puff(above(u.pos), 1.62, 0xbfc1b5);

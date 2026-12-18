@@ -1,3 +1,4 @@
+import { metalFinish } from "./surfaces.js";
 import { weatherFinish } from "./surface-detail.js";
 import * as T from "three";
 import { flag } from "./faction-menu.js";
@@ -57,7 +58,8 @@ const cloth = nations.map((nation, f) => {
     tex.needsUpdate = true;
   };
   if (url) image.src = url;
-  return new T.MeshBasicMaterial({
+  return new T.MeshLambertMaterial({
+    color: 0xe2dfdb,
     map: tex,
     side: T.DoubleSide,
     toneMapped: false,
@@ -80,6 +82,7 @@ for (let i = 0; i < pos.count; i++) {
   pos.setY(i, pos.getY(i) - 0.065 * t);
   pos.setZ(i, 0.065 * Math.sin(8 * t) * t);
 }
+fabric.computeVertexNormals();
 const badge = new T.PlaneGeometry(1, 0.667);
 function hoist(g, k, f) {
   if (k === 20) return;
@@ -220,7 +223,9 @@ function painted(mat, f, category) {
     diffuseColor.rgb=mix(diffuseColor.rgb,dye*clamp(.4+lum*2.65,.48,1.31),coverage*strength);
     // Protect highlights, deepen recesses and restore colour under the cool sky.
     float luma=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-    vec3 vivid=mix(vec3(luma),diffuseColor.rgb,scheme.x<.5?1.42:1.275);
+    float marker=smoothstep(.16,.5,max(vColor.r,max(vColor.g,vColor.b))-min(vColor.r,min(vColor.g,vColor.b)));
+    vec3 vivid=mix(vec3(luma),diffuseColor.rgb,mix(1.1,scheme.x<.5?.62:.74,marker));
+    vivid*=1.-marker*(scheme.x<.5?.28:.14);
     diffuseColor.rgb=clamp(vivid*(.91+.33*smoothstep(.02,.35,luma)),.006,1.);
     if(scheme.x>.5){
       float accent=smoothstep(.28,.7,max(vColor.r,max(vColor.g,vColor.b)))*(1.-neutral);
@@ -232,11 +237,12 @@ function painted(mat, f, category) {
           "#include <opaque_fragment>",
           `
         float yLit=dot(outgoingLight,vec3(.2126,.7152,.0722));
-        outgoingLight=max(vec3(0.),mix(vec3(yLit),outgoingLight,1.098));
+        outgoingLight=max(vec3(0.),mix(vec3(yLit),outgoingLight,1.025));
         #include <opaque_fragment>
       `,
         );
     weatherFinish(s);
+    metalFinish(s);
   };
   cache.set(key, m);
   return m;

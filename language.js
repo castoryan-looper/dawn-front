@@ -1,7 +1,5 @@
 import labels from "./locales/labels.json" with { type: "json" };
 import traditional from "./locales/traditional.json" with { type: "json" };
-import { radios } from "./radio.js";
-import { nations } from "./nations.js";
 
 // Values in labels.json follow the five locales after the two Chinese options.
 // Translation is a single pass: a Japanese label can itself contain Han characters.
@@ -49,21 +47,14 @@ export function translate(text) {
   cache.set(text, out);
   return out;
 }
-export function voiceCaption(v) {
-  return current >= 2 && v[3] ? v[3] : v[1];
-}
-
 // Keep the simulation, saved maps, LAN protocol and form values in their
 // original language. Translate only rendered strings. Retain the source of
 // each live text node for lossless switching, even inside a running battle.
-export function setupLanguage(el, audio) {
+export function setupLanguage(el) {
   const saved = new WeakMap(),
     props = ["aria-label", "title", "placeholder", "alt"];
   const skip = 'script,style,svg,canvas,textarea,[translate="no"]';
   const selects = [el("hubLanguage"), el("language")];
-  const preview = el("voiceSide");
-  preview.translate = false;
-  for (const [f, r] of radios.entries()) preview.add(new Option("", String(f)));
   function write(node, attr) {
     const value = attr ? node.getAttribute(attr) : node.data;
     if (!value) return;
@@ -123,8 +114,6 @@ export function setupLanguage(el, audio) {
       s.value = lang;
       s.setAttribute("aria-label", translate("界面语言"));
     }
-    for (const [f, r] of radios.entries())
-      preview.options[f].text = translate(nations[f].name) + " · " + r.label;
     watch.disconnect();
     walk(document.body);
     observe();
@@ -142,19 +131,4 @@ export function setupLanguage(el, audio) {
     initial = localStorage.getItem(storage);
   } catch {}
   setLanguage(initial, false);
-  let own = -1;
-  const sync = () => {
-    preview.selectedIndex =
-      own >= 0 ? own : Math.max(0, el("side").selectedIndex);
-  };
-  for (const id of ["hubSettings", "openSettings"])
-    el(id).addEventListener("click", sync);
-  el("previewVoice").onclick = () =>
-    audio().acknowledge([{ k: 33 }], "move", preview.selectedIndex);
-  return {
-    setSide(side) {
-      own = side;
-      sync();
-    },
-  };
 }

@@ -61,7 +61,67 @@
       "Action stations",
       "Diving",
       "Surfacing",
-      "Sonar active"
+      "Sonar active",
+      "Taking fire!",
+      "We need help, now!",
+      "Move, move!",
+      "Return fire!"
+    ],
+    "distress": [
+      [
+        "Taking fire, get down!",
+        "We're pinned down!",
+        "Move, move!",
+        "Cover me, fire!"
+      ],
+      [
+        "We're hit!",
+        "They punched through!",
+        "Driver, get us out!",
+        "Gunner, hit them!"
+      ],
+      [
+        "They've spotted us!",
+        "Need backup, now!",
+        "Break contact!",
+        "Engaging!"
+      ],
+      [
+        "I've got one on my tail!",
+        "I'm hit, cover me!",
+        "Breaking away!",
+        "Locked on, firing!"
+      ],
+      [
+        "We've taken a hit!",
+        "Damage control, now!",
+        "All ahead full!",
+        "All guns, fire!"
+      ],
+      [
+        "Our team's under fire!",
+        "Send help, now!",
+        "Keep moving!",
+        "We need covering fire!"
+      ],
+      [
+        "Taking fire up here!",
+        "Losing control!",
+        "Breaking off!",
+        "Target acquired!"
+      ],
+      [
+        "Incoming!",
+        "We need cover!",
+        "This way, hurry!",
+        "Keep them down!"
+      ],
+      [
+        "They're hitting our position!",
+        "We're getting overrun!",
+        "Relocate, now!",
+        "Fire at will!"
+      ]
     ]
   },
   "ru": {
@@ -126,7 +186,11 @@
       "К бою",
       "Погружаемся",
       "Всплываем",
-      "Сонар включён"
+      "Сонар включён",
+      "Нас обстреливают!",
+      "Срочно нужна помощь!",
+      "Быстро, вперёд!",
+      "Ответный огонь!"
     ]
   },
   "ko": {
@@ -191,7 +255,11 @@
       "전투 준비",
       "잠항합니다",
       "부상합니다",
-      "소나 작동"
+      "소나 작동",
+      "공격받고 있다!",
+      "지원이 필요하다!",
+      "빨리 이동해!",
+      "대응 사격!"
     ]
   },
   "sw": {
@@ -256,7 +324,11 @@
       "Tayari kwa vita",
       "Tunazama",
       "Tunapanda",
-      "Sonari inafanya kazi"
+      "Sonari inafanya kazi",
+      "Tunashambuliwa!",
+      "Msaada haraka!",
+      "Haraka twende!",
+      "Rudisha moto!"
     ]
   },
   "fr": {
@@ -321,7 +393,11 @@
       "Aux postes de combat",
       "En plongée",
       "On remonte",
-      "Sonar actif"
+      "Sonar actif",
+      "On nous tire dessus !",
+      "Renforts, vite !",
+      "Vite, on bouge !",
+      "Ripostez !"
     ]
   },
   "hi": {
@@ -386,7 +462,11 @@
       "लड़ाई के लिए तैयार",
       "गोता लगा रहे हैं",
       "ऊपर आ रहे हैं",
-      "सोनार चालू"
+      "सोनार चालू",
+      "हम पर हमला है!",
+      "जल्दी मदद भेजो!",
+      "जल्दी चलो!",
+      "जवाबी हमला!"
     ]
   },
   "es": {
@@ -451,7 +531,11 @@
       "Puestos de combate",
       "Inmersión",
       "A superficie",
-      "Sonar activo"
+      "Sonar activo",
+      "¡Nos disparan!",
+      "¡Necesitamos ayuda ya!",
+      "¡Vamos, vamos!",
+      "¡Respondan al fuego!"
     ]
   },
   "de": {
@@ -516,7 +600,11 @@
       "Gefechtsstationen",
       "Wir tauchen",
       "Auftauchen",
-      "Sonar aktiv"
+      "Sonar aktiv",
+      "Wir stehen unter Feuer!",
+      "Brauchen sofort Hilfe!",
+      "Los, los!",
+      "Feuer erwidern!"
     ]
   },
   "he": {
@@ -581,8 +669,81 @@
       "לָעֲמָדוֹת",
       "צוֹלְלִים",
       "עוֹלִים",
-      "סוֹנָר פָּעִיל"
-    ]
+      "סוֹנָר פָּעִיל",
+      "יורים עלינו!",
+      "צריכים עזרה עכשיו!",
+      "קדימה מהר!",
+      "תחזירו אש!"
+    ],
+    "reading": {
+      "units": [
+        "Meshuryan",
+        "Rahfan siyur",
+        "Tsevet tikun",
+        "Rahfan tkifa",
+        "Tank kaved",
+        "Totchanim",
+        "Rehev siyur",
+        "Hel raglayim",
+        "Hovesh",
+        "Handasa",
+        "Sirat siyur",
+        "Frigata",
+        "Masok hiluts",
+        "Metos tovala",
+        "Goreret",
+        "Masait mahtsavim",
+        "Tsofim",
+        "Kabaim",
+        "Kesher",
+        "Basis nayad",
+        "Tank maaraha",
+        "Metos krav",
+        "Metos yerut",
+        "Oniyat krav",
+        "Noset metosim",
+        "Hagana avirit",
+        "Totah neged metosim",
+        "Lohem meofef",
+        "Kohot meyuhadim",
+        "Komando",
+        "Masok krav",
+        "Metos tidluk",
+        "Makam aviri",
+        "Maftsits",
+        "Mashhetet",
+        "Tsolelet",
+        "Masok yami"
+      ],
+      "lines": [
+        "Muhan",
+        "Shomea",
+        "Mamtin lifkuda",
+        "Mitkadem",
+        "Badereh",
+        "Kivun ushar",
+        "Tokef",
+        "Matara zuhata",
+        "Esh",
+        "Atsor",
+        "Shomrim al ha emda",
+        "Oyev zuha",
+        "Ha basis tahat hatkafa",
+        "Yehida muhana",
+        "Ha pikud mehubar",
+        "Nitsahon",
+        "Tvusa",
+        "Mafil",
+        "La amadot",
+        "Tsolelim",
+        "Olim",
+        "Sonar pail",
+        "Yorim aleinu!",
+        "Tsrihim ezra ahshav!",
+        "Kadima maher!",
+        "Tahziru esh!"
+      ]
+    }
   },
   "fa": {
     "units": [
@@ -646,8 +807,81 @@
       "آماده نبرد",
       "به زیر آب می رویم",
       "به سطح می آییم",
-      "سونار فعال شد"
-    ]
+      "سونار فعال شد",
+      "زیر آتشیم!",
+      "فوری کمک می‌خواهیم!",
+      "سریع حرکت کن!",
+      "آتش متقابل!"
+    ],
+    "reading": {
+      "units": [
+        "Hodroye zerehi",
+        "Pahpade shenasayi",
+        "Goruhe tamir",
+        "Pahpade razmi",
+        "Tanke sangin",
+        "Tuphane",
+        "Hodroye gasht",
+        "Piyade nezam",
+        "Emdadgar",
+        "Mohandesan",
+        "Gayege gasht",
+        "Navche",
+        "Balgarde nejat",
+        "Havapeymaye tarabari",
+        "Yadak kesh",
+        "Kamiyone madan",
+        "Goruhe ekteshaf",
+        "Atash neshan",
+        "Mohaberat",
+        "Paygahe sayyar",
+        "Tanke asli",
+        "Jangande",
+        "Rahgir",
+        "Razm nav",
+        "Nave havapeymabar",
+        "Padafande havayi",
+        "Tupe zedde havayi",
+        "Sarbaze parande",
+        "Niruye vije",
+        "Takavar",
+        "Balgarde razmi",
+        "Suht resan",
+        "Radare havayi",
+        "Bomb afkan",
+        "Navshekan",
+        "Zir daryayi",
+        "Balgarde daryayi"
+      ],
+      "lines": [
+        "Amade",
+        "Befarmayid",
+        "Montazere dastur",
+        "Harekat mikonim",
+        "Dar rah hastim",
+        "Masir tayid shod",
+        "Hamle mikonim",
+        "Hadaf peyda shod",
+        "Atash",
+        "Ist",
+        "Hefze mogheiyat",
+        "Doshman dide shod",
+        "Paygah zire hamleast",
+        "Yegan amade ast",
+        "Farmandehi amade ast",
+        "Piruzi",
+        "Shekast",
+        "Faal shod",
+        "Amadeye nabard",
+        "Be zire ab miravim",
+        "Be sat h miayim",
+        "Sonar faal shod",
+        "Zire atashim!",
+        "Fori komak mihahim!",
+        "Sari harekat kon!",
+        "Atashe moteghabel!"
+      ]
+    }
   },
   "ar": {
     "units": [
@@ -711,7 +945,11 @@
       "لِلْقِتال",
       "نَغوص",
       "نَصْعَد",
-      "السُّونارُ يَعْمَل"
+      "السُّونارُ يَعْمَل",
+      "نَحْنُ تَحْتَ النِّيران!",
+      "نَحْتاجُ الدَّعْمَ حَالًا!",
+      "تَحَرَّكْ بِسُرْعَة!",
+      "رُدُّوا النِّيرَان!"
     ]
   },
   "pt": {
@@ -776,7 +1014,11 @@
       "Postos de combate",
       "Vamos mergulhar",
       "Subindo",
-      "Sonar ativo"
+      "Sonar ativo",
+      "Estamos sob fogo!",
+      "Precisamos de ajuda agora!",
+      "Vamos, rápido!",
+      "Fogo de resposta!"
     ]
   },
   "ja": {
@@ -841,7 +1083,11 @@
       "せんとうはいち",
       "せんこうかいし",
       "ふじょうかいし",
-      "そなーさどう"
+      "そなーさどう",
+      "こうげきをうけている！",
+      "しきゅうおうえんを！",
+      "いそげ！",
+      "はんげきしろ！"
     ]
   },
   "tr": {
@@ -906,7 +1152,11 @@
       "Savaş düzeni",
       "Dalıyoruz",
       "Yüzeye çıkıyoruz",
-      "Sonar açık"
+      "Sonar açık",
+      "Ateş altındayız!",
+      "Acil destek!",
+      "Çabuk, ilerle!",
+      "Karşılık ver!"
     ]
   },
   "ur": {
@@ -971,8 +1221,81 @@
       "لڑائی کے لیے تیار",
       "غوطہ لگا رہے ہیں",
       "اوپر آ رہے ہیں",
-      "سونار جاری"
-    ]
+      "سونار جاری",
+      "ہم پر حملہ ہے!",
+      "فوری مدد چاہیے!",
+      "جلدی چلو!",
+      "جوابی فائر!"
+    ],
+    "reading": {
+      "units": [
+        "बख़्तरबंद गाड़ी",
+        "जासूस तय्यारा",
+        "मरम्मत का दस्ता",
+        "जंगी ड्रोन",
+        "भारी टैंक",
+        "तोपख़ाना",
+        "गश्ती गाड़ी",
+        "प्यादा फ़ौज",
+        "तिब्बी इमदाद",
+        "इंजीनियर",
+        "गश्ती कश्ती",
+        "फ़्रिगेट",
+        "इमदादी हेलीकॉप्टर",
+        "माल बरदार तय्यारा",
+        "खींचने वाली कश्ती",
+        "मादनी ट्रक",
+        "तलाश का दस्ता",
+        "आग बुझाने वाला दस्ता",
+        "मुवासलात",
+        "मुतहर्रिक अड्डा",
+        "जंगी टैंक",
+        "लड़ाका तय्यारा",
+        "रोकने वाला तय्यारा",
+        "जंगी जहाज़",
+        "तय्यारा बरदार जहाज़",
+        "फ़िज़ाई दिफ़ा",
+        "तय्यारा शिकन तोप",
+        "फ़िज़ाई सिपाही",
+        "ख़ास दस्ता",
+        "कमांडो",
+        "जंगी हेलीकॉप्टर",
+        "ईंधन का तय्यारा",
+        "फ़िज़ाई रेडार",
+        "बमबार",
+        "तबाहकुन जहाज़",
+        "आबदोज़",
+        "बह्री हेलीकॉप्टर"
+      ],
+      "lines": [
+        "तय्यार",
+        "हुक्म दें",
+        "हुक्म का इंतज़ार है",
+        "आगे बढ़ रहे हैं",
+        "रास्ते में हैं",
+        "रास्ता तय है",
+        "हमला शुरू",
+        "निशाना सामने है",
+        "फ़ायर",
+        "रुक जाएँ",
+        "मोर्चा संभालो",
+        "दुश्मन नज़र आया",
+        "अड्डे पर हमला हुआ है",
+        "दस्ता तय्यार है",
+        "मरकज़ तय्यार है",
+        "फ़तह",
+        "शिकस्त",
+        "अमल शुरू",
+        "लड़ाई के लिए तय्यार",
+        "ग़ोता लगा रहे हैं",
+        "ऊपर आ रहे हैं",
+        "सोनार जारी",
+        "हम पर हमला है!",
+        "फ़ौरी मदद चाहिए!",
+        "जल्दी चलो!",
+        "जवाबी फ़ायर!"
+      ]
+    }
   },
   "af": {
     "units": [
@@ -1036,7 +1359,289 @@
       "Gevegstasies",
       "Ons duik",
       "Kom op",
-      "Sonar aan"
+      "Sonar aan",
+      "Ons is onder vuur!",
+      "Ons het hulp nodig!",
+      "Gou, beweeg!",
+      "Skiet terug!"
+    ]
+  },
+  "zh": {
+    "takes": {
+      "0": [
+        "装甲车组，听得见。",
+        "车组跟上，走。",
+        "给步兵掩护！"
+      ],
+      "1": [
+        "鹰眼在线，画面清楚。",
+        "收到，飞过去。",
+        "发现目标，已标记！"
+      ],
+      "2": [
+        "抢修组，准备好了。",
+        "维修车出发！",
+        "抢修组跟上！"
+      ],
+      "4": [
+        "航线待定。",
+        "航向确认。",
+        "飞向目标！"
+      ],
+      "5": [
+        "重型车组待命。",
+        "挂挡，前进！",
+        "穿甲弹，放！"
+      ],
+      "6": [
+        "火力组，收到。",
+        "收炮，转移。",
+        "各炮注意，齐射！"
+      ],
+      "7": [
+        "侦察小队，收到！",
+        "巡逻队，走！",
+        "绕到侧面去！"
+      ],
+      "14": [
+        "这里是一班，请讲。",
+        "弟兄们，跟上。",
+        "接敌！开火！"
+      ],
+      "15": [
+        "医疗组在这儿。",
+        "马上就到。",
+        "撑住！我来帮你！"
+      ],
+      "16": [
+        "工程小组，准备就绪。",
+        "工程队，走！",
+        "工具准备好！"
+      ],
+      "23": [
+        "巡逻艇，听到。",
+        "起锚，出发。",
+        "前甲板，开火！"
+      ],
+      "24": [
+        "护卫舰就位。",
+        "航向确认。",
+        "战斗警报！"
+      ],
+      "25": [
+        "救援机待命。",
+        "救援机收到。",
+        "我们去接人！"
+      ],
+      "26": [
+        "空运组报到。",
+        "运输机转向。",
+        "飞越前线。"
+      ],
+      "27": [
+        "拖轮就位！",
+        "拖轮出港！",
+        "损管组上甲板！"
+      ],
+      "28": [
+        "矿车，收到。",
+        "好，这就过去。",
+        "先把车开出去！"
+      ],
+      "29": [
+        "勘探员就位。",
+        "勘探组出发！",
+        "让我来看看。"
+      ],
+      "30": [
+        "救援队到齐！",
+        "救援队，出动！",
+        "救人要紧！"
+      ],
+      "31": [
+        "电台畅通。",
+        "通信组收到！",
+        "信号已发出！"
+      ],
+      "32": [
+        "基地车就绪！",
+        "基地车开拔！",
+        "基地展开！"
+      ],
+      "33": [
+        "一号车，车组齐了。",
+        "驾驶员，往前开。",
+        "炮手！开火！"
+      ],
+      "34": [
+        "猎鹰，收到。",
+        "转向，跟我来。",
+        "目标锁定，发射！"
+      ],
+      "35": [
+        "长空一号，航线正常。",
+        "收到，开始爬升。",
+        "敌机！我咬住了！"
+      ],
+      "36": [
+        "主炮就绪，舰长。",
+        "轮机舱，前进。",
+        "全舰齐射！"
+      ],
+      "37": [
+        "甲板净空。",
+        "编队转向，保持航速。",
+        "舰载机，紧急起飞！"
+      ],
+      "38": [
+        "防空哨到位！",
+        "换个观察点。",
+        "空中目标！"
+      ],
+      "39": [
+        "防空车就位！",
+        "车组转场！",
+        "锁住他了！"
+      ],
+      "40": [
+        "飞行组就位。",
+        "点火，走！",
+        "从上面打！"
+      ],
+      "41": [
+        "特勤组，听着呢。",
+        "保持安静，跟上。",
+        "动手！"
+      ],
+      "42": [
+        "我到了，交给我。",
+        "跟上我的脚步。",
+        "掩护我！"
+      ],
+      "43": [
+        "旋翼正常。",
+        "贴地飞行。",
+        "火力压制！"
+      ],
+      "48": [
+        "加油机待命。",
+        "飞往加油空域。",
+        "收到，保持支援。"
+      ],
+      "49": [
+        "预警机待命。",
+        "前往预警空域。",
+        "收到，跟踪目标。"
+      ],
+      "50": [
+        "战略轰炸机就绪。",
+        "轰炸机转向。",
+        "进入轰炸航线。"
+      ],
+      "51": [
+        "驱逐舰，舰桥收到。",
+        "保持航向。",
+        "接敌！各就各位！"
+      ],
+      "52": [
+        "这里是潜艇，声音清晰。",
+        "收到，静默前进。",
+        "鱼雷准备，发射！"
+      ],
+      "53": [
+        "反潜机，收到。",
+        "正在飞往搜索区。",
+        "发现潜艇，投放鱼雷！"
+      ],
+      "54": [
+        "零五五，舰桥收到。",
+        "零五五，编队前进。",
+        "目标锁定，发射！"
+      ]
+    },
+    "lines": [
+      "就绪。",
+      "在听，请讲。",
+      "等待指令。",
+      "走。",
+      "收到，这就过去。",
+      "明白，出发。",
+      "接敌！",
+      "看见了，锁定！",
+      "集中火力！",
+      "就地防守！",
+      "守住这里。",
+      "发现敌军！",
+      "警报！基地遭到攻击！",
+      "增援到位。",
+      "这里是指挥部，通信正常。",
+      "行动成功，干得漂亮。",
+      "行动失败，全员撤离。",
+      "收到，正在执行。",
+      "准备战斗！",
+      "下潜，保持静默。",
+      "收到，准备上浮。",
+      "声呐开启，保持监听。",
+      "我们挨打了！",
+      "快！请求支援！",
+      "快，马上走！",
+      "还击，快！"
+    ],
+    "distress": [
+      [
+        "有埋伏！找掩护！",
+        "我们快顶不住了！",
+        "跟紧我，快！",
+        "掩护我，开火！"
+      ],
+      [
+        "车身中弹！",
+        "装甲被打穿了！",
+        "司机，快倒车！",
+        "炮手，马上还击！"
+      ],
+      [
+        "我们被盯上了！",
+        "情况危急，急需支援！",
+        "快，甩掉他们！",
+        "收到，反击！"
+      ],
+      [
+        "有人咬住我了！",
+        "飞机中弹，快来掩护！",
+        "拉起！拉起！",
+        "目标锁定，发射！"
+      ],
+      [
+        "舰体中弹！",
+        "我们快撑不住了！",
+        "全速转向！",
+        "各炮位，开火！"
+      ],
+      [
+        "我们遭到袭击！",
+        "快派人来救援！",
+        "别停，快走！",
+        "急需火力掩护！"
+      ],
+      [
+        "这里受到攻击！",
+        "我们失去控制了！",
+        "立即脱离！",
+        "发现目标，准备反击！"
+      ],
+      [
+        "有人开火！",
+        "我们需要掩护！",
+        "这边走，快！",
+        "快，压住他们！"
+      ],
+      [
+        "阵地中弹！",
+        "阵地快守不住了！",
+        "转移阵地，快！",
+        "开火，别停！"
+      ]
     ]
   }
 }

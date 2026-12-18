@@ -13,29 +13,77 @@ const kinds = [
   ...sections.fleet,
   ...sections.flight,
 ];
-assert.deepEqual(
-  kinds.filter((k) => availableTo(1, k)).sort((a, b) => a - b),
-  manifest.units,
-);
+const cast = require("./audio/cast.json");
+assert.deepEqual(cast.units, manifest.units);
+assert.deepEqual(cast.roles, manifest.roles);
+const routes = [];
 for (const [side, voice] of radios.entries()) {
   if (nations[side].code) assert.equal(voice.id, nations[side].code);
-  if (!side) continue;
-  const issued = new Set();
-  for (const k of manifest.units)
-    for (const action of ["select", "move", "attack"]) {
-      const call = radioTake(action, k, 0);
-      assert(call.cut >= 22 && voice.cuts[call.cut]);
-      issued.add(call.cut);
+  assert.equal(voice.tag, cast.sides[side].tag);
+  assert.equal(new Set(voice.actor).size, 10);
+  const units = kinds.filter((k) => availableTo(side, k)).sort((a, b) => a - b);
+  assert.deepEqual(units, manifest.units.slice(0, side ? 37 : 38));
+  assert.equal(voice.roleStart, manifest.network.length + 3 * units.length);
+  const seen = new Map();
+  const route = (action, k, turn, cut, dived = false) => {
+    const call = radioTake(action, k, turn, { k, dived }, side);
+    assert(call?.caption && voice.cuts[cut], voice.id + " " + k + " " + action);
+    assert.equal(call.cut, cut);
+    assert.equal(call.role, k < 0 ? 9 : cast.roles[cast.units.indexOf(k)]);
+    if (["hit", "critical", "returnFire", "evade", "base"].includes(action))
+      assert(call.urgent);
+    if (!seen.has(cut)) seen.set(cut, [action, k, cut, dived]);
+  };
+  ["contact", "base", "ready", "open", "victory", "defeat"].forEach((a, n) =>
+    route(a, -1, 0, n),
+  );
+  route("special", 52, 0, 6, true);
+  route("special", 52, 1, 7, false);
+  route("special", 53, 0, 8);
+  route("special", side ? 51 : 54, 0, 9);
+  const playback = [...seen.values()];
+  for (const [index, k] of units.entries()) {
+    const first =
+      voice.roleStart + cast.roles[index] * manifest.personal.length;
+    for (const [n, action] of ["select", "move", "attack"].entries()) {
+      const named = manifest.network.length + index * 3 + n;
+      route(action, k, 0, named);
+      route(action, k, 1, first + n * 2);
+      route(action, k, 2, first + n * 2 + 1);
+      if ([14, 33, 34, 52].includes(k))
+        playback.push(
+          [action, k, named],
+          [action, k, first + n * 2],
+          [action, k, first + n * 2 + 1],
+        );
     }
-  assert.equal(issued.size, 3 * manifest.units.length);
+    const actions = [
+      "guard",
+      "guard",
+      "contact",
+      "skill",
+      "special",
+      "hit",
+      "critical",
+      "evade",
+      "returnFire",
+    ];
+    for (const [j, a] of actions.entries()) {
+      if ((a === "skill" || a === "special") && (k >= 52 || (k === 51 && side)))
+        continue;
+      route(a, k, j === 1 ? 1 : 0, first + 6 + j);
+      if (k === 14) playback.push([a, k, first + 6 + j]);
+    }
+  }
+  assert.equal(seen.size, voice.cuts.length);
+  if (side) assert.equal(radioTake("attack", 54, 0, null, side), undefined);
+  routes.push(playback);
 }
 const encoded = Object.fromEntries(
-  radios
-    .slice(1)
-    .map(({ id }) => [
-      id,
-      fs.readFileSync("audio/net/" + id + ".ogg").toString("base64"),
-    ]),
+  radios.map(({ id }) => [
+    id,
+    fs.readFileSync("audio/net/" + id + ".ogg").toString("base64"),
+  ]),
 );
 const code = require("esbuild").buildSync({
   stdin: {
@@ -55,7 +103,7 @@ const code = require("esbuild").buildSync({
   try {
     const page = await browser.newPage({ offline: true });
     await page.addScriptTag({ content: code });
-    const report = await page.evaluate(async (units) => {
+    const report = await page.evaluate(async (checks) => {
       const ctx = new AudioContext({ sampleRate: 24000 });
       const audio = transceiver.createAudio(ctx);
       let played;
@@ -67,9 +115,9 @@ const code = require("esbuild").buildSync({
       let total = 0,
         minimum = Infinity,
         routed = 0;
-      for (let i = 1; i < transceiver.radios.length; i++) {
+      for (let i = 0; i < transceiver.radios.length; i++) {
         const voice = transceiver.radios[i],
-          buf = await audio.loadRadio(i);
+          buf = await audio.bindFaction(i);
         if (!buf) throw Error("decode " + voice.id);
         const data = buf.getChannelData(0);
         let end = 0;
@@ -97,48 +145,9 @@ const code = require("esbuild").buildSync({
             throw Error("energy " + voice.id + " " + offset);
           total++;
         }
-        const routes = units.flatMap((k, role) =>
-          ["select", "move", "attack"].map((action, step) => [
-            action,
-            k,
-            22 + role * 3 + step,
-          ]),
-        );
-        for (const [action, first] of [
-          ["select", 0],
-          ["move", 3],
-          ["attack", 6],
-        ]) {
-          routes.push(
-            [action, 0, first + 1],
-            [action, 0, first + 2],
-            [action, 0, first],
-          );
-        }
-        routes.push(
-          ["guard", 0, 9],
-          ["guard", 0, 10],
-          ["contact", -1, 11],
-          ["base", -1, 12],
-          ["ready", 33, 13],
-          ["open", -1, 14],
-          ["victory", -1, 15],
-          ["defeat", -1, 16],
-          ["skill", 14, 17],
-          ["special", 51, 18],
-          ["special", 52, 19],
-          ["special", 52, 20],
-          ["special", 53, 21],
-        );
-        if (new Set(routes.map((r) => r[2])).size !== voice.cuts.length)
-          throw Error("missing cuts");
-        for (const [a, k, cut] of routes) {
+        for (const [a, k, cut, dived] of checks[i]) {
           played = null;
-          const result = audio.acknowledge(
-            k < 0 ? [] : [{ k, dived: cut === 19 }],
-            a,
-            i,
-          );
+          const result = audio.acknowledge(k < 0 ? [] : [{ k, dived }], a);
           await Promise.resolve();
           if (
             !result ||
@@ -146,17 +155,38 @@ const code = require("esbuild").buildSync({
             played[1] !== voice.cuts[cut][0] ||
             played[2] !== voice.cuts[cut][1]
           )
-            throw Error(voice.id + " routing " + a + " " + k);
+            throw Error(
+              voice.id +
+                " routing " +
+                a +
+                " " +
+                k +
+                " cut " +
+                cut +
+                " got " +
+                played?.[1],
+            );
           routed++;
         }
       }
+      const squad = [{ k: 14 }, { k: 33 }];
+      if (
+        audio.acknowledge(squad, "move")[0] !== 14 ||
+        audio.acknowledge(squad, "move")[0] !== 33
+      )
+        throw Error("mixed crew");
+      audio.toggle();
+      played = null;
+      if (!audio.acknowledge(squad, "attack")[1]) throw Error("caption");
+      await Promise.resolve();
+      if (played) throw Error("mute");
       await ctx.close();
-      return { packs: transceiver.radios.length - 1, total, minimum, routed };
-    }, manifest.units);
-    assert.equal(report.total, 3059);
-    assert.equal(report.routed, 3059);
+      return { packs: transceiver.radios.length, total, minimum, routed };
+    }, routes);
+    assert.equal(report.total, 6147);
+    assert.equal(report.routed, routes.flat().length);
     console.log(
-      "All non-Mandarin packs decoded, playable, non-silent, routed",
+      "All cuts decoded, non-silent and addressable. Web Audio playback checks",
       report,
     );
   } finally {
