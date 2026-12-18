@@ -27,7 +27,7 @@ async function main() {
     ],
   });
   const errors = [];
-  async function peer(hash) {
+  async function peer(hash, lang = "zh-CN") {
     const p = await b.newPage({
       reducedMotion: "reduce",
       viewport: { width: 1100, height: 720 },
@@ -38,8 +38,12 @@ async function main() {
       errors.push(e.message);
     });
 
+    await p.addInitScript(
+      (code) => localStorage.setItem("dawn.language.v1", code),
+      lang,
+    );
     await p.goto(origin + hash);
-    await p.fill("#lanName", "Player");
+    await p.fill("#lanName", "中国基地" + lang);
     return p;
   }
   try {
@@ -52,9 +56,20 @@ async function main() {
 
     const all = [h];
     for (let i = 1; i < 4; i++) {
-      const p = await peer("#lan");
+      const code = ["zh-CN", "en", "zh-CN", "ru"][i];
+      const p = await peer("#lan", code);
+      assert.equal(await p.evaluate(() => document.documentElement.lang), code);
+      await p.waitForSelector("#lanList button:enabled bdi");
+      assert.equal(
+        await p.textContent("#lanList button:enabled bdi"),
+        "中国基地zh-CN",
+      );
       await p.click("#lanList button:enabled");
       await p.waitForSelector("#lanRows>.mine");
+      assert.equal(await p.textContent("#lanTitle bdi"), "中国基地zh-CN");
+      assert(
+        (await p.textContent("#lanRows>.mine")).includes("中国基地" + code),
+      );
       all.push(p);
     }
     for (const p of all.slice(1)) await p.click("#lanReady");

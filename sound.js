@@ -1,3 +1,4 @@
+import { radioLibrary, radioTake, radios } from "./radio.js";
 import { battleSounds, cueGap } from "./battle-sounds.js";
 import { soundtrack } from "./music.js";
 import replies from "./audio/replies.json";
@@ -5,7 +6,7 @@ import speech from "./audio/command.json";
 import offsets from "./audio/offsets.json";
 import { calls, strikes, assist, hitSounds, foleyBank } from "./voices.js";
 // Effects are mixed locally. The samples are embedded by build.cjs.
-const { music, ...library } = __AUDIO__;
+const { music, radios: encoded, ...library } = __AUDIO__;
 // Share mechanical sounds. Each advanced crew has its own voice lines.
 const crew = {
   44: 5,
@@ -50,6 +51,7 @@ export function createAudio(audio = new AudioContext()) {
   const musicDuck = audio.createGain();
   musicDuck.connect(master);
   const score = soundtrack(audio, musicDuck, music);
+  const loadRadio = radioLibrary(audio, encoded);
   let volume = 0.67;
   const bank = {};
   foleyBank(audio, bank);
@@ -172,11 +174,23 @@ export function createAudio(audio = new AudioContext()) {
         0.014,
       );
     },
-    acknowledge(group, action = "move") {
+    loadRadio,
+    acknowledge(group, action = "move", side = 0) {
+      const pack = radios[side],
+        localized = !!pack?.cuts;
       const kinds = [...new Set(group.map((u) => u.k))].filter(
-        (k) => speech[action]?.[k] || (action === "move" && replies[k]),
+        (k) =>
+          speech[action]?.[k] ||
+          (action === "move" && replies[k]) ||
+          ((localized || action === "special") && speech.select[k]),
       );
-      const global = speech[action]?.all;
+      const global =
+        speech[action]?.all ||
+        (!localized &&
+        action === "special" &&
+        !group.some((u) => speech.special[u.k])
+          ? speech.skill.all
+          : null);
       if (!kinds.length && !global) return;
       kinds.sort((a, b) => a - b);
       const kind = global
@@ -185,15 +199,36 @@ export function createAudio(audio = new AudioContext()) {
           ? kinds[0]
           : kinds[turn++ % kinds.length];
       const clips = global || speech[action]?.[kind],
-        key = action + "-" + (global ? "all" : kind);
-      const index = ((previousLine.get(key) ?? -1) + 1) % (clips?.length ?? 3);
-      previousLine.set(key, index);
-      const [text, offset, seconds] = clips
-        ? clips[index]
-        : [replies[kind][2 + index], ...offsets[kind][index]];
-      const rate = clips ? 1 : Math.min(1.08, replies[kind][1] * 1.045);
+        key = side + "-" + action + "-" + (global ? "all" : kind);
+      const turnIndex = (previousLine.get(key) ?? -1) + 1;
+      const depth = group.find((u) => u.k === 52)?.dived;
+      const index =
+        action === "special" && kind === 52 && typeof depth === "boolean"
+          ? depth
+            ? 0
+            : 1
+          : turnIndex % (clips?.length ?? 3);
+      previousLine.set(key, turnIndex);
+      const take = radioTake(
+        action,
+        kind,
+        turnIndex,
+        group.find((u) => u.k === kind),
+      );
+      if (localized && !take) return;
+      const [text, offset, seconds] = localized
+        ? [take.caption, ...pack.cuts[take.cut]]
+        : clips
+          ? clips[index]
+          : [replies[kind][2 + index], ...offsets[kind][index]];
+      const rate =
+        localized || clips ? 1 : Math.min(1.08, replies[kind][1] * 1.045);
       const serial = ++request,
-        ready = clips ? commandReady : speechReady;
+        ready = localized
+          ? loadRadio(side)
+          : clips
+            ? commandReady
+            : speechReady;
       if (!muted && ready)
         ready.then((clip) => {
           if (!clip || muted || serial !== request) return;
@@ -232,7 +267,7 @@ export function createAudio(audio = new AudioContext()) {
             if (transmission?.source === source) transmission = null;
           };
         });
-      return [kind, text, seconds / rate];
+      return [kind, text, seconds / rate, take?.caption];
     },
     call(k, action) {
       const [start, end, pitch] = calls[crew[k] ?? k] || ["radio", "click", 1];

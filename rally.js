@@ -1,3 +1,4 @@
+import { translate } from "./language.js";
 import { building, air, naval } from "./rules.js";
 
 export function rallyOrders({
@@ -195,6 +196,7 @@ export function rallyOrders({
       ctx.ellipse(a, c, 7, 4, 0, 0, Math.PI * 2);
       ctx.stroke();
       if (text) {
+        text = translate(text);
         ctx.font = "bold 12px Microsoft YaHei";
         ctx.textAlign = "center";
         const w = ctx.measureText(text).width + 20;

@@ -1,3 +1,4 @@
+import { translate } from "../language.js";
 import { paintSurvey } from "./survey.js";
 
 export function landmarkNote(map) {
@@ -61,6 +62,7 @@ export function theaterAtlas(el, maps, select) {
     ]) {
       const button = document.createElement("button");
       button.textContent = label;
+      button.dataset.kind = label;
       button.onclick = () => {
         kind = label;
         filter();
@@ -93,7 +95,7 @@ export function theaterAtlas(el, maps, select) {
   function filter() {
     const needle = search.value.trim().toLowerCase();
     for (const btn of filters.children)
-      btn.setAttribute("aria-pressed", btn.textContent === kind);
+      btn.setAttribute("aria-pressed", btn.dataset.kind === kind);
     visible = entries.filter(({ map, btn, index }) => {
       const haystack = [
         map.id,
@@ -105,7 +107,8 @@ export function theaterAtlas(el, maps, select) {
       ].join(" ");
       btn.hidden =
         (kind !== any && map.theater.kind !== kind) ||
-        !haystack.toLowerCase().includes(needle);
+        (!haystack.toLowerCase().includes(needle) &&
+          !translate(haystack).toLowerCase().includes(needle));
       btn.setAttribute("aria-current", index === el("region").selectedIndex);
       return !btn.hidden;
     });

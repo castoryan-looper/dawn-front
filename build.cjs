@@ -6,6 +6,14 @@ const code = require("esbuild").buildSync({
   define: {
     __MAPS__: require("./maps/read.cjs"),
     __AUDIO__: JSON.stringify({
+      radios: Object.fromEntries(
+        require("./audio/voices.json")
+          .factions.slice(1)
+          .map(({ id }) => [
+            id,
+            fs.readFileSync("audio/net/" + id + ".ogg").toString("base64"),
+          ]),
+      ),
       music: Object.fromEntries(
         ["overture", "march", "surge"].map((name) => [
           name,

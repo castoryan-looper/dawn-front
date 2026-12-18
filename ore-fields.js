@@ -1,3 +1,4 @@
+import { translate } from "./language.js";
 import { derrick } from "./derrick.js";
 import * as T from "three";
 
@@ -320,17 +321,25 @@ export function oreFields({
   return fields;
 }
 export function drawOreLabel(ctx, n, x, y, t) {
-  const status = n.growth
-    ? "+" + n.growth + "/秒"
-    : !n.rig.userData.enabled
-      ? "再生关闭"
-      : n.nextGrowth > t
-        ? Math.ceil(n.nextGrowth - t) + "秒后再生"
-        : "";
-  const w = status ? 168 : 104;
+  const status = translate(
+    n.growth
+      ? "+" + n.growth + "/秒"
+      : !n.rig.userData.enabled
+        ? "再生关闭"
+        : n.nextGrowth > t
+          ? Math.ceil(n.nextGrowth - t) + "秒后再生"
+          : "",
+  );
+  ctx.save();
+  ctx.font = "bold 12px Microsoft YaHei";
+  const resource = "◆ " + translate(n.resource);
+  const part = Math.max(104, Math.ceil(ctx.measureText(resource).width) + 58);
+  const extra = status
+    ? Math.max(64, Math.ceil(ctx.measureText(status).width) + 12)
+    : 0;
+  const w = part + extra;
   const left = Math.round(x - w / 2),
     top = Math.round(y) - 16;
-  ctx.save();
   ctx.fillStyle = "#171813e8";
   ctx.beginPath();
   ctx.roundRect(left, top, w, 24, 4);
@@ -346,21 +355,21 @@ export function drawOreLabel(ctx, n, x, y, t) {
   );
   ctx.font = "bold 12px Microsoft YaHei";
   ctx.textAlign = "left";
-  ctx.fillText("◆ " + n.resource, left + 6, top + 15);
+  ctx.fillText(resource, left + 6, top + 15);
   ctx.textAlign = "right";
   ctx.fillStyle = n.boost > t ? "#b1efaf" : "#f0f6fa";
   ctx.fillText(
     Math.floor(n.stock + 1e-6) + (n.boost > t ? "↑" : ""),
-    left + 97,
+    left + part - 7,
     top + 15,
   );
   if (status) {
     ctx.fillStyle = "#536170";
-    ctx.fillRect(left + 103, top + 5, 1, 11);
+    ctx.fillRect(left + part - 1, top + 5, 1, 11);
     ctx.fillStyle = n.growth ? "#93f0b1" : "#c1cbd1";
     ctx.font = "11px Microsoft YaHei";
     ctx.textAlign = "center";
-    ctx.fillText(status, left + 135, top + 15);
+    ctx.fillText(status, left + part + extra / 2, top + 15);
   }
   ctx.restore();
 }

@@ -75,7 +75,8 @@ export function controls(el, audio, applyVideo) {
     };
     if (field.type === "range")
       field.onchange = () => {
-        if (id === "radio") audio.acknowledge([{ k: 0 }]);
+        if (id === "radio")
+          audio.acknowledge([{ k: 0 }], "move", el("voiceSide").selectedIndex);
         else if (id !== "music") audio.ui(740);
       };
   }

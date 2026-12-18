@@ -111,6 +111,11 @@ async function run() {
               extra++;
             }
           }
+        for (const dived of [false, true, false, true]) {
+          const line = sound.acknowledge([{ k: 52, dived }], "special", 0);
+          check(line[1].includes(dived ? "下潜" : "上浮"), "submarine voice");
+        }
+        heard.length = 0;
         const mixed = [{ k: 0 }, { k: 14 }, { k: 0 }, { k: 1 }];
         const turns = new Set();
         for (let i = 0; i < 3; i++)

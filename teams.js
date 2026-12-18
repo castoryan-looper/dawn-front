@@ -59,8 +59,13 @@ export function setupRoster(
         "　" +
         teamLabel(players[i].group) +
         "　" +
-        factions[players[i].side].name +
-        (players[i].human ? " · " + players[i].name : "");
+        factions[players[i].side].name;
+      if (players[i].human) {
+        const nick = document.createElement("bdi");
+        nick.translate = false;
+        nick.textContent = players[i].name;
+        item.append(" · ", nick);
+      }
       item.prepend(flag(players[i].side));
       const state = document.createElement("small");
       state.textContent = !alive

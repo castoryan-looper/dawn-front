@@ -9,6 +9,7 @@
   <body>
     <div id="menu" inert>
       <section id="mainHub" aria-label="主菜单">
+        <label class="hubLocale"><svg width="19" height="19" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.4" ry="10"/><path d="M2 12h20M5 5.5q7 4 14 0M5 18.5q7-4 14 0"/></svg><select id="hubLanguage" aria-label="界面语言" translate="no"></select></label>
         <div class="hubTitle">
           <h1>破晓战线</h1>
           <div class="wordmark">DAWN FRONT</div>
@@ -29,7 +30,7 @@
           <button id="hubMusic" aria-pressed="false" aria-label="背景音乐" title="破晓前夜">播放音乐</button>
         </footer>
       </section>
-      <small class="release">V 0.19.0</small>
+      <small class="release">V 0.20.0</small>
       <main hidden id="skirmishLobby">
         <div id="brand">
           <h1>破晓战线</h1>
@@ -716,6 +717,9 @@
         ><button class="close" aria-label="关闭"></button>
       </div>
       <section>
+        <label>界面语言<select id="language" translate="no"></select></label>
+        <div class="radioSamples"><label for="voiceSide">阵营语音</label>
+        <select id="voiceSide"></select><button id="previewVoice" title="仅试听，实战语音跟随出战阵营">试听</button></div>
         <h3>音效</h3>
         <label
           >主音量<input type="range" id="master" min="0" max="100" /><output

@@ -12,6 +12,12 @@ export function lanRoom($, maps, factions, launch, getAudio) {
   const list = $("lanList"),
     name = $("lanName"),
     refresh = $("lanRefresh");
+  function nickname(value) {
+    const node = document.createElement("bdi");
+    node.translate = false;
+    node.textContent = value;
+    return node;
+  }
   const status = (text) => ($("lanStatus").textContent = text);
   const alias = "dawn.commander";
   try {
@@ -82,10 +88,9 @@ export function lanRoom($, maps, factions, launch, getAudio) {
           return node;
         };
         const leader = document.createElement("div");
-        leader.append(
-          make("strong", title),
-          make("small", map?.name || "未知战场"),
-        );
+        const heading = make("strong", "");
+        heading.append(nickname(room.owner), " 的房间");
+        leader.append(heading, make("small", map?.name || "未知战场"));
         const count = document.createElement("div");
         count.className = "lanCount";
         count.append(
@@ -198,7 +203,7 @@ export function lanRoom($, maps, factions, launch, getAudio) {
       self = m.people.find((p) => p.id === m.me);
     const capacity = maps[m.map].spawns.length,
       empty = capacity - m.people.length - m.bots.length;
-    $("lanTitle").textContent = m.people[0].name + " 的房间";
+    $("lanTitle").replaceChildren(nickname(m.people[0].name), " 的房间");
     $("lanNumber").textContent = capacity - empty + " / " + capacity + " 席";
     $("lanLeave").textContent = host ? "解散房间" : "退出房间";
     $("lanAdvert").textContent = empty
@@ -228,9 +233,8 @@ export function lanRoom($, maps, factions, launch, getAudio) {
           team = document.createElement("select"),
           label = document.createElement(bot ? "select" : "small");
         row.classList.toggle("mine", mine);
-        name.textContent = bot
-          ? "电脑 " + (i - m.people.length + 1)
-          : (mine ? "我 · " : "") + p.name;
+        if (bot) name.textContent = "电脑 " + (i - m.people.length + 1);
+        else name.append(mine ? "我 · " : "", nickname(p.name));
         side.ariaLabel = name.textContent + " 阵营";
         team.ariaLabel = name.textContent + " 队伍";
         factions.forEach((f, n) => side.add(new Option(f.name, n)));

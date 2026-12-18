@@ -1,3 +1,4 @@
+import { translate } from "./language.js";
 import { building, radius } from "./rules.js";
 
 // Local +Z is the visible portal. The three waypoints and the model share this axis.
@@ -73,15 +74,17 @@ export function drawLane(ctx, site, project, placing = false, valid = true) {
   const at = (d, x = 0) => project(lane(site, d, x), 0.15);
   const [x, y] = at(approach + 1.47);
   const waiting = (site.trucks?.length || 0) - (current ? 1 : 0);
-  const label = placing
-    ? "卸货口   R 转向"
-    : active
-      ? "卸货  " + Math.floor(current.dump * 100) + "%"
-      : waiting > 0
-        ? "排队  " + waiting + " 辆"
-        : current
-          ? current.state
-          : "卸货口";
+  const label = translate(
+    placing
+      ? "卸货口   R 转向"
+      : active
+        ? "卸货  " + Math.floor(current.dump * 100) + "%"
+        : waiting > 0
+          ? "排队  " + waiting + " 辆"
+          : current
+            ? current.state
+            : "卸货口",
+  );
   ctx.save();
   ctx.strokeStyle = tint;
   ctx.lineWidth = 1.75;

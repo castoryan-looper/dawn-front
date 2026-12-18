@@ -1,3 +1,4 @@
+import { translate } from "./language.js";
 import { hulls, sonarRange } from "./maritime.js";
 
 // These cues run after fog culling. Never draw an undetected vessel.
@@ -47,11 +48,13 @@ export function drawContact(ctx, u, t, project, zoom, friend) {
   ctx.lineTo(...point(sail * u.size, r * 1.3));
   ctx.stroke();
   if (zoom < 115 && (u.ring.visible || !friend || exposed)) {
-    const label = exposed
-      ? "暴露 " + Math.ceil(u.revealedUntil - t) + "s"
-      : friend
-        ? "潜航"
-        : "敌潜";
+    const label = translate(
+      exposed
+        ? "暴露 " + Math.ceil(u.revealedUntil - t) + "s"
+        : friend
+          ? "潜航"
+          : "敌潜",
+    );
     ctx.font = "bold 12px sans-serif";
     ctx.textAlign = "center";
     const w = ctx.measureText(label).width + 12;

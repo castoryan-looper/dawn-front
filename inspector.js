@@ -1,3 +1,4 @@
+import { translate } from "./language.js";
 import { sonarRange, isDestroyer } from "./maritime.js";
 import { missiles } from "./equipment.js";
 import { reload } from "./tactics.js";
@@ -43,7 +44,7 @@ const icon = (k) =>
     19: "radar",
   })[k] || "factory";
 function set(el, text) {
-  if (el.textContent !== String(text)) el.textContent = text;
+  if (el.textContent !== translate(String(text))) el.textContent = text;
 }
 function child(parent, tag, cls = "", text = "") {
   const node = document.createElement(tag);

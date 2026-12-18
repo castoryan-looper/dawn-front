@@ -104,6 +104,7 @@ import { navigatorFor } from "./navigation.js";
 import { designation, role, label } from "./roster.js";
 import { gallery } from "./gallery.js";
 import { briefing, showSignal } from "./interface.js";
+import { setupLanguage, voiceCaption, translate } from "./language.js";
 import { controls, commandDeck, arrival } from "./command.js";
 import { doctrine, factor } from "./doctrine.js";
 import { makeModels } from "./models.js";
@@ -144,6 +145,7 @@ function getAudio() {
   engine.resume();
   return engine;
 }
+const language = setupLanguage(el, getAudio);
 settings = controls(
   el,
   {
@@ -241,6 +243,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   }
   const above = (p) => p.clone().setY(elev(p.x, p.z));
   const px = field ? 3.2 : 16;
+  language.setSide(players[0].side);
+  sound.loadRadio(players[0].side);
   const sides = players.map((p) => p.side),
     starts = players.map((p) => config.spawns[p.start]),
     worldStarts = lan
@@ -1631,12 +1635,15 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       (rank === priority && now - lastVoice < 360)
     )
       return;
-    const voice = sound.acknowledge(group, action);
+    const voice = sound.acknowledge(group, action, sides[0]);
     if (!voice) return;
     priority = rank;
     lastVoice = now;
     $("reply").textContent =
-      "◖ " + (voice[0] < 0 ? "指挥部" : unitName(voice[0])) + "　" + voice[1];
+      "◖ " +
+      (voice[0] < 0 ? "指挥部" : unitName(voice[0])) +
+      "　" +
+      voiceCaption(voice);
     replyUntil = now + Math.max(1160, voice[2] * 1000 + 180);
   }
   const schedule = [
@@ -3513,7 +3520,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           ctx.lineTo(...project(end));
           ctx.stroke();
         }
-      } else ctx.fillText("侦察 " + Math.ceil(scan.until - t) + "s", x, y);
+      } else
+        ctx.fillText(
+          translate("侦察") + " " + Math.ceil(scan.until - t) + "s",
+          x,
+          y,
+        );
       ctx.restore();
       mc.strokeStyle = "#99ffee";
       mc.beginPath();
@@ -3694,9 +3706,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           ctx.font = "bold 12px sans-serif";
           ctx.textAlign = "center";
           ctx.fillText(
-            "受油 " + Math.round(client.fuel * 100) + "%",
+            translate("受油") + " " + Math.round(client.fuel * 100) + "%",
             lx,
             ly - 32,
+            62,
           );
         }
         ctx.restore();
@@ -3769,7 +3782,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         ctx.strokeStyle = "#ffe78c";
         ctx.stroke();
         ctx.font = "bold 13px 'Microsoft YaHei', sans-serif";
-        const name = unitName(u.k),
+        const name = translate(unitName(u.k)),
           width = ctx.measureText(name).width + 20;
         ctx.fillStyle = "#0d1919eb";
         ctx.fillRect(x - width / 2, y - 22, width, 23);
@@ -4037,7 +4050,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       ctx.fillStyle = "#151611ee";
       ctx.fillRect(x - 38, y - 15, 76, 22);
       ctx.fillStyle = color;
-      ctx.fillText("基地车 D", x, y);
+      ctx.fillText(translate("基地车 D"), x, y, 71);
       ctx.strokeStyle = color;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();

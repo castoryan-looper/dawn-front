@@ -74,3 +74,14 @@ Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Cropped, rotated where appropriate and resampled from the map product's
 GeoTIFF overviews onto 289 by 177 grids. Classes are interpreted for scenery
 and gameplay. Waterways, spawn clearings and seasonal effects are game edits.
+
+
+Faction radio and interface text (0.20)
+Non-Mandarin faction speech was rendered from the project's scripts with
+eSpeak NG via espeakng-loader 0.2.4, processed locally and encoded as
+Ogg Opus via FFmpeg. The game embeds the resulting audio and does not
+include the synthesis engine. Mandarin uses the existing Windows speech
+workflow. The character conversion table in locales/traditional.json
+was prepared using OpenCC (opencc-python-reimplemented 0.1.7).
+https://github.com/espeak-ng/espeak-ng
+https://github.com/BYVoid/OpenCC

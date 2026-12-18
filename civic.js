@@ -1,3 +1,4 @@
+import { translate } from "./language.js";
 import * as T from "three";
 import { banner } from "./livery.js";
 import { human } from "./rules.js";
@@ -219,20 +220,23 @@ export function publicSites({
         active = seen && a.captor >= 0;
       const detail =
         zoom < 119 && (active || Math.hypot(mouse[0] - x, mouse[1] - y) < 80);
-      const badge =
+      const badge = translate(
         zoom < 140 || a.landmark
           ? a.icon + " " + a.name + (a.last === 0 ? " · 我方" : "")
-          : a.icon;
+          : a.icon,
+      );
       ctx.save();
       ctx.font = "bold 12px Microsoft YaHei";
       ctx.textAlign = "center";
-      const note = active
-        ? "接管中 " + Math.ceil(5 - a.progress) + " 秒"
-        : a.last === 0 && a.type === "airfield"
-          ? "左键设空降点 · " + Math.ceil(a.next - now) + "s"
-          : a.last < 0
-            ? "工程兵驻留 5 秒 · " + a.text
-            : a.text;
+      const note = translate(
+        active
+          ? "接管中 " + Math.ceil(5 - a.progress) + " 秒"
+          : a.last === 0 && a.type === "airfield"
+            ? "左键设空降点 · " + Math.ceil(a.next - now) + "s"
+            : a.last < 0
+              ? "工程兵驻留 5 秒 · " + a.text
+              : a.text,
+      );
       const w =
         Math.max(
           ctx.measureText(badge).width,

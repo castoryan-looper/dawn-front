@@ -1,3 +1,4 @@
+import { translate } from "./language.js";
 import { detects } from "./equipment.js";
 import * as T from "three";
 import { human, compatible } from "./rules.js";
@@ -406,7 +407,7 @@ export function garrisons({
         continue;
       const [x, y] = project(h.pos, h.roof + 1.22);
       if (x < 0 || x > innerWidth - 205 || y < 3 || y > innerHeight) continue;
-      const text =
+      const text = translate(
         h.health <= 0
           ? "民房修缮中"
           : h.s < 0
@@ -415,7 +416,8 @@ export function garrisons({
               "  " +
               h.people.length +
               "/" +
-              h.slots;
+              h.slots,
+      );
       ctx.save();
       ctx.font = "bold 12px Microsoft YaHei";
       ctx.textAlign = "center";
