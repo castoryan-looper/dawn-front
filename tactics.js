@@ -1,9 +1,11 @@
+import { navalSkills } from "./maritime.js";
 import { extra } from "./equipment.js";
 import { human, naval, air, building } from "./rules.js";
 
 // Durations and cooldowns are in simulation seconds. Area buffs refresh,
 // never stack, so selecting an entire formation cannot multiply a bonus.
 export const tactics = {
+  ...navalSkills,
   2: ["抢修模式", 28, "7 秒内维修间隔缩短 35%。"],
   4: ["俯冲攻击", 27, "6 秒内对地伤害提高 35%。"],
   25: ["紧急救援", 29, "7 秒内治疗间隔缩短 35%。"],
@@ -51,6 +53,14 @@ export function activate(u, now, units, allied, tip) {
     if (!u.s) tip("飞机起飞后才能使用飞行技能");
     return false;
   }
+  if (u.k === 53) {
+    u.goal = u.anchor = u.path = u.target = u.task = null;
+    u.stationary = true;
+  }
+  if (u.k === 52) {
+    u.dived = !u.dived;
+    return true;
+  }
   const apply = (r, test, action) => {
     let affected = false;
     for (const v of units)
@@ -85,6 +95,8 @@ export function activate(u, now, units, allied, tip) {
     39: 7,
     23: 9,
     51: 10,
+    53: 12,
+    54: 12,
     24: 7,
     36: 8,
     1: 8,
@@ -144,6 +156,9 @@ export function activate(u, now, units, allied, tip) {
 }
 export function automatic(u, now) {
   if (u.parked || u.rtb || u.ready > now) return false;
+  if (u.k === 52) return !u.dived;
+  if (u.k === 53)
+    return !u.goal && (!u.contact || u.contact.pos.distanceTo(u.pos) <= u.a[5]);
   if (u.k === 15 || u.k === 37) return u.h < u.a[3] * 0.8 || !!u.contact;
   if (u.k === 14)
     return u.contact && u.contact.pos.distanceTo(u.pos) <= u.a[5] && !u.goal;
@@ -167,6 +182,7 @@ export function reload(u, t) {
 export function combatEffect(u, v, t) {
   let power = 1;
   if (u.actionUntil > t) {
+    if (u.k === 54 && air(v.k)) power = 1.35;
     if (u.k === 51) {
       const id = u.fit?.id ?? "area";
       if (id === "area" && air(v.k)) power = 1.4;

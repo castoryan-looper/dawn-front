@@ -100,17 +100,24 @@ function hoist(g, k, f) {
 }
 function insignia(g, k, f) {
   g.updateMatrixWorld(true);
-  const top = air(k) || naval(k);
+  const top = (air(k) || naval(k)) && k !== 53 && k !== 54;
   const foot = human(k);
   const bounds = new T.Box3().setFromObject(g);
   const size = bounds.getSize(new T.Vector3());
   const center = bounds.getCenter(new T.Vector3());
   const ray = new T.Raycaster();
-  const width = foot
-    ? 0.13
-    : top
-      ? Math.min(0.55, size.x * 0.13)
-      : Math.min(0.46, size.z * 0.23);
+  const width =
+    k === 53
+      ? 0.196
+      : k === 54
+        ? 0.31
+        : k === 52
+          ? 0.305
+          : foot
+            ? 0.13
+            : top
+              ? Math.min(0.55, size.x * 0.13)
+              : Math.min(0.46, size.z * 0.23);
   const direction = top ? new T.Vector3(0, -1, 0) : new T.Vector3(0, 0, -1);
   const meshes = [];
   g.traverse((obj) => {
@@ -127,7 +134,11 @@ function insignia(g, k, f) {
       start.z += sign * size.z * (naval(k) ? 0.13 : 0.22);
     } else {
       start.z += sign * (size.z + 1);
+      if (k === 53) start.x = -0.24;
+      if (k === 54) start.x = -2.39;
       start.y = bounds.min.y + size.y * (foot ? 0.73 : k === 33 ? 0.43 : 0.57);
+      if (k === 53) start.y = 2.165;
+      if (k === 54) start.y = 1.176;
       direction.z = -sign;
     }
     ray.set(start, direction);

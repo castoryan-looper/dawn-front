@@ -32,6 +32,10 @@ function rig(u) {
   } else if (air(u.k)) {
     m.rotors = shell.children.filter((c) => c.name === "rotor");
     m.tail = find("tail");
+    if (u.k === 53) {
+      m.cable = find("sonarCable");
+      m.pod = find("transducer");
+    }
     m.jets = shell.children.filter((c) => c.name === "boost");
     m.props = shell.children.filter(
       (c) => c.name.startsWith("prop") || c.name === "noseProp",
@@ -39,7 +43,7 @@ function rig(u) {
   } else {
     m.wheels = shell.children.find((c) => c.geometry?.userData.wheelRadius);
     m.load = find("load");
-    if ([23, 24, 39, 51].includes(u.k)) m.scanner = find("scanner");
+    if ([23, 24, 39, 51, 54].includes(u.k)) m.scanner = find("scanner");
   }
   return m;
 }
@@ -154,6 +158,11 @@ export function motion(scene, elev, fx, zone) {
       shell.rotation.x = 0.048 * Math.sin(t * 2 + m.seed) + m.turn * 0.14;
       shell.rotation.z = 0.023 * Math.cos(t * 1.7 + m.seed) + 0.032 * m.speed;
       shell.position.y = 0.064 * Math.sin(t * 2.2 + m.seed);
+      if (k === 52) {
+        m.depth = damp(m.depth || 0, u.dived ? 1 : 0, 4.2, dt);
+        shell.position.y -= 1.52 * m.depth;
+        if (u.dived) return;
+      }
     } else {
       // Spring back to level after acceleration, braking or a sharp turn.
       const bump = Math.sin(m.distance * 7.2 + m.seed);
@@ -293,6 +302,15 @@ export function motion(scene, elev, fx, zone) {
         shell.position.y = 0.21;
       }
     } else if (air(k)) {
+      if (m.cable) {
+        const dipping =
+          u.actionUntil > t && !u.parked && !u.rtb && u.mount.position.y < 0.14;
+        m.drop = damp(m.drop || 0, dipping ? 1 : 0, 4.6, dt);
+        const len = m.drop * (m.cable.position.y + shell.position.y - 0.055);
+        m.cable.visible = m.pod.visible = len > 0.045 && !u.parked;
+        m.cable.scale.y = Math.max(len, 0.001);
+        m.pod.position.y = m.cable.position.y - len;
+      }
       if (u.parked) {
         shell.position.y = 0;
         shell.rotation.set(0, 0, 0);
@@ -315,7 +333,7 @@ export function motion(scene, elev, fx, zone) {
       for (const rotor of m.rotors)
         rotor.rotation.y +=
           dt *
-          (k === 43
+          (k === 43 || k === 53
             ? 26 * rotor.userData.direction
             : k === 25
               ? 23

@@ -1,5 +1,6 @@
 import { airHeight } from "./sorties.js";
 import { aftermath } from "./aftermath.js";
+import { torpedoShot } from "./maritime.js";
 import { ordnance, typeFor, flightTime } from "./ordnance.js";
 import { combatBonus } from "./veterancy.js";
 import { bodyType } from "./balance.js";
@@ -483,7 +484,7 @@ export function effects(scene, camera, audio, destroyed, terrain) {
     let start = muzzle || aim(u),
       finish = drop?.point || aim(target);
     if (u.k === 0 || u.k === 5) start.y = 1.15 * u.size + u.mount.position.y;
-    const type = typeFor(u.k);
+    const type = torpedoShot(u, target) ? "torpedo" : typeFor(u.k);
     if (u.k === 38 || u.k === 39) start.y = u.mount.position.y + 1.57 * u.size;
     if (u.k === 39 || u.k === 43) {
       u.pod = -(u.pod || 1);
@@ -551,6 +552,11 @@ export function effects(scene, camera, audio, destroyed, terrain) {
   }
   function discharge(f) {
     const { start, type, shooter: u, heavy, light } = f;
+    if (type === "torpedo") {
+      sound("torpedo", start, 0.92, u.k);
+      if (u.k !== 53) debris.spray(start, 0.36);
+      return;
+    }
     if (type === "bomb") {
       sound("whistle", start);
       return;
@@ -595,7 +601,8 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       if (t >= 1) {
         flights.splice(i, 1);
         function hit(v, damage) {
-          if (v.h <= 0 || damage <= 0) return;
+          if (v.h <= 0 || damage <= 0 || (v.dived && f.type !== "torpedo"))
+            return;
           v.h -= damage * combatBonus(f.shooter, v);
           if (v.h <= 0) {
             v.overkill = !!f.type || f.heavy;
@@ -607,6 +614,13 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         if (!f.visible && !f.target.g.visible) continue;
         p.x += rnd(0.35);
         p.z += rnd(0.35);
+        if (f.type === "torpedo") {
+          debris.spray(p, 1.44);
+          flash(p, 1.2);
+          sound("splash", p, 1.12);
+          sound("hull", p, 1);
+          continue;
+        }
         if (f.type) {
           const scale =
             f.type === "bomb"

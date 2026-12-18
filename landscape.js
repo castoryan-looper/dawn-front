@@ -258,7 +258,10 @@ export function neighbourhood() {
     const x = Math.floor(u.pos.x / 23),
       z = Math.floor(u.pos.z / 23),
       result = [];
-    const cells = u.k === 36 || u.k === 37 || u.k === 51 ? 2 : 1;
+    const cells =
+      u.k === 36 || u.k === 37 || u.k === 51 || u.k === 54 || u.k === 53
+        ? 2
+        : 1;
     for (let i = x - cells; i <= x + cells; i++)
       for (let j = z - cells; j <= z + cells; j++) {
         const bin = grid.get(id(i, j));

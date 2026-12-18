@@ -189,7 +189,7 @@ async function run() {
         "game modifiers",
       );
       check(
-        awareness.length === 52 && awareness.every((r) => r > 0),
+        awareness.length === 55 && awareness.every((r) => r > 0),
         "all have awareness",
       );
       const watch = spawn(14, 0, -101, -99),

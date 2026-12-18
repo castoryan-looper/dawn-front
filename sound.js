@@ -255,6 +255,11 @@ export function createAudio(audio = new AudioContext()) {
         0,
         action === "order" ? 0.048 : 0.081,
       );
+      if (action === "skill" && (k === 53 || k === 54)) {
+        play("chime", 0.21, 1.44, 0, 0.19);
+        play("chime", 0.09, 1.42, 0, 0.57);
+        return;
+      }
       if (action === "skill") play("chime", 0.15, 0.71 * r, 0, 0.14);
     },
     engine(level, motion) {
@@ -324,6 +329,7 @@ export function createAudio(audio = new AudioContext()) {
       const delay =
         cueGap[type] ??
         {
+          torpedo: 0.14,
           shot: 0.062,
           impact: 0.075,
           destroy: 0.11,
@@ -337,6 +343,12 @@ export function createAudio(audio = new AudioContext()) {
         cutoff = 8600 / (1 + 2 * distance * distance);
       const snd = (id, g, r, d = 0) =>
         play(id, g * volume, r * rate, pan, d, cutoff);
+      if (type === "torpedo") {
+        snd("deep", 0.41, 1.13);
+        snd("wash", 0.49, 1.55, 0.055);
+        snd("splash", 0.25, 1.53, 0.12);
+        return;
+      }
       if (type === "cry") {
         snd("cry" + Math.floor(Math.random() * 3), 0.67, 1);
         snd("gravel", 0.26, 0.66, 0.31);

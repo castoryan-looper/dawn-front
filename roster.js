@@ -1,3 +1,4 @@
+import { navalRole } from "./maritime.js";
 import { equipment } from "./equipment.js";
 import { nations, signature, advanced } from "./nations.js";
 import { sections, building } from "./rules.js";
@@ -158,6 +159,7 @@ export const catalog = [
 ];
 import { technology } from "./technology.js";
 export function role(f, k) {
+  if (k >= 52) return navalRole(k);
   if (k === 51) return "导弹驱逐舰";
   if (k === 49) return "空中预警机";
   if (k === 50) return "战略轰炸机";
@@ -377,7 +379,7 @@ export function designation(f, k) {
   const col = localColumn.indexOf(k);
   if (col >= 0) return localNames[f][col];
   const fit = equipment(f, k);
-  if (k === 51) return fit.title;
+  if (k >= 51) return fit?.title || navalRole(k);
   if (k === 36) return battleships[f] + "级";
   if (k === 4) return drones[f];
   if ([1, 32].includes(k)) return fit.name + "型" + role(f, k);

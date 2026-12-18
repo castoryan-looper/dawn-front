@@ -6,6 +6,7 @@ import {
   baseIncome,
   transitIncome,
 } from "./market.js";
+import { inSight } from "./equipment.js";
 import { awareness } from "./perception.js";
 // Reinforcing a garrison and authorising a sortie run on separate clocks.
 // A defeated sortie never draws the remaining army straight into its place.
@@ -85,6 +86,13 @@ function mobilize(
     const away = bot.phase === "advance";
     const cap = bot.difficulty === 2 ? 54 : 40;
     if (threat.strength >= cap && !threat.home) return;
+    if (threat.sub && !count(53)) choose(53, 51, 24);
+    if (count(18) && !count(23) && !threat.ship) choose(23);
+    if (count(18) && threat.ship) {
+      if (bot.side === 0 && count(47) && !count(54)) choose(54);
+      if (count(52) < 2) choose(52);
+      if (!count(53)) choose(53);
+    }
     if (threat.air && aa < 4) choose(39, 38);
     if (threat.heavy && vehicles < 6) choose(33, 5, 43);
     if (threat.fort && count(6) < 4) choose(6, 34);
@@ -98,7 +106,7 @@ function mobilize(
     if (threat.services && !count(16)) choose(16);
     if (!count(15) && count(14) > 2) choose(15);
     if (!aa) choose(38);
-    if (count(18) && !count(23)) choose(23);
+    if (count(18) && !count(23) && threat.ship) choose(23);
     if (!count(2) && vehicles > 2) choose(2);
     if (count(9) && (!vehicles || bot.funds > reserve + 1500)) {
       if (count(preferred) < 3 && bot.wave % 4 === 1) choose(preferred);
@@ -145,6 +153,8 @@ function mobilize(
   if (threat.air && defense < 4) candidates.push(39, 38);
   if (threat.heavy && count(33) + count(5) < 4) candidates.push(33, 5, 43);
   if (threat.fort && count(6) < 3) candidates.push(6, 34);
+  if (threat.sub && !count(53)) candidates.push(53, 51);
+  if (threat.ship && count(18) && !count(52)) candidates.push(52);
   if (threat.ship && count(24) < 2) candidates.push(24, 43);
   if ((threat.home || threat.services) && !count(16)) candidates.push(16);
   if (!count(15)) candidates.push(15);
@@ -263,10 +273,7 @@ export function commandAI({
         v.h > 0 &&
         !v.inside &&
         !allied(s, v.s) &&
-        mine.some(
-          (a) =>
-            a.pos.distanceToSquared(v.pos) <= (a.vision ?? awareness[a.k]) ** 2,
-        ),
+        mine.some((a) => inSight(a, v.pos, a.vision ?? awareness[a.k], v, t)),
     );
     bot.observed = bot.observed.filter((c) => c.until > t);
     for (const v of contacts)
@@ -298,6 +305,7 @@ export function commandAI({
       air: enemyAir,
       heavy: enemyHeavy,
       fort: bot.observed.some((c) => [11, 21, 22, 44, 45, 46].includes(c.k)),
+      sub: bot.observed.some((v) => v.k === 52),
       ship: bot.observed.some((c) => naval(c.k)),
       home: urgent,
       services: !mission && sites.length && t >= 38 && bot.trained >= 2,
@@ -469,7 +477,7 @@ export function commandAI({
           !u.defend &&
           u.h >= u.a[3] * 0.68 &&
           !naval(u.k) &&
-          ![16, 25, 26, 38, 39, 48].includes(u.k) &&
+          ![16, 25, 26, 38, 39, 48, 53].includes(u.k) &&
           u.a[6] > 0,
       );
       const strength = Math.min(

@@ -7,7 +7,7 @@ const src = fs
   .replace(
     "let last = performance.now()",
     `
- window.exercise={bases,opponents,units:()=>units,spawn,deploy,delivered,expand,orders:()=>end,
+ window.exercise={naval,bases,opponents,units:()=>units,spawn,deploy,delivered,expand,orders:()=>end,
  advance(n){for(let i=0;i<n*20&&!end;i++)tick(.05)},time:()=>t,
  finishHold(){t=239.91;tick(.1)}};
  let last = performance.now()`,
@@ -44,6 +44,8 @@ async function test() {
       if (id < 0) {
         await p.click("#skirmish");
         await p.selectOption("#region", "01-forest");
+        // This scenario expects a delayed first wave of at most six attackers.
+        await p.selectOption("#level", "0");
         await p.click("#go");
       } else {
         await p.click("#campaign");
@@ -73,7 +75,8 @@ async function test() {
           check(!bot.launches && bot.phase === "guard", "early rush");
           for (let i = 0; i < 60 && !bot.launches; i++) advance(1);
           const first = time(),
-            size = bot.column.length;
+            size = bot.column.filter((u) => !exercise.naval(u.k)).length;
+          check(bot.column.length - size <= 1, "at most one supporting ship");
           check(
             bot.launches === 1 && size >= 3 && size <= 6 && first >= 115,
             "first attack " +

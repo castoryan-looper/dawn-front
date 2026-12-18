@@ -1,4 +1,5 @@
-import { height, compatible } from "./rules.js";
+import { canEngage } from "./maritime.js";
+import { height } from "./rules.js";
 import { awareness } from "./perception.js";
 
 // One home slot follows a land-based aircraft for its lifetime, including
@@ -39,6 +40,7 @@ export const endurance = {
   48: 88,
   49: 82,
   50: 61,
+  53: 75,
 };
 export const aircraft = (k) => Object.hasOwn(endurance, k);
 export const airHeight = (u) =>
@@ -102,6 +104,7 @@ export function readAir(u, state) {
 export function recall(u) {
   if (!aircraft(u.k) || u.parked || u.rtb) return false;
   u.rtb = true;
+  if (u.k === 53) u.actionUntil = 0;
   u.feeding = 0;
   u.task = u.goal = u.contact = u.target = u.path = u.anchor = u.orbit = null;
   u.defend = u.returningHQ = false;
@@ -272,9 +275,9 @@ export function flightControl({
               v.h > 0 &&
               !v.inside &&
               !allied(v.s, u.s) &&
-              compatible(u.k, v.k) &&
+              canEngage(u, v) &&
               v.pos.distanceTo(u.pos) < Math.min(14, awareness[u.k]) &&
-              (u.s || v.g.visible),
+              (u.peerVision ? u.peerVision(v) : u.s || v.g.visible),
           )
         )
           return true;
@@ -302,7 +305,8 @@ export function flightControl({
         u.task ||
         u.k === 26 ||
         u.k === 48 ||
-        u.k === 49
+        u.k === 49 ||
+        u.k === 53
           ? 0
           : (u.idle || 0) + dt;
       if (u.stand && (u.idle >= 5 || u.fuel * duration <= reserve(u, d))) {
@@ -337,7 +341,9 @@ export function poseAircraft(u) {
   if (!u.flightFrame) return;
   const blend = u.landed || 0;
   const scale =
-    u.k >= 48 ? 1.36 - 1.168 * blend : 1 - blend * (u.k === 26 ? 0.78 : 0.7);
+    u.k >= 48 && u.k <= 50
+      ? 1.36 - 1.168 * blend
+      : 1 - blend * (u.k === 26 ? 0.78 : 0.7);
   u.ring.position.y = 0.09 + 0.26 * blend;
   u.ring.scale.setScalar(1 - 0.66 * blend);
   u.flightFrame.scale.setScalar(scale);

@@ -1,11 +1,19 @@
-import { building, compatible, air, naval } from "./rules.js";
+import {
+  submerged,
+  antiSubWeapon,
+  canEngage,
+  isDestroyer,
+  torpedoShot,
+  waterPath,
+} from "./maritime.js";
+import { building, air, naval } from "./rules.js";
 
 // Independent of the shared fog of war. A scout can reveal contacts without
 // pulling units from the other side of the map. Distances are in game cells.
 export const awareness = [
   11, 18, 9, 9, 15, 10, 16, 13, 9, 10, 13, 9, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4,
   8, 13, 15, 19, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 22, 27, 14, 18, 12,
-  14, 16, 17, 14, 14, 20, 16, 16, 30, 16, 22,
+  14, 16, 17, 14, 14, 20, 16, 16, 30, 16, 22, 18, 22, 24,
 ];
 export function decide(
   u,
@@ -18,40 +26,53 @@ export function decide(
   matchup,
 ) {
   const repair = u.a[6] < 0,
-    reach = u.a[5],
-    limit = Math.max(awareness[u.k], reach);
+    limit = Math.max(awareness[u.k], u.a[5]);
+  const reachFor = (v) => antiSubWeapon(u, v)?.range ?? u.a[5];
+  const clearShot = (v) =>
+    !torpedoShot(u, v) ||
+    u.k === 53 ||
+    waterPath(u.pos, v.pos, coast, waterways, v.k === 18);
   const margin = (v) => (v.k === 3 ? 2 : building(v.k) ? 1 : 0);
   const distance = (v) => u.pos.distanceTo(v.pos) - margin(v);
   const eligible = (v) =>
     v !== u &&
     !v.inside &&
     v.h > 0 &&
-    compatible(u.k, v.k) &&
+    canEngage(u, v) &&
     (repair
       ? allied(u.s, v.s) && v.h < v.a[3]
       : !allied(u.s, v.s) &&
         (u.peerVision ? u.peerVision(v) : u.s !== 0 || v.g.visible));
   if (u.target && !eligible(u.target)) u.target = null;
   const manual = u.goal && !u.advance;
+  if (manual && submerged(u) && !u.target) {
+    u.contact = null;
+    return { target: null, dest: u.goal };
+  }
   let target = null,
     chase = null,
     best = Infinity;
   if (u.target) {
-    if (distance(u.target) <= reach) target = u.target;
+    if (distance(u.target) <= reachFor(u.target) && clearShot(u.target))
+      target = u.target;
     else chase = u.target;
   } else {
     for (const v of nearby) {
       if (!eligible(v)) continue;
       const d = distance(v);
       if (d > limit) continue;
+      const reach = reachFor(v);
+      if (d <= reach && !clearShot(v)) continue;
       // Prefer efficient shots within range. Never extend the chase radius,
       // override an explicit order or send medics after a different patient.
       const priority =
         repair || d > reach
           ? 0
-          : (u.k === 35 || u.k === 51) && air(v.k)
-            ? limit
-            : Math.min(2.5, reach * 0.4) * Math.max(0, matchup(u.k, v.k) - 1);
+          : v.k === 52 && u.fit?.sonar
+            ? limit * 1.25
+            : (u.k === 35 || isDestroyer(u.k)) && air(v.k)
+              ? limit
+              : Math.min(2.5, reach * 0.4) * Math.max(0, matchup(u.k, v.k) - 1);
       const score = d - priority;
       if (score > best) continue;
       if (d <= reach) {

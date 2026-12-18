@@ -222,7 +222,7 @@ export function aftermath(
       sound("fall", root.position);
     } else if (naval(k)) {
       a.phase = "sink";
-      a.life = [36, 37, 51].includes(k) ? 6.15 : 4.16;
+      a.life = [36, 37, 51, 54].includes(k) ? 6.15 : 4.16;
       root.position.y = 0;
       a.next = 0.27;
       if (u.sortie)

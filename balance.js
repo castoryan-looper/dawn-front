@@ -19,6 +19,12 @@ export const modifiers = {
 };
 // Class exceptions used in both damage resolution and the equipment guide.
 export const matchups = {
+  52: [0, 0, 0, 0.65, 0, 1.3],
+  53: [0, 0, 0, 0, 0, 0.42],
+  54: [0.46, 0.67, 0.74, 0.69, 1.65, 1.44],
+  33: [0.4, 1.08, 1.66, 0.8, 0, 0.96],
+  5: [0.4, 1.08, 1.66, 0.89, 0, 0.96],
+  6: [0.66, 0.8, 0.7, 2.08, 0, 1.1],
   51: [0.42, 0.68, 0.72, 0.58, 1.48, 1.56],
   50: [0.8, 1.05, 0.85, 1.65, 0, 0],
   45: [1.38, 0.94, 0.27, 0.33, 1.41, 0.46],
@@ -46,6 +52,9 @@ export const damageType = {
   23: "海巡",
   24: "海巡",
   51: "海巡",
+  52: "海巡",
+  53: "海巡",
+  54: "海巡",
   33: "重击",
   34: "冲击",
   35: "追击",
@@ -74,6 +83,20 @@ export const bodyType = (k) =>
 // Small asymmetric bonuses, applied to the fictional game damage categories.
 export const traits = nations.map((f) => f.trait);
 export function multiplier(k, target, f = -1) {
+  if (k === 52 && naval(target))
+    return (
+      {
+        23: 0.56,
+        24: 0.78,
+        27: 0.87,
+        36: 1.79,
+        37: 1.86,
+        51: 1.03,
+        52: 0.86,
+        54: 1.13,
+      }[target] ?? 1
+    );
+  if (target === 52 && [24, 51, 53, 54].includes(k)) return k === 53 ? 1.29 : 1;
   const type = damageType[k];
   return type && compatible(k, target)
     ? (matchups[k] ?? modifiers[type])[bodyType(target)] *
@@ -136,6 +159,13 @@ export function skillFor(f, k) {
 }
 export function details(k, f) {
   const def = skillFor(f, k);
+  if (k === 52 || k === 53)
+    return (
+      def[0] +
+      "　Q　" +
+      def[2] +
+      (k === 52 ? "　克制航母与战列舰" : "　反潜威力 ×1.29，攻击水面舰船 ×0.42")
+    );
   const skill = def
     ? def[0] + "　" + (def[2].startsWith("Q ") ? "" : "Q　") + def[2]
     : "";

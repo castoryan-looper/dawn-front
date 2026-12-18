@@ -6,7 +6,14 @@ import { cardInfo, targetClasses, bodyType } from "./balance.js";
 import { flag } from "./faction-menu.js";
 import { units as specialists } from "./reinforcements.js";
 import { doctrine } from "./doctrine.js";
-import { building, air, human, height, requirements } from "./rules.js";
+import {
+  availableTo,
+  building,
+  air,
+  human,
+  height,
+  requirements,
+} from "./rules.js";
 import * as T from "three";
 import { designation, role, catalog } from "./roster.js";
 import { makeModels } from "./models.js";
@@ -74,27 +81,31 @@ export function gallery(teams) {
           ? 1.52
           : kind === 39
             ? 2.08
-            : kind >= 48 || kind === 36 || kind === 37
-              ? 4.75
-              : kind >= 33
-                ? 2.65
-                : kind === 8
-                  ? 3.974
-                  : kind === 3 || kind === 26 || kind === 18
-                    ? 4.84
-                    : kind === 20
-                      ? 1.69
-                      : building(kind)
-                        ? 3.15
-                        : kind === 24 || kind === 25
-                          ? 2.92
-                          : human(kind)
-                            ? 1.36
-                            : kind === 28
-                              ? 2.88
-                              : kind === 23 || kind === 27
-                                ? 2.24
-                                : 1.94) *
+            : kind === 53
+              ? 2.85
+              : kind === 52
+                ? 3.64
+                : kind >= 48 || kind === 36 || kind === 37
+                  ? 4.75
+                  : kind >= 33
+                    ? 2.65
+                    : kind === 8
+                      ? 3.974
+                      : kind === 3 || kind === 26 || kind === 18
+                        ? 4.84
+                        : kind === 20
+                          ? 1.69
+                          : building(kind)
+                            ? 3.15
+                            : kind === 24 || kind === 25
+                              ? 2.92
+                              : human(kind)
+                                ? 1.36
+                                : kind === 28
+                                  ? 2.88
+                                  : kind === 23 || kind === 27
+                                    ? 2.24
+                                    : 1.94) *
           Math.max(1, 1.36 / aspect)) /
         zoom;
     Object.assign(camera, {
@@ -118,6 +129,7 @@ export function gallery(teams) {
     render();
   }
   function show(k) {
+    if (!availableTo(switcher.selectedIndex, k)) k = 51;
     kind = k;
     if (mesh) scene.remove(mesh);
     let f = switcher.selectedIndex;
@@ -154,6 +166,7 @@ export function gallery(teams) {
     el("modelType").textContent =
       teams[f].name + "　 /　" + role(f, k) + "　·　" + paintName(f);
     Array.from(el("catalog").children).forEach((e, i) => {
+      e.hidden = !availableTo(f, catalog[i]);
       e.classList.toggle("active", catalog[i] === k);
       e.textContent =
         catalog[i] >= 33 ? designation(f, catalog[i]) : role(f, catalog[i]);

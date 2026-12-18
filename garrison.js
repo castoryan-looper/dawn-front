@@ -350,7 +350,12 @@ export function garrisons({
           best = Math.max(10, (kind === 14 ? 5 : u.a[5]) + 2.25);
         for (const v of foes) {
           const d = h.pos.distanceTo(v.pos);
-          if (d <= best && compatible(kind, v.k) && detects(h.post, v, t)) {
+          if (
+            d <= best &&
+            !v.dived &&
+            compatible(kind, v.k) &&
+            detects(h.post, v, t)
+          ) {
             best = d;
             target = v;
           }

@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const source = fs
   .readFileSync("game.js", "utf8")
+  .replace(/^/, 'import { compatible } from "./rules.js";\n')
   .replaceAll("requestAnimationFrame(frame);", "")
   .replace(
     "let last = performance.now()",

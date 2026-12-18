@@ -1,7 +1,7 @@
 import { serviceState, receiveService } from "./field-service.js";
 import { airState, readAir } from "./sorties.js";
 import { replayShot } from "./naval-wing.js";
-import { building, lineFor, duration } from "./rules.js";
+import { building, lineFor, duration, availableTo } from "./rules.js";
 import { trainTime, productionRate } from "./market.js";
 import { stats } from "./stats.js";
 import { setExperience } from "./veterancy.js";
@@ -16,7 +16,12 @@ export function commandPost(funds) {
   };
 }
 export function requestProduction(post, k, side, cancel, hero) {
-  if (!Number.isInteger(k) || !Object.hasOwn(lineFor, k)) return;
+  if (
+    !Number.isInteger(k) ||
+    !Object.hasOwn(lineFor, k) ||
+    !availableTo(side, k)
+  )
+    return;
   const line = lineFor[k],
     job = post.jobs[line],
     queue = post.queues[line],
@@ -127,6 +132,7 @@ export function networkMatch({
       u.aegisUntil || 0,
       u.fleetUntil || 0,
       u.revealedUntil || 0,
+      !!u.dived,
     ]);
     const alive = players.some((_, i) => allied(s, i) && remaining[i] > 0);
     const won = !players.some((_, i) => !allied(s, i) && remaining[i] > 0);
@@ -280,6 +286,7 @@ export function readUnit(u, row, V) {
   u.aegisUntil = row[27] || 0;
   u.fleetUntil = row[28] || 0;
   u.revealedUntil = row[29] || 0;
+  u.dived = !!row[30];
   u.pulse = pulse ?? undefined;
   u.to = V(x, z);
   if (building(u.k) || u.pos.distanceToSquared(u.to) > 144) u.pos.copy(u.to);

@@ -1,12 +1,19 @@
 import {
+  submerged,
+  antiSubWeapon,
+  torpedoShot,
+  isDestroyer,
+  canEngage,
+} from "./maritime.js";
+import { drawContact, drawSonar } from "./sonar.js";
+import {
   equipment,
   extra,
   weaponReach,
-  detects,
+  inSight,
   concealed,
 } from "./equipment.js";
 import { skillFor } from "./balance.js";
-import { missileVolley } from "./naval-wing.js";
 import { blast, bombRun } from "./bomb-run.js";
 import { selectionPanel } from "./inspector.js";
 import { canTrain, specializeVeteran, trainingChoices } from "./veterancy.js";
@@ -74,7 +81,7 @@ import {
   naval,
   human,
   building,
-  compatible,
+  availableTo,
   height,
   requirements,
   sections,
@@ -101,7 +108,14 @@ import { controls, commandDeck, arrival } from "./command.js";
 import { doctrine, factor } from "./doctrine.js";
 import { makeModels } from "./models.js";
 import { effects } from "./effects.js";
-import { scramble, updateWing, aimBatteries, salvo } from "./naval-wing.js";
+import {
+  scramble,
+  updateWing,
+  aimBatteries,
+  salvo,
+  launchTorpedoes,
+  missileVolley,
+} from "./naval-wing.js";
 import { assemble } from "./construction.js";
 import { createAudio } from "./sound.js";
 import * as T from "three";
@@ -788,9 +802,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     ring.scale.setScalar(
       human(k)
         ? 0.79
-        : k === 51
+        : k === 51 || k === 52
           ? 2.24
-          : k === 36 || k === 37
+          : k === 36 || k === 37 || k === 54
             ? 2.85
             : naval(k)
               ? 1.61
@@ -1104,6 +1118,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   studio.background = new T.Color(0x31332e);
   R.setSize(168, 104);
   for (let k = 0; k < stats.length; k++) {
+    if (!availableTo(sides[0], k)) continue;
     let u = spawn(k, 0, 0, 0);
     units.pop();
     u.g.scale.setScalar(1);
@@ -1113,25 +1128,29 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     cam.position.set(6, 6 + y, 8);
     cam.lookAt(0, y, 0);
     cam.zoom =
-      k === 36 || k === 37 || k === 51
-        ? 0.46
-        : human(k) || k === 40
-          ? 1.78
-          : k === 39
-            ? 1.11
-            : k >= 32
-              ? 0.85
-              : k === 3
-                ? 0.53
-                : [26, 18, 8, 9, 10, 17].includes(k)
-                  ? 0.61
-                  : building(k) || naval(k) || k === 25
-                    ? 0.81
-                    : human(k)
-                      ? 1.86
-                      : k === 5
-                        ? 1.28
-                        : 1.5;
+      k === 54
+        ? 0.37
+        : k === 53
+          ? 0.58
+          : k === 36 || k === 37 || k === 51 || k === 52
+            ? 0.46
+            : human(k) || k === 40
+              ? 1.78
+              : k === 39
+                ? 1.11
+                : k >= 32
+                  ? 0.85
+                  : k === 3
+                    ? 0.53
+                    : [26, 18, 8, 9, 10, 17].includes(k)
+                      ? 0.61
+                      : building(k) || naval(k) || k === 25
+                        ? 0.81
+                        : human(k)
+                          ? 1.86
+                          : k === 5
+                            ? 1.28
+                            : 1.5;
     cam.updateProjectionMatrix();
     R.render(studio, cam);
     thumbs[k] = R.domElement.toDataURL();
@@ -1147,6 +1166,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   const needText = (k) => missing(k).map(unitName).join("、");
 
   function order(k) {
+    if (!availableTo(sides[0], k)) return;
     if (duel || paused || end || spectator) return;
     if (missing(k).length) return tip("需要 " + needText(k));
     const line = lineFor[k],
@@ -1270,6 +1290,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       $(id).classList.toggle("active", id === tab);
     $("build").replaceChildren();
     for (let k of sections[type]) {
+      if (!availableTo(sides[0], k)) continue;
       let sites = building(k);
       let a = stats[k],
         b = document.createElement("button");
@@ -1402,6 +1423,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       length,
       dt *
         u.a[4] *
+        (submerged(u) ? 0.78 : 1) *
         (extra(u, t) === "m" ? 1.28 : 1) *
         land.motion(u, dir, length) *
         (u.fastUntil > t ? 1.35 : 1) *
@@ -1412,6 +1434,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   }
   // Both sides use the same facility gate and the same terrain checks.
   function produce(k, s) {
+    if (!availableTo(sides[s], k)) return false;
     if (k === 42 && units.some((u) => u.k === 42 && u.s === s && u.h > 0))
       return false;
     let site =
@@ -1429,6 +1452,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       site = slot.base;
       const plane = spawn(k, s, site.pos.x, site.pos.z);
       aviation.commission(plane, slot);
+      if (k === 53 && s && !humanSeat(s)) {
+        const dock = units.find((v) => v.s === s && v.k === 18 && v.h > 0);
+        if (dock) plane.goal = dock.pos.clone();
+      }
       if ((!s || humanSeat(s)) && site.manualRally) rally.send(site, plane);
       if ((k === 49 || k === 48) && s && !humanSeat(s) && destinations[s])
         plane.goal = site.pos.clone().lerp(destinations[s].pos, 0.48);
@@ -1703,7 +1730,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           !difficulty ||
           ![10, 18, 21, 22].includes(k) ||
           (k === 18 && waterways) ||
-          (bot.trained >= 4 && (k !== 18 || bot.funds > stats[k][2] + 1250))) &&
+          (bot.trained >= 4 &&
+            (k !== 18 ||
+              // Reserve a dock before the air force can absorb every delivery on a coast.
+              (rules.funds >= 6000 &&
+                shorePoint(base.pos.x, base.pos.z).distance <= 20) ||
+              bot.funds > stats[k][2] + 1250))) &&
         (k < 44 || (bot.trained >= 9 && bot.funds > stats[k][2] + 1850)) &&
         !(bot.retryBuild.get(k) > t) &&
         !units.some((u) => u.h > 0 && u.s === s && u.k === k) &&
@@ -1781,7 +1813,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   function weaponDamage(u, target) {
     return u.a[6] < 0
       ? u.a[6]
-      : u.a[6] *
+      : (antiSubWeapon(u, target)?.hit ?? u.a[6]) *
           multiplier(u.k, target.k, sides[u.s]) *
           factor(u, target, t) *
           (researched[u.s] ? benefit(teams[u.s], u.k) : 1) *
@@ -1859,7 +1891,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       if (aviation.step(u, dt, t)) continue;
       if (u.pendingTruck && t >= u.retryAt) supplyTruck(u);
       u.dust -= dt;
-      if (u.g.visible && !human(u.k) && u.h < u.a[3] * 0.38 && u.dust <= 0) {
+      if (
+        u.g.visible &&
+        !submerged(u) &&
+        !human(u.k) &&
+        u.h < u.a[3] * 0.38 &&
+        u.dust <= 0
+      ) {
         u.dust = 0.23;
         if (u.h < u.a[3] * 0.22 && (!u.lastBurn || t - u.lastBurn > 1.1)) {
           fx.burn(
@@ -1972,14 +2010,18 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         multiplier,
       );
       if (dest && !building(u.k) && !u.braced) move(u, dest, dt);
-      if ([34, 35, 40, 41, 42, 43, 38, 50].includes(u.k) && target && !dest) {
+      if (
+        [34, 35, 40, 41, 42, 43, 38, 50, 52, 53].includes(u.k) &&
+        target &&
+        !dest
+      ) {
         const delta =
           Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
           u.g.rotation.y;
         u.g.rotation.y +=
           Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 5);
       }
-      if ((u.k === 23 || u.k === 24 || u.k === 51) && target) {
+      if ((u.k === 23 || u.k === 24 || isDestroyer(u.k)) && target) {
         const gun = u.shell.getObjectByName("bowGun");
         const local = u.shell.worldToLocal(target.pos.clone());
         if (gun)
@@ -2013,11 +2055,16 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           lastContact = t + 40;
           speak([], "contact", 0);
         }
-        u.cd = u.a[7] * reload(u, t) + u.cd;
+        const asw = antiSubWeapon(u, target);
+        u.cd =
+          (asw?.cycle ?? u.a[7]) *
+            reload(u, t) *
+            (asw && u.k === 54 && u.actionUntil > t ? 0.75 : 1) +
+          u.cd;
 
         const damage = weaponDamage(u, target);
         if (!repair) {
-          u.revealedUntil = t + 2;
+          u.revealedUntil = t + (u.k === 52 ? 3 : 2);
           session?.shot(u, target);
         }
         if (u.k === 50) {
@@ -2037,9 +2084,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
             ),
           );
           if (--u.payload === 0) recall(u);
-        } else if (u.k === 37) scramble(u, target, damage, t);
+        } else if (torpedoShot(u, target))
+          launchTorpedoes(u, target, damage, fx);
+        else if (u.k === 37) scramble(u, target, damage, t);
         else if (u.k === 36) salvo(u, target, damage, fx);
-        else if (u.k === 51) missileVolley(u, target, damage, t, fx);
+        else if (isDestroyer(u.k)) missileVolley(u, target, damage, t, fx);
         else fx.launch(u, target, damage);
       }
     }
@@ -2103,7 +2152,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
             !v.inside &&
             !v.parked &&
             air(u.k) === air(v.k) &&
-            naval(u.k) === naval(v.k)
+            naval(u.k) === naval(v.k) &&
+            submerged(u) === submerged(v)
           ) {
             let d = dist(u, v);
             const gap = (radius(u.k) * u.size + radius(v.k) * v.size) * 0.94;
@@ -2261,7 +2311,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
                 ? 2.4
                 : human(u.k)
                   ? 0.39
-                  : u.k === 36 || u.k === 37 || u.k === 51
+                  : u.k === 36 || u.k === 37 || isDestroyer(u.k) || u.k === 52
                     ? 3.2
                     : naval(u.k)
                       ? 1.6
@@ -2299,11 +2349,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       .filter((u) => u.h > 0 && allied(s, u.s))
       .concat(scans(s));
     return (p, extra = 0, target) =>
-      eyes.some(
-        (u) =>
-          u.pos.distanceToSquared(p) <=
-            ((u.vision ?? sightRange(X, u.k)) + extra) ** 2 &&
-          (!target || detects(u, target, t)),
+      eyes.some((u) =>
+        inSight(u, p, (u.vision ?? sightRange(X, u.k)) + extra, target, t),
       );
   }
   function support(s, k, p, visible) {
@@ -2482,8 +2529,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       }
       u.anchor = null;
       u.stationary = false;
+      if (u.k === 53) u.actionUntil = 0;
       u.contact = null;
-      u.target = u.a[6] > 0 && enemy && compatible(u.k, enemy.k) ? enemy : null;
+      u.target = u.a[6] > 0 && enemy && canEngage(u, enemy) ? enemy : null;
       u.advance = attack;
       u.goal = u.target
         ? null
@@ -3091,7 +3139,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       return;
     }
     if (kind === "buy" || kind === "cancel") {
-      if (!Number.isInteger(k) || !Object.hasOwn(lineFor, k)) return;
+      if (
+        !Number.isInteger(k) ||
+        !Object.hasOwn(lineFor, k) ||
+        !availableTo(sides[s], k)
+      )
+        return;
       if (kind === "buy" && missing(k, s).length) return;
       if (
         kind === "buy" &&
@@ -3579,6 +3632,14 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     for (let u of units) {
       if (!u.g.visible) continue;
       if (waterways && zoom > 360) continue;
+      if (submerged(u)) drawContact(ctx, u, t, project, zoom, allied(0, u.s));
+      if (
+        u.fit?.sonar &&
+        allied(0, u.s) &&
+        ((u.ring.visible && selection.length === 1) ||
+          ((u.k === 53 || u.k === 54) && u.actionUntil > t))
+      )
+        drawSonar(ctx, u, t, project);
       if (u.k === 48 && !u.parked && !u.rtb && zoom < 155 && allied(0, u.s)) {
         ctx.save();
         if (u.ring.visible && !u.s) {
@@ -4180,13 +4241,15 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       for (let u of units)
         if (
           u.g.visible &&
+          !submerged(u) &&
           (t - u.lastMoved < 0.15 ||
-            ((u.k === 26 || u.k === 48 || u.k === 49) && !u.parked))
+            ((u.k === 26 || u.k === 48 || u.k === 49 || u.k === 53) &&
+              !u.parked))
         ) {
           const distance = Math.hypot(u.pos.x - cx, u.pos.z - cz);
           const loud = Math.max(0, 1 - distance / (zoom * 0.6));
           const id = air(u.k)
-            ? [1, 25, 43].includes(u.k)
+            ? [1, 25, 43, 53].includes(u.k)
               ? "rotor"
               : "whirr"
             : naval(u.k)

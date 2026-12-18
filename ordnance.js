@@ -3,10 +3,11 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 const axis = new T.Vector3(1, 0, 0);
 function round(type) {
-  const bomb = type === "bomb",
+  const torpedo = type === "torpedo",
+    bomb = type === "bomb",
     missile = type === "missile";
-  const r = bomb ? 0.123 : missile ? 0.072 : 0.085;
-  const length = bomb ? 0.62 : missile ? 0.87 : 0.39;
+  const r = torpedo ? 0.093 : bomb ? 0.123 : missile ? 0.072 : 0.085;
+  const length = torpedo ? 1.04 : bomb ? 0.62 : missile ? 0.87 : 0.39;
   const pieces = [];
   function part(geo, c, x = 0) {
     geo.translate(x, 0, 0);
@@ -24,17 +25,23 @@ function round(type) {
       x,
     );
   }
-  body(r, r, length, 0, bomb ? 0x445533 : missile ? 0xe0e5dd : 0xffc355);
+  body(
+    r,
+    r,
+    length,
+    0,
+    torpedo ? 0x37545c : bomb ? 0x445533 : missile ? 0xe0e5dd : 0xffc355,
+  );
   body(
     0.012,
     r,
     r * 2.25,
     length * 0.5 + r * 1.125,
-    missile ? 0xd64e22 : 0xa0a7a0,
+    torpedo ? 0xff8e32 : missile ? 0xd64e22 : 0xa0a7a0,
   );
   body(r * 1.05, r * 1.05, r * 0.67, length * 0.36, 0xffce34);
   body(r * 0.61, r, r * 1.1, -length * 0.5 - r * 0.55, 0x33393a);
-  if (bomb || missile)
+  if (torpedo || bomb || missile)
     for (const s of [0, Math.PI / 2]) {
       part(
         new T.BoxGeometry(0.19, r * 3.82, 0.031).rotateX(s),
@@ -51,6 +58,7 @@ function round(type) {
   return mergeGeometries(pieces);
 }
 const geometry = {
+  torpedo: round("torpedo"),
   bomb: round("bomb"),
   missile: round("missile"),
   shell: round("shell"),
@@ -62,10 +70,12 @@ const skin = new T.MeshStandardMaterial({
 });
 export function typeFor(k) {
   if (k === 37 || k === 50) return "bomb";
-  if ([6, 22, 24, 34, 35, 38, 43, 51].includes(k)) return "missile";
+  if ([6, 22, 24, 34, 35, 38, 43, 51, 54].includes(k)) return "missile";
   if ([23, 36, 46].includes(k)) return "shell";
 }
 export function flightTime(type, length, heavy) {
+  if (type === "torpedo")
+    return T.MathUtils.clamp(0.3 + length / 12, 0.4, 1.75);
   if (type === "bomb") return 0.57;
   if (type === "shell")
     return T.MathUtils.clamp(0.18 + length / 31, 0.25, 0.89);
@@ -94,15 +104,25 @@ export function ordnance(scene, add) {
     const mesh = batches[f.type],
       bomb = f.type === "bomb",
       missile = f.type === "missile";
-    const arc = bomb
-      ? Math.max(0.7, f.start.y - p.y)
-      : missile
-        ? Math.min(6.6, f.span * 0.41)
-        : Math.min(11.8, f.span * 0.61);
+    const torpedo = f.type === "torpedo";
+    const arc = torpedo
+      ? 0
+      : bomb
+        ? Math.max(0.7, f.start.y - p.y)
+        : missile
+          ? Math.min(6.6, f.span * 0.41)
+          : Math.min(11.8, f.span * 0.61);
     delta.subVectors(p, f.start);
     p.lerpVectors(f.start, p, t);
     p.y += arc * t * (1 - t);
     delta.y += arc * (1 - 2 * t);
+    if (torpedo) {
+      // Air-dropped torpedoes clear the coast in flight, then run flat.
+      const drop = f.start.y > 0.2;
+      const falling = drop && t < 0.72;
+      p.y = falling ? 0.11 + (f.start.y - 0.11) * (1 - (t / 0.72) ** 2) : 0.11;
+      delta.y = falling ? (-2 * (f.start.y - 0.11) * t) / 0.72 ** 2 : 0;
+    }
     if (t === 1 || !f.visible) return;
     delta.normalize();
     if (mesh.count < mesh.instanceMatrix.count) {
@@ -112,6 +132,40 @@ export function ordnance(scene, add) {
       pose.updateMatrix();
       mesh.setMatrixAt(mesh.count++, pose.matrix);
       mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (torpedo) {
+      if (p.y > 0.12) return;
+      jet.copy(p).addScaledVector(delta, -0.55);
+      if (!f.trail && f.start.y > 0.2)
+        for (let i = 0; i < 6; i++)
+          add(
+            0,
+            jet,
+            new T.Vector3(Math.cos(i), 1.35, Math.sin(i)),
+            0.38,
+            0.18,
+            0.37,
+            0.75,
+            0xb1f1ff,
+          );
+      const from = f.trail ?? jet;
+      const n = Math.min(
+        10,
+        Math.max(1, Math.ceil(from.distanceTo(jet) / 0.17)),
+      );
+      for (let i = 1; i <= n; i++)
+        add(
+          0,
+          from.clone().lerp(jet, i / n),
+          new T.Vector3(0, 0.06, 0),
+          0.56,
+          0.12,
+          0.34,
+          0.91,
+          0xa3f4ff,
+        );
+      f.trail = jet.clone();
+      return;
     }
     jet.copy(p).addScaledVector(delta, bomb ? -0.314 : missile ? -0.53 : -0.24);
     if (!bomb) {

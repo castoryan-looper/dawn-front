@@ -1,4 +1,4 @@
-import { detects } from "./equipment.js";
+import { inSight } from "./equipment.js";
 import { oceanMaterial } from "./ocean.js";
 import * as T from "three";
 import { warningRange, sightRange, scanRange } from "./recon.js";
@@ -54,15 +54,14 @@ export function sight(X, Z, allied, explored = false) {
     ctx.fillRect(x - r - 4, y - r - 4, 2 * r + 8, 2 * r + 8);
   }
   function visible(p, extra = 0, target, t) {
-    return eyes.some(
-      (u) =>
-        u.pos.distanceToSquared(p) <=
-          ((u.vision ?? radius(u.k)) + extra) ** 2 &&
-        (!target || detects(u, target, t)),
+    return eyes.some((u) =>
+      inSight(u, p, (u.vision ?? radius(u.k)) + extra, target, t),
     );
   }
   function update(units, t) {
-    for (const u of units) if (u.k === 49) u.vision = warningRange(X, u, t);
+    for (const u of units)
+      if (u.k === 49) u.vision = warningRange(X, u, t);
+      else if (u.k === 53) u.vision = u.parked || u.rtb ? 7 : radius(u.k);
     eyes = units.filter((u) => u.h > 0 && allied(0, u.s));
     for (let i = scans.length - 1; i >= 0; i--) {
       if (t >= scans[i].until) scans.splice(i, 1);

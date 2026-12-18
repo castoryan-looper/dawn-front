@@ -1,3 +1,10 @@
+import {
+  sonarText,
+  maritimeEquipment,
+  submerged,
+  underwaterContact,
+  isDestroyer,
+} from "./maritime.js";
 // Faction order follows nations.js. The columns describe game equipment,
 // including fictional and historical alternatives for absent ship classes.
 // Name, hull, speed, range, cells per volley, missile damage, reload, ability,
@@ -410,7 +417,7 @@ const hullTrim = [
   2,
 ];
 const profiles = outfitting.map((row, f) => {
-  const result = {};
+  const { result, escort } = maritimeEquipment(f);
   for (const [i, keys] of groups.entries())
     for (const [j, k] of keys.entries()) {
       let id = row[i][j];
@@ -442,10 +449,15 @@ const profiles = outfitting.map((row, f) => {
     shape,
     rake,
   ] = destroyers[f];
+  Object.assign(result[24], {
+    sonar: 11,
+    asw: { range: 9, hit: 65, cycle: 1.95 },
+  });
   result[51] = {
+    ...escort,
     nation: f,
     title,
-    hull,
+    hull: Math.round(hull * 1.22),
     speed,
     range,
     count,
@@ -467,6 +479,10 @@ export function equipment(f, k) {
 export function refit(f, k, a) {
   const p = equipment(f, k);
   if (!p) return;
+  if (p.stats) {
+    a.splice(3, 5, ...p.stats);
+    return;
+  }
   if (k === 51) {
     a.splice(3, 5, p.hull, p.speed, p.range, p.hit * p.count, p.cycle);
     return;
@@ -497,11 +513,14 @@ export function extra(u, t) {
 }
 export function concealed(u, t) {
   if (u.revealedUntil > t) return false;
+  if (submerged(u)) return true;
   return u.k === 51
     ? u.fit?.id === "veil" && u.actionUntil > t
     : extra(u, t) === "c";
 }
 export function detects(eye, target, t) {
+  if (submerged(target) && !(target.revealedUntil > t))
+    return underwaterContact(eye, target, t);
   return (
     !concealed(target, t) ||
     eye.k === 19 ||
@@ -510,8 +529,17 @@ export function detects(eye, target, t) {
     eye.pos.distanceToSquared(target.pos) <= 25
   );
 }
+// Sonar shares contacts, without revealing the terrain or surface units.
+export function inSight(eye, p, range, target, t) {
+  if (target && submerged(target) && underwaterContact(eye, target, t))
+    return true;
+  return (
+    eye.pos.distanceToSquared(p) <= range * range &&
+    (!target || detects(eye, target, t))
+  );
+}
 export function refitSkill(p, def, k) {
-  if (!p || !def || k === 28 || k === 32) return def;
+  if (!p || !def || k === 28 || k === 32 || k >= 52) return def;
   if (k === 51) return p.skill;
   return [
     def[0] + "·" + p.name,
@@ -520,8 +548,13 @@ export function refitSkill(p, def, k) {
   ];
 }
 export function performance(k, a, fit) {
-  const basic = "耐久 " + a[3] + "　移速 " + (a[4] * 0.71).toFixed(1);
-  if (k === 51)
+  const basic =
+    (fit?.sonar ? sonarText(fit) + "　" : "") +
+    "耐久 " +
+    a[3] +
+    "　移速 " +
+    (a[4] * 0.71).toFixed(1);
+  if (isDestroyer(k))
     return (
       basic +
       "　射程 " +

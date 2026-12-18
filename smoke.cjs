@@ -108,16 +108,18 @@ async function main() {
       for (let f = 0; f < 8; f++) {
         selector.selectedIndex = f;
         selector.dispatchEvent(new Event("change"));
-        document.querySelectorAll("#catalog button").forEach((b, i) => {
-          b.click();
-          (i < 35 ? names : sites).push(
-            document.querySelector("#modelName").textContent,
-          );
-        });
+        document
+          .querySelectorAll("#catalog button:not([hidden])")
+          .forEach((b, i) => {
+            b.click();
+            (i < (f === 0 ? 38 : 37) ? names : sites).push(
+              document.querySelector("#modelName").textContent,
+            );
+          });
       }
       return [names.filter(Boolean).length, sites.filter(Boolean).length];
     });
-    assert.deepEqual(totals, [280, 136]);
+    assert.deepEqual(totals, [297, 136]);
     await page.click("#exitArchive");
     assert.equal(await page.locator("#rivals option").count(), 7);
     await page.selectOption("#region", "01-forest");

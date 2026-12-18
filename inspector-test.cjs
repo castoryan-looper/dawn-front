@@ -76,8 +76,8 @@ withBrowser(async (open) => {
     ].map(([k, x, z]) => d.spawn(k, 0, x, z));
     troops[0].xp = 1440;
     troops[0].rank = 1;
-    troops[1].h = 210;
-    troops[3].h = 321;
+    troops[1].h = Math.floor(troops[1].a[3] * 0.33);
+    troops[3].h = Math.ceil(troops[3].a[3] * 0.63);
     window.testTroops = troops;
     d.focus(-37, -6, 23);
     d.render();

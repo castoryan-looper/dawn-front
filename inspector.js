@@ -1,3 +1,4 @@
+import { sonarRange, isDestroyer } from "./maritime.js";
 import { missiles } from "./equipment.js";
 import { reload } from "./tactics.js";
 import { designation, role } from "./roster.js";
@@ -424,7 +425,45 @@ export function selectionPanel({
         ),
       );
     }
-    if (k === 51) {
+    if (u.fit?.sonar) {
+      const contact = note("");
+      listen(({ t }) => {
+        const range = sonarRange(u, t);
+        const w = u.fit.asw;
+        const status =
+          k === 52
+            ? (u.dived
+                ? u.goal && !u.advance
+                  ? "静默航行"
+                  : "潜航 · 航速 −22%"
+                : "水面航行") +
+              (u.revealedUntil > t
+                ? " · 暴露 " + secs(u.revealedUntil - t)
+                : "")
+            : w
+              ? "反潜 " +
+                w.range +
+                " 格 · " +
+                w.hit +
+                "/" +
+                Number(
+                  (
+                    w.cycle *
+                    reload(u, t) *
+                    (k === 54 && u.actionUntil > t ? 0.75 : 1)
+                  ).toFixed(2),
+                ) +
+                "秒"
+              : u.actionUntil > t
+                ? "吊放搜索"
+                : "轻型鱼雷";
+        set(
+          contact,
+          (range ? "声呐 " + range + " 格" : "声呐关闭") + " · " + status,
+        );
+      });
+    }
+    if (isDestroyer(k)) {
       const volley = note("");
       listen(({ t }) =>
         set(
@@ -443,8 +482,8 @@ export function selectionPanel({
       listen(({ t }) =>
         set(
           value,
-          (u.a[6] < 0 ? "修复 " : "威力 ") +
-            Number(Math.abs(u.a[6]).toFixed(1)) +
+          (k === 52 ? "鱼雷 2 × " : u.a[6] < 0 ? "修复 " : "威力 ") +
+            Number((Math.abs(u.a[6]) / (k === 52 ? 2 : 1)).toFixed(1)) +
             " · 间隔 " +
             Number((u.a[7] * reload(u, t)).toFixed(2)) +
             " 秒",
@@ -478,6 +517,8 @@ export function selectionPanel({
         def[2],
       );
       listen(({ t }) => {
+        if (k === 52 && group.length === 1)
+          set(b.firstChild, u.dived ? "上浮" : "下潜");
         const able = group.filter((v) => usable(v, t));
         const wait = Math.min(
           ...group.map((v) => (v.parked || v.rtb ? Infinity : v.ready - t)),

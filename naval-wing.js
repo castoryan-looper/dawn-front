@@ -1,3 +1,4 @@
+import { torpedoShot, isDestroyer } from "./maritime.js";
 import { missiles } from "./equipment.js";
 import { bombRun } from "./bomb-run.js";
 import { Vector3 } from "three";
@@ -114,7 +115,14 @@ export function missileVolley(u, target, damage, t, fx) {
   const n = missiles(u, t);
   for (let i = 0; i < n; i++) {
     const rack = u.fit.shape === "rack";
-    const forward = u.fit.shape === "compact" ? 1.45 : 1.85;
+    const forward =
+      u.k === 54
+        ? i < 4
+          ? 2.55
+          : -1.52
+        : u.fit.shape === "compact"
+          ? 1.45
+          : 1.85;
     const x = rack ? 2.1 : forward + (i % 4 < 2 ? -0.18 : 0.15);
     const z =
       (i % 2 ? 1 : -1) * (rack ? 0.42 : 0.16 + Math.floor(i / 4) * 0.143);
@@ -122,13 +130,40 @@ export function missileVolley(u, target, damage, t, fx) {
       u,
       target,
       damage / u.fit.count,
-      u.shell.localToWorld(new Vector3(x, rack ? 1.1 : 0.77, z)),
+      u.shell.localToWorld(
+        new Vector3(
+          x,
+          u.k === 54 ? (i < 4 ? 0.78 : 1.07) : rack ? 1.1 : 0.77,
+          z,
+        ),
+      ),
       i * 0.089,
     );
   }
 }
+export function launchTorpedoes(u, target, damage, fx) {
+  const n = u.k === 52 ? 2 : 1;
+  const d = target.pos.clone().sub(u.pos).normalize();
+  for (let i = 0; i < n; i++) {
+    const start = u.pos
+      .clone()
+      .addScaledVector(
+        d,
+        Math.min(
+          u.k === 52 ? 2 * u.size : 0.1,
+          u.pos.distanceTo(target.pos) * 0.45,
+        ),
+      );
+    const side = n === 2 ? (i === 0 ? -0.21 : 0.21) : 0;
+    start.x += d.z * side;
+    start.z -= d.x * side;
+    start.y = u.k === 53 ? u.mount.position.y + 1.98 * u.size : 0.11;
+    fx.launch(u, target, damage / n, start, 0.19 * i);
+  }
+}
 export function replayShot(a, b, now, fx) {
-  if (a.k === 51) return missileVolley(a, b, 0, now, fx);
+  if (torpedoShot(a, b)) return launchTorpedoes(a, b, 0, fx);
+  if (isDestroyer(a.k)) return missileVolley(a, b, 0, now, fx);
   if (a.k === 50) bombRun(a, b, fx);
   else if (a.k === 37) scramble(a, b, 0, now);
   else if (a.k === 36) {
