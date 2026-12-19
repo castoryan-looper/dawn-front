@@ -97,7 +97,7 @@ def sample(name, lat, lon, level):
         return out
 
 
-def bake(idx):
+def grid(idx):
     z, x = np.mgrid[-88:89, -144:145]
     spacing = COASTS[idx][3] * 2 if idx in COASTS else SURVEYS[idx][2] * 1000 / 288
     level = max(0, min(5, round(math.log2(spacing / 22))))
@@ -122,6 +122,13 @@ def bake(idx):
         return
     assert pixels.any()
     assert np.isin(pixels, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100]).all()
+    return pixels
+
+
+def bake(idx):
+    pixels = grid(idx)
+    if pixels is None:
+        return
     path = next(MAPS.glob(f"{idx:02}-*.json"))
     text = re.sub('  "landCover": "[^"]+",\n', "", path.read_text(encoding="utf-8"))
     data = base64.b64encode(pixels.tobytes()).decode()

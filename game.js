@@ -86,6 +86,7 @@ import {
 } from "./market.js";
 import { commandAI, drills } from "./strategy.js";
 import { armor, armorFactor } from "./protection.js";
+import { cityPlan, districtView } from "./district.js";
 import { terrainRules } from "./ground.js";
 import { flora, wildlands, canopyMask, groundCover } from "./foliage.js";
 import { islandScene } from "./archipelago.js";
@@ -232,8 +233,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   const distanceToCoast = (x, z) =>
     waterways ? waterways.depth(x, z) : coast(x) - z;
   const land = terrainRules(config, distanceToCoast, elev, waterways);
+  const district = config.city ? cityPlan(config, field, land, stride) : null;
   const dry = (x, z, r = 0.85) =>
-    distanceToCoast(x, z) >= r && !waterways?.cliff(x, z);
+    distanceToCoast(x, z) >= r &&
+    !waterways?.cliff(x, z) &&
+    !district?.overlaps(x, z, r);
   const canTravel = (x, z, k) =>
     air(k) ||
     (naval(k)
@@ -241,7 +245,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         ? waterways.sea(x, z)
         : z >= coast(x) + 1.99
       : waterways
-        ? waterways.land(x, z)
+        ? waterways.land(x, z) &&
+          !district?.blocks(Math.round(x) + Math.round(z) * stride)
         : z <= coast(x) - 0.99);
   function shorePoint(x, z) {
     return waterways
@@ -275,7 +280,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   R.toneMapping = T.NoToneMapping;
   S.add(new T.HemisphereLight(0xd8e6ff, 0xbfb7a7, 1.87));
   const allied = alliesOf(players),
-    fog = sight(X, Z, allied, rules.explored),
+    fog = sight(X, Z, allied, rules.explored, district?.sights),
     waves = waterways ? () => {} : water(S, X, Z, coast);
   const sun = new T.DirectionalLight(0xffedd2, 2.74);
   sun.position.set(-79, 76, -32);
@@ -288,7 +293,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   });
   sun.shadow.camera.far = 205;
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(3072, 3072);
+  // Keep the 3D scene at the selected resolution. In large matches
+  // spend fewer pixels on the secondary depth pass.
+  const shadowSize = players.length > 4 ? 2048 : 3072;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.000155;
   S.add(sun, sun.target);
@@ -574,6 +582,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         }
     }
   }
+  const cityView = district ? districtView(S, config, field, district) : null;
   const scatter =
     waterways || config.landCover
       ? wildlands(
@@ -583,6 +592,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           plane,
           cliffs,
           land,
+          district,
         )
       : null;
   const undergrowth = groundCover(S, config, land, dry, elev);
@@ -598,6 +608,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   const shelters = !duel
     ? landscape({
         config,
+        district,
         waterways,
         coast,
         forest,
@@ -785,6 +796,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     a[0] = label(sides[s], k);
     const mount = new T.Group();
     mount.add(g);
+    // Three updates hidden descendants by default. A returning model is
+    // always refreshed, even when its root transform hasn't changed.
+    mount.updateMatrixWorld = updateVisibleMount;
     mount.position.y = elev(x, z);
     S.add(mount);
     g.position.set(x, 0, z);
@@ -1389,8 +1403,17 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     };
   }
   panel("sites");
-  let blocked = new Set();
+  const built = new Set();
+  const blocked = district
+    ? {
+        has: (id) => district.blocks(id) || built.has(id),
+        add: (id) => built.add(id),
+        clear: () => built.clear(),
+      }
+    : built;
+  const pathTo = navigatorFor(X, Z, coast, blocked, stride, waterways);
   function rebuild() {
+    pathTo.invalidate();
     blocked.clear();
     for (let o of [...obstacles, ...units.filter((u) => building(u.k))]) {
       let r = o.radius || radius(o.k);
@@ -1399,7 +1422,29 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           if (Math.hypot(x - o.pos.x, z - o.pos.z) < r)
             blocked.add(x + z * stride);
     }
-    for (let u of units) u.path = null;
+    // A remote construction must not force every convoy to replan.
+    // Check the remaining segments, including the interiors of coarse edges.
+    for (const u of units)
+      if (u.path?.length && !air(u.k)) {
+        let a = u.pos;
+        for (const b of u.path) {
+          const dx = b.x - a.x,
+            dz = b.z - a.z,
+            n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)));
+          for (let j = 1; j <= n; j++)
+            if (
+              blocked.has(
+                Math.round(a.x + (dx * j) / n) +
+                  stride * Math.round(a.z + (dz * j) / n),
+              )
+            ) {
+              u.path = null;
+              break;
+            }
+          if (!u.path) break;
+          a = b;
+        }
+      }
   }
   rebuild();
   if (!duel && !guest)
@@ -1413,7 +1458,6 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       small: !field,
       V,
     });
-  const pathTo = navigatorFor(X, Z, coast, blocked, stride, waterways);
   function move(u, v, dt) {
     if (fixedWing(u.k)) {
       const speed = transit(X, u, v ? u.pos.distanceTo(v) : 0, t);
@@ -1658,7 +1702,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     },
   });
   const nearHouse = (u) =>
-    human(u.k) && shelters.some((o) => o.pos.distanceToSquared(u.pos) < 23.04);
+    human(u.k) &&
+    (district?.overlaps(u.pos.x, u.pos.z, 2) ||
+      shelters.some((o) => o.pos.distanceToSquared(u.pos) < 23.04));
   const coverFor = (u) => land.protection(u, nearHouse(u));
   const bunkers = garrisons({
     coverFor,
@@ -1906,6 +1952,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         break;
       }
     }
+  }
+  function updateVisibleMount() {
+    if (this.visible) T.Object3D.prototype.updateMatrixWorld.call(this, true);
   }
   function inView(p) {
     return (
@@ -2356,6 +2405,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         for (let v of nearbyUnits.around(u))
           if (
             lateral > 0 &&
+            Math.abs(u.pos.x - v.pos.x) < 6 &&
+            Math.abs(u.pos.z - v.pos.z) < 6 &&
             u !== v &&
             !building(v.k) &&
             !v.inside &&
@@ -2473,6 +2524,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       refreshIslands(cx, cz, extent, t);
     }
     const span = Math.max(zoom, ((zoom * H) / W) * 1.4);
+    cityView?.(cx, cz, span);
     scatter?.(cx, cz, span);
     undergrowth(cx, cz, span);
   }
@@ -3217,6 +3269,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     overview = null;
   };
   let overview = null;
+  let nextSight = 0;
   window.onkeydown = (e) => {
     if (document.querySelector("dialog[open]")) return;
     if (paused || end) {
@@ -3245,6 +3298,23 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         H: "home",
         P: "pause",
       }[key];
+    if (key === "L" && district) {
+      const [, name, , x, z] =
+        district.sights[nextSight++ % district.sights.length];
+      cx = x - 2;
+      cz = z - 4;
+      zoom = 64;
+      overview = null;
+      tip(
+        "◆ " +
+          translate(name) +
+          "   ·   L   " +
+          (((nextSight - 1) % district.sights.length) + 1) +
+          " / " +
+          district.sights.length,
+      );
+      return;
+    }
     if (key === "R" && plan === 8) {
       const p = sitePoint(8, groundAt(...mouse));
       const angle = doorAt(p, 0),
@@ -3701,6 +3771,23 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       mc.fill();
     }
     fog.draw(ctx, mc, (p) => project(p, 0, true));
+    if (district && zoom < 250) {
+      ctx.save();
+      ctx.font = "bold 13px system-ui";
+      ctx.textAlign = "center";
+      for (const [, name, , a, b] of district.sights) {
+        const pos = V(a, b);
+        if (!inView(pos)) continue;
+        const [x, y] = project(pos);
+        const label = "◆  " + translate(name);
+        const w = ctx.measureText(label).width + 19;
+        ctx.fillStyle = "rgba(18,28,26,.86)";
+        ctx.fillRect(x - w / 2, y + 18, w, 23);
+        ctx.fillStyle = "#f6d395";
+        ctx.fillText(label, x, y + 34);
+      }
+      ctx.restore();
+    }
     mc.setTransform(4, 0, 0, 4, 0, 0);
     mc.save();
     mc.globalAlpha = mini.zoom() === 1 && waterways ? 0.6 : 1;
@@ -4678,10 +4765,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         fx.puff(above(u.pos), 1.62, 0xbfc1b5);
         u.mistAt = t + 0.32;
       }
-      u.mount.position.y =
-        naval(u.k) || u.k === 18 ? 0 : elev(u.pos.x, u.pos.z);
       u.mount.visible =
         (!waterways || zoom < 390) && u.g.visible && inView(u.pos);
+      if (u.mount.visible)
+        u.mount.position.y =
+          naval(u.k) || u.k === 18 ? 0 : elev(u.pos.x, u.pos.z);
       if (u.mount.visible && building(u.k))
         showDamage(u, t, fx, zoom < 155 && !paused && !end);
     }

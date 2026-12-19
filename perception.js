@@ -11,7 +11,12 @@ import { building, air, naval } from "./rules.js";
 
 // Independent of the shared fog of war. A scout can reveal contacts without
 // pulling units from the other side of the map. Distances are in game cells.
-export const awareness = [11, 18, 9, 15, 15, 10, 18, 13, 9, 10, 13, 19, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4, 12, 26, 15, 24, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 28, 42, 16, 20, 12, 14, 16, 17, 18, 17, 25, 16, 16, 30, 16, 28, 18, 22, 32, 30, 12, 11, 10, 27];
+export const awareness = [
+  11, 18, 9, 15, 15, 10, 18, 13, 9, 10, 13, 19, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4,
+  12, 26, 15, 24, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 28, 42, 16, 20,
+  12, 14, 16, 17, 18, 17, 25, 16, 16, 30, 16, 28, 18, 22, 32, 30, 12, 11, 10,
+  27,
+];
 export function decide(
   u,
   nearby,
@@ -45,11 +50,11 @@ export function decide(
     v !== u &&
     !v.inside &&
     v.h > 0 &&
-    canEngage(u, v) &&
     (repair
       ? allied(u.s, v.s) && v.h < v.a[3]
       : !allied(u.s, v.s) &&
-        (u.peerVision ? u.peerVision(v) : u.s !== 0 || v.g.visible));
+        (u.peerVision ? u.peerVision(v) : u.s !== 0 || v.g.visible)) &&
+    canEngage(u, v);
   if (u.target && !eligible(u.target)) u.target = null;
   const manual = u.goal && !u.advance;
   if (manual && submerged(u) && !u.target) {
@@ -65,7 +70,12 @@ export function decide(
     else chase = u.target;
   } else {
     for (const v of nearby) {
-      if (!eligible(v)) continue;
+      if (
+        Math.abs(u.pos.x - v.pos.x) > limit + 2 ||
+        Math.abs(u.pos.z - v.pos.z) > limit + 2 ||
+        !eligible(v)
+      )
+        continue;
       const d = distance(v);
       if (d > limit) continue;
       const reach = reachFor(v);

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { maps, withBrowser } = require("./test-battle.cjs");
 const { validate } = require("./maps/format.mjs");
 const sectors = maps.filter((m) => m.theater);
-assert.equal(sectors.length, 24);
+assert.equal(sectors.length, 44);
 assert.equal(
   new Set(sectors.map((m) => m.theater.coast + m.theater.height)).size,
   sectors.length,
@@ -18,7 +18,7 @@ for (const broken of [
 withBrowser(async (open) => {
   const ui = await open();
   await ui.click("#openTheaters");
-  assert.equal(await ui.locator(".theaterCard:visible").count(), 24);
+  assert.equal(await ui.locator(".theaterCard:visible").count(), 44);
   for (const [width, height] of [
     [1024, 650],
     [1440, 900],
@@ -38,6 +38,9 @@ withBrowser(async (open) => {
         .evaluate((d) => d.scrollWidth <= d.clientWidth),
     );
   }
+  await ui.fill("#findTheater", "Eiffel Tower");
+  assert.equal(await ui.locator(".theaterCard:visible").count(), 1);
+  await ui.fill("#findTheater", "");
   await ui.click("#terrainFilters button:has-text('山地')");
   assert.equal(
     await ui.locator(".theaterCard:visible").count(),
@@ -57,7 +60,9 @@ withBrowser(async (open) => {
   await ui.click("#saveLayout");
   assert.match(await ui.inputValue("#region"), /^custom-/);
   await ui.close();
-  for (const map of sectors) {
+  for (const map of sectors.filter(
+    (m) => !process.env.SECTOR || new RegExp(process.env.SECTOR).test(m.id),
+  )) {
     const p = await open();
     await p.selectOption("#region", map.id);
     await p.selectOption("#rivals", "7");

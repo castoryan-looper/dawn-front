@@ -98,7 +98,7 @@ export function flora(env, conifer) {
 
 // Stable jittered samples, culled in 40-cell sectors. Cluster interiors
 // reflect the same land classes used for combat, including off camera.
-export function wildlands(scene, field, cards, plane, cliffs, land) {
+export function wildlands(scene, field, cards, plane, cliffs, land, district) {
   const { map, waterways: w, elevation } = field;
   const batches = {};
   function add(id, geometry, material, cap) {
@@ -154,7 +154,20 @@ export function wildlands(scene, field, cards, plane, cliffs, land) {
             snow: 0.02,
             town: 0.007,
           }[c];
-          if (!chance || draw >= chance) continue;
+          if (
+            !chance ||
+            draw >= chance ||
+            district?.overlaps(x, z, 2.2) ||
+            (w &&
+              w.bridges.some(
+                (b) =>
+                  Math.abs(x - b.x) <
+                    (b.vertical ? b.width / 2 + 1.5 : b.half + 12) &&
+                  Math.abs(z - b.z) <
+                    (b.vertical ? b.half + 12 : b.width / 2 + 1.5),
+              ))
+          )
+            continue;
           if (
             map.facilities?.some(
               ([, a, b]) => (a - x) ** 2 + (b - z) ** 2 < 36,

@@ -29,7 +29,7 @@
           ><button id="hubGuide">操作指南</button>
         </footer>
       </section>
-      <small class="release">V 0.23.2</small>
+      <small class="release">V 0.24.0</small>
       <main hidden id="skirmishLobby">
         <div id="brand">
           <h1>破晓战线</h1>
@@ -56,7 +56,7 @@
               aria-label="放大战区地图"
               aria-haspopup="dialog"
             >
-              <canvas width="577" height="353" id="relief"></canvas>
+              <canvas width="577" height="353" id="relief"></canvas><span id="tourHint" hidden></span>
             </button>
             <div class="intel">
               <select id="region" aria-label="战区地图"></select>
@@ -155,15 +155,16 @@
           type="search"
           id="findTheater"
           autocomplete="off"
-          placeholder="搜索战区、地点或年份"
-          aria-label="搜索战区、地点或年份"
+          placeholder="搜索地图、地标或年份"
+          aria-label="搜索地图、地标或年份"
         />
       </div>
       <div id="atlasGrid"></div>
       <div class="atlasFoot">
-        <span>4608 × 2816　/　2–8 方</span>
+        <span>4608 × 2816　/　2–8 方</span><span class="tourKey">●　L　地标巡览</span>
         <span><b>◆</b> 战略要地　·　工程兵驻守 5 秒接管</span>
         <button id="drawTheater">随机选图</button>
+        <div class="atlasCredits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> · ESA WorldCover 2021 · Mapzen</div>
       </div>
     </dialog>
     <dialog id="battleRules" aria-labelledby="rulesTitle">

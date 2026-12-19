@@ -15,7 +15,7 @@ withBrowser(async (open) => {
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text().slice(0, 450));
   });
-  await page.selectOption("#region", "10-tide");
+  await page.selectOption("#region", "34-dunkirk");
   await page.click("#go");
   await page.waitForFunction(() => window.battle);
   const out = process.env.DAWN_CAPTURE;
@@ -73,8 +73,8 @@ withBrowser(async (open) => {
       [x, z] = d.starts[0];
     // Find a clear test field for all four models, away from the starting base.
     window.openPlot = (a, b, r) => {
-      for (let j = 0; j < 40; j += 3)
-        for (let i = 0; i < 40; i += 3) {
+      for (let j = 0; j < 190; j += 3)
+        for (let i = 0; i < 140; i += 3) {
           let ok = true;
           for (let dz = -r; dz <= r && ok; dz++)
             for (let dx = -r; dx <= r; dx++) {

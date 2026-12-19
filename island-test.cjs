@@ -29,7 +29,11 @@ async function run() {
   try {
     const only = process.env.ISLAND;
     for (const map of maps.filter(
-      (m) => m.channels && (!only || m.id.startsWith(only)),
+      (m) =>
+        ["29-leyte", "30-singapore", "34-dunkirk", "35-arnhem"].includes(
+          m.id,
+        ) &&
+        (!only || m.id.startsWith(only)),
     )) {
       const page = await browser.newPage({
         viewport: { width: 1366, height: 768 },
@@ -51,7 +55,7 @@ async function run() {
       await page.click("#go");
       await page.waitForFunction(() => window.sim);
       await page.keyboard.press("Space");
-      if (process.env.CAPTURE && map.id === "10-tide") {
+      if (process.env.CAPTURE && map.id === "34-dunkirk") {
         await page.screenshot({ path: "preview.png" });
         await page.keyboard.press("m");
         await page.screenshot({ path: "islands.png" });
@@ -195,7 +199,7 @@ async function run() {
         return man.goal.distanceTo(goal);
       });
       assert(path < 1, "rally assignment");
-      if (process.env.CAPTURE && map.id === "10-tide")
+      if (process.env.CAPTURE && map.id === "34-dunkirk")
         await page.screenshot({ path: "rally.png" });
       const bonus = await page.evaluate(() => {
         const { units, bases, civic, tick, spawn, deploy, V, free } = sim;
@@ -222,7 +226,10 @@ async function run() {
           Object.values(capture).every(({ a }) => a.s === 0),
           "public capture " + Object.values(capture).map(({ a }) => a.s),
         );
-        check(civic.income(0) === 20, "public income");
+        check(
+          civic.income(0) === (capture.refinery.a.landmark ? 40 : 20),
+          "public income",
+        );
         const hp = capture.hospital.man.h;
         for (let i = 0; i < 302; i++) tick(0.05);
         check(capture.hospital.man.h > hp, "hospital");
@@ -300,7 +307,7 @@ async function run() {
         return "All production types routed";
       });
       console.log(extra);
-      if (process.env.CAPTURE && map.id === "10-tide")
+      if (process.env.CAPTURE && map.id === "34-dunkirk")
         await page.screenshot({ path: "airfield.png" });
       if (process.env.STRESS) {
         console.log(

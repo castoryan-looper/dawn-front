@@ -66,7 +66,7 @@ console.log(
 withBrowser(async (open) => {
   const p = await open();
   p.setDefaultTimeout(90000);
-  await p.selectOption("#region", "10-tide");
+  await p.selectOption("#region", "34-dunkirk");
   await p.click("#go");
   await p.waitForFunction(() => window.battle);
   const passage = await p.evaluate(() => {

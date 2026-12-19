@@ -32,7 +32,8 @@ export function theaterAtlas(el, maps, select) {
     search = el("findTheater");
   const entries = maps
     .map((map, index) => ({ map, index }))
-    .filter((e) => e.map.theater);
+    .filter((e) => e.map.theater)
+    .sort((a, b) => Number(!!b.map.city) - Number(!!a.map.city));
   const filters = el("terrainFilters"),
     any = "全部";
   let kind = any,
@@ -103,6 +104,7 @@ export function theaterAtlas(el, maps, select) {
         map.date,
         map.location,
         map.description,
+        ...(map.city?.sights.flatMap(([, cn, en]) => [cn, en]) || []),
         landmarkNote(map),
       ].join(" ");
       btn.hidden =

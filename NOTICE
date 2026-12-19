@@ -90,3 +90,17 @@ https://polyhaven.com/a/dirt_aerial_03
 https://polyhaven.com/a/rocky_terrain_02
 https://polyhaven.com/a/brushed_concrete
 https://polyhaven.com/a/rusty_iron
+
+
+Street and waterway data for maps 38–57
+© OpenStreetMap contributors https://www.openstreetmap.org/copyright
+OpenFreeMap https://openfreemap.org/ · © OpenMapTiles https://openmaptiles.org/
+OpenMapTiles schema, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+The OSM-derived data (including simplified road paths, road classes and
+adjusted waterways and crossings) are made available under the Open Database
+License 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+The database and transformation scripts are provided in machine-readable form
+in https://github.com/castoryan-looper/dawn-front/tree/main/maps and ../art.
+See maps/CITIES.md for the layers, source snapshots, processing and credits.
+These terms apply to the relevant data. Code, separately generated scenery,
+elevation and land-cover data retain their respective licences above.

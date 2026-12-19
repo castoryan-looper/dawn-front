@@ -175,3 +175,31 @@
     padding-block: 9px;
   }
 }
+
+#terrainFilters {
+  flex-wrap: wrap;
+}
+#zoomMap {
+  position: relative;
+}
+.tourKey,
+#tourHint {
+  color: #99e8e0;
+}
+#tourHint {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 4px 8px;
+  background: #0b191ce0;
+  font: 12px var(--numbers);
+  letter-spacing: 0.04em;
+}
+.atlasCredits {
+  font: 12px var(--numbers);
+  color: #b7bcae;
+  width: 100%;
+}
+.atlasCredits a {
+  color: inherit;
+}

@@ -1,3 +1,4 @@
+import { translate } from "./language.js";
 import { landSampler, tints } from "./ground.js";
 import { archipelago } from "./archipelago.js";
 import { layoutEditor } from "./maps/editor.js";
@@ -135,7 +136,7 @@ export function setupMaps(el, lobby, onMapChange) {
       ),
     );
   records.forEach(append);
-  region.value = "10-tide";
+  region.value = "38-beijing";
   function preview() {
     const map = records[region.selectedIndex],
       field = battlefield(region.selectedIndex);
@@ -148,6 +149,12 @@ export function setupMaps(el, lobby, onMapChange) {
       size: [w, h],
     } = map;
     el("place").textContent = name;
+    el("tourHint").hidden = !map.city;
+    el("tourHint").textContent = map.city
+      ? "●  L   " + translate("地标巡览") + "   /   " + map.city.sights.length
+      : "";
+    el("tourHint").title =
+      map.city?.sights.map(([, cn]) => cn).join("  ·  ") || "";
     el("date").textContent = date || "遭遇战";
     el("context").textContent = location || "自定义地图";
     el("feature").textContent = description || "选择对手数量后开始游戏。";

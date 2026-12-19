@@ -1,4 +1,4 @@
-# Dawn Front 0.23.2 · CrazyGames 桌面版检查记录
+# Dawn Front 0.24.0 · CrazyGames 桌面版检查记录
 
 提交候选文件为 `Dawn-Front-CrazyGames.zip`，入口是根目录的 `index.html`。这是静态托管的单人版本，包含 24 个阵营、全部地图、单机任务和遭遇战。浏览器从同一目录加载模型、贴图和配音。完整离线及局域网版继续使用 `play.html` 和 `start-lan.cmd`。这份记录只覆盖提交前检查，未向平台提交或勾选声明。
 
@@ -6,7 +6,7 @@
 
 | 要求 | 结论 | 证据和限制 |
 | --- | --- | --- |
-| 桌面 Chrome 在 20 秒内进入游戏且无错误 | 本机通过 | Chrome 158.0.8127.108，全新配置、无缓存、本机 HTTP、1366 × 768 嵌入页。一次完整运行从开始导航到主菜单可用 1.21 秒，到按 D 后电厂可建 10.38 秒。未发现页面异常、控制台错误和请求错误。需在平台预览中复测 CDN 和目标设备。 |
+| 桌面 Chrome 在 20 秒内进入游戏且无错误 | 本机通过 | Chrome 158.0.8127.108，全新配置、无缓存、本机 HTTP、1366 × 768 嵌入页。一次完整运行从开始导航到主菜单可用 0.88 秒，到按 D 后电厂可建 10.22 秒。未发现页面异常、控制台错误和请求错误。需在平台预览中复测 CDN 和目标设备。 |
 | 适配移动端或标记桌面专用 | 桌面专用 | [主菜单](desktop-023.jpg)标明 Desktop only。支持键鼠。检查了 821 × 462、907 × 510、1077 × 606、1216 × 684 和 1366 × 768 菜单。实际提交时仍需把设备范围设为 Desktop only。 |
 | 默认英文 | 通过 | 无偏好时使用 English，菜单可选七种语言。已保存的语言和静音设置不会被覆盖。 |
 | 第一分钟能理解目标 | 已实现，需观察真人体验 | Quick Play 直接进入第一关。右侧显示保护总部及交付 1,500 矿石的目标。左上角显示[当前动作](training-023.jpg)，对应按钮高亮，提示可关闭。 |
@@ -15,7 +15,7 @@
 
 ## 包体与音频
 
-按 [CrazyGames 技术要求](https://docs.crazygames.com/requirements/technical/)，未接入 SDK 时按文件总大小检查 50 MB 限制。此版本面向 Basic Launch，未接 SDK 或广告。压缩包共 42 个文件，解包后合计 40,591,133 字节。原离线单文件约 69 MB，不作为此次提交包。适配依据还包括[设备及英文界面要求](https://docs.crazygames.com/requirements/gameplay/)和[新玩家引导建议](https://docs.crazygames.com/requirements/quality/)。
+按 [CrazyGames 技术要求](https://docs.crazygames.com/requirements/technical/)，未接入 SDK 时按文件总大小检查 50 MB 限制。此版本面向 Basic Launch，未接 SDK 或广告。压缩包共 42 个文件，解包后合计 42,119,484 字节。原离线单文件约 75 MB，不作为此次提交包。适配依据还包括[设备及英文界面要求](https://docs.crazygames.com/requirements/gameplay/)和[新玩家引导建议](https://docs.crazygames.com/requirements/quality/)。
 
 配乐初始音量 60%。可在 Settings → Music 调整，设为 0 即可静音。主菜单不单列开关。[Chrome 自动播放规则](https://developer.chrome.com/blog/autoplay)可能要求先点击或按键才允许 Web Audio 播放。切至其他标签页时配乐淡出。
 
@@ -23,7 +23,7 @@
 
 - 游戏代码采用 [MIT](LICENSE)。构建时把游戏、Three.js、图标、旗帜和字体的许可文本写入入口 HTML 的 `licenses` 节点。清单见 [NOTICE](NOTICE)、[图标许可](ui/icons/LICENSE)、[旗帜许可](ui/flags/LICENSE)、[得意黑](ui/fonts/OFL-Smiley-Sans.txt)和 [Black Ops One](ui/fonts/OFL-BlackOpsOne.txt)。
 - 配乐可从[编曲脚本](audio/score.py)重建。枪声切片在 NOTICE 登记为 kurt 的 [Gunshots](https://opengameart.org/content/gunshots)，标注 CC0。本轮未能直接打开原下载页，建议归档原始许可截图或下载记录。
-- 地形和纹理分别列有 [Mapzen 署名要求](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)、[ESA WorldCover 数据条款](https://esa-worldcover.org/en/data-access)和 [Poly Haven 许可](https://polyhaven.com/license)。主菜单插画和基础地表为生成素材，需要保留生成来源和使用条款。
+- 街道与水系取自 [OpenFreeMap](https://openfreemap.org/) 提供的 OpenStreetMap 矢量数据。参阅[衍生数据、署名与许可](maps/CITIES.md)。地形和纹理分别列有 [Mapzen 署名要求](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)、[ESA WorldCover 数据条款](https://esa-worldcover.org/en/data-access)和 [Poly Haven 许可](https://polyhaven.com/license)。主菜单插画和基础地表为生成素材，需要保留生成来源和使用条款。
 - [语音制作说明](audio/README.md)记录中文 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 和其他语言 [Supertonic 3](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE) 的来源。包内包含生成的语音，未打包模型。模型许可与输出使用条件应分开复核。提交人还需审查装备标识、图案和所有第三方贡献的使用依据。
 
 ## 复测

@@ -2,7 +2,7 @@ const { withBrowser } = require("./test-battle.cjs");
 const assert = require("node:assert/strict");
 withBrowser(async (open) => {
   const p = await open();
-  await p.selectOption("#region", "10-tide");
+  await p.selectOption("#region", "34-dunkirk");
   await p.click("#go");
   await p.waitForFunction(() => window.battle);
   const results = await p.evaluate(() => {
@@ -69,7 +69,7 @@ withBrowser(async (open) => {
     const sentry = d.deploy(46, 0, x - 11, z + 8);
     d.advance(0.1);
     check(
-      !d.missing(46).length && d.tech[0] && sentry.a[5] === 19,
+      !d.missing(46).length && d.tech[0] && sentry.a[5] === sentry.baseReach + 2,
       "research with range upgrade",
     );
     d.order(32);

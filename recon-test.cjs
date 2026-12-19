@@ -27,7 +27,7 @@ assert(sightRange(2304, 1) > sightRange(2304, 7));
 assert(sightRange(2304, 7) > sightRange(2304, 5));
 withBrowser(async (open) => {
   const page = await open();
-  await page.selectOption("#region", "10-tide");
+  await page.selectOption("#region", "34-dunkirk");
   await page.click("#go");
   await page.waitForFunction(() => window.battle);
   await page.evaluate(() => battle.render());

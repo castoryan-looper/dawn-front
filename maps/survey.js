@@ -66,6 +66,20 @@ export function paintSurvey(ctx, map, survey = basin(map)) {
   ctx.save();
   ctx.translate(width / 2, height / 2);
   ctx.scale(1 / sx, 1 / sz);
+  if (map.city) {
+    for (let r = 2; r >= 0; r--) {
+      ctx.beginPath();
+      for (let i = 0; i < map.roads.length; i++) {
+        if (map.city.ranks[i] !== r) continue;
+        const line = map.roads[i];
+        ctx.moveTo(...line[0]);
+        for (let j = 1; j < line.length; j++) ctx.lineTo(...line[j]);
+      }
+      ctx.lineWidth = Math.max(4, sx * (r === 0 ? 1.12 : 0.74));
+      ctx.strokeStyle = ["#f6e8bba8", "#e7dbc87a", "#53473685"][r];
+      ctx.stroke();
+    }
+  }
   for (const { x, z, vertical, half } of bridges) {
     const u = vertical ? 0 : half + 8,
       v = vertical ? half + 8 : 0;
@@ -79,5 +93,15 @@ export function paintSurvey(ctx, map, survey = basin(map)) {
     ctx.lineWidth = Math.max(10, sx * 1.35);
     ctx.stroke();
   }
+  if (map.city)
+    for (const [, , , x, z] of map.city.sights) {
+      ctx.beginPath();
+      ctx.arc(x, z, sx * 3.5, 0, Math.PI * 2);
+      ctx.lineWidth = sx * 1.6;
+      ctx.strokeStyle = "#203639";
+      ctx.fillStyle = "#9dffff";
+      ctx.fill();
+      ctx.stroke();
+    }
   ctx.restore();
 }

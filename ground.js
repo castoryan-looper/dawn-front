@@ -1,3 +1,4 @@
+import { roadRadius } from "./streets.js";
 import { air, naval, building, human } from "./rules.js";
 
 // Movement factors for infantry, wheeled and tracked vehicles, followed by
@@ -125,7 +126,13 @@ export function terrainRules(map, depth, elevation, water) {
       line(
         ...path[j - 1],
         ...path[j],
-        map.size[0] === 108 ? 1.98 : i ? 1.03 : 1.6,
+        map.city
+          ? roadRadius[map.city.ranks[i]]
+          : map.size[0] === 108
+            ? 1.98
+            : i
+              ? 1.03
+              : 1.6,
       );
   for (const b of water?.bridges || []) {
     const { x, z, vertical, half, width } = b;
@@ -136,7 +143,6 @@ export function terrainRules(map, depth, elevation, water) {
       for (let i = 1; i <= 96; i++) {
         const t = i * 0.75;
         const p = at(sign * (half + t));
-        p[vertical ? 0 : 1] += sign * Math.max(t - 25, 0) * 0.17;
         if (depth(...p) < 2) break;
         line(...prev, ...p, width * (0.49 - 0.295 * Math.min(1, t / 16)));
         prev = p;

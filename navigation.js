@@ -17,6 +17,7 @@ export function navigatorFor(X, Z, coast, blocked, stride, waterways) {
   );
   const route = (u, v) => (naval(u.k) ? sail(u, v) : general(u, v));
   route.clearSea = clearSea;
+  route.invalidate = () => general.invalidate?.();
   return route;
 }
 function terrainRoutes(X, Z, coast, blocked, stride, waterways) {
@@ -64,13 +65,39 @@ function terrainRoutes(X, Z, coast, blocked, stride, waterways) {
       to.clone().sub(origin),
     ).map((p) => p.add(origin));
   }
-  return (u, v) => {
+  // Adjacent units on a long march can share the traversable middle
+  // section of a route. Connect both ends with independent local paths.
+  // Never combine land/sea corridors or retain them over a change in terrain.
+  const corridors = [];
+  function reuse(start, goal, k) {
+    for (let i = corridors.length - 1; i >= 0; i--) {
+      const { origin, dest, road } = corridors[i];
+      if (
+        origin.distanceToSquared(start) > 28 * 28 ||
+        dest.distanceToSquared(goal) > 28 * 28
+      )
+        continue;
+      const entry = road[5],
+        exit = road.at(-6);
+      const first = fine(k, start, entry);
+      if ((first.at(-1) || start).distanceToSquared(entry) > 0.01) continue;
+      const last = fine(k, exit, goal);
+      if ((last.at(-1) || exit).distanceToSquared(goal) > 25) continue;
+      return first.concat(road.slice(6, -6), exit, last);
+    }
+  }
+  function findRoute(u, v) {
     if (air(u.k)) return [v.clone()];
     const start = u.pos,
       k = u.k;
     if (start.distanceTo(v) < 79) {
       const route = fine(k, start, v);
       if ((route.at(-1) || start).distanceTo(v) < 5) return route;
+    }
+    const march = !naval(k) && start.distanceToSquared(v) > 140 * 140;
+    if (march) {
+      const shared = reuse(start, v, k);
+      if (shared) return shared;
     }
     const goal = v.clone().multiplyScalar(0.25);
     const coarseStart = start.clone().multiplyScalar(0.25);
@@ -82,8 +109,18 @@ function terrainRoutes(X, Z, coast, blocked, stride, waterways) {
     if ((first.at(-1) || start).distanceTo(route[0]) > 1.5) return first;
     const last = route.at(-1);
     const end = last.distanceTo(v) < 20 ? fine(k, last, v) : [];
+    if (
+      march &&
+      route.length > 20 &&
+      (end.at(-1) || last).distanceToSquared(v) < 25
+    ) {
+      if (corridors.length === 32) corridors.shift();
+      corridors.push({ origin: start.clone(), dest: v.clone(), road: route });
+    }
     return first.concat(route.slice(1), end);
-  };
+  }
+  findRoute.invalidate = () => (corridors.length = 0);
+  return findRoute;
 }
 function grid(X, Z, coast, blocked, stride, pass, segment) {
   const w = 2 * X + 1,

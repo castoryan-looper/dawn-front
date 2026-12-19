@@ -52,7 +52,7 @@ withBrowser(async (open) => {
     if (m.type() === "error") errors.push(m.text().slice(0, 320));
   });
   await p.setViewportSize({ width: 1440, height: 990 });
-  await p.selectOption("#region", "10-tide");
+  await p.selectOption("#region", "34-dunkirk");
   await p.click("#go");
   await p.waitForFunction(() => window.battle);
   await p.evaluate(() => {

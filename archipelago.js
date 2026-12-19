@@ -1,4 +1,5 @@
-import {groundFinish} from "./surfaces.js";
+import { streets } from "./streets.js";
+import { groundFinish } from "./surfaces.js";
 import { oceanMaterial } from "./ocean.js";
 import { tints } from "./ground.js";
 import * as T from "three";
@@ -72,7 +73,45 @@ export function archipelago(map) {
     }
     ctx.drawImage(atlas, 0, 0, ctx.canvas.width, ctx.canvas.height);
   }
+  // Grade the abutments on both banks, including the four-cell terrain
+  // sampling margin. The same surface is used for the wheels of vehicles.
+  const ramps = new Map();
+  for (const b of bridges)
+    for (const sign of [-1, 1]) {
+      const x = b.x + (b.vertical ? 0 : sign * b.half),
+        z = b.z + (b.vertical ? sign * b.half : 0);
+      const pad = Math.max(28, b.width / 2 + 13);
+      for (
+        let a = Math.floor((x - pad) / 64);
+        a <= Math.floor((x + pad) / 64);
+        a++
+      )
+        for (
+          let c = Math.floor((z - pad) / 64);
+          c <= Math.floor((z + pad) / 64);
+          c++
+        ) {
+          const key = a + 128 * c;
+          if (!ramps.has(key)) ramps.set(key, []);
+          ramps.get(key).push({ x, z, b, sign });
+        }
+    }
   function relief(x, z, d) {
+    let y = naturalHeight(x, z, d);
+    if (d < 0) return y;
+    const near = ramps.get(Math.floor(x / 64) + 128 * Math.floor(z / 64));
+    if (near)
+      for (const r of near) {
+        const dx = x - r.x,
+          dz = z - r.z;
+        const side = abs(r.b.vertical ? dx : dz) - r.b.width / 2;
+        const along = (r.b.vertical ? dz : dx) * r.sign;
+        const amount = max(0, min(1, (11 - side) / 7, (24 - abs(along)) / 14));
+        if (amount > 0) y += (min(0.445, max(0.34, d * 0.4)) - y) * amount;
+      }
+    return y;
+  }
+  function naturalHeight(x, z, d) {
     if (d < 0) return max(-1.2, d * 0.42);
     let a = min(1, d / 6);
     // The longest relief ramp is 68 cells beyond the 24-cell base clearing.
@@ -83,7 +122,8 @@ export function archipelago(map) {
     return (
       0.46 * a +
       (altitude ? min(1, d / 56) * altitude(x, z) * 0.048 : 0) +
-      min(1, d / 68) *
+      (map.city ? 0.12 : 1) *
+        min(1, d / 68) *
         (0.5 + 0.5 * sin(x / 51 + z / 18)) *
         (2.8 + 2.7 * cos(z / 25 - x / 21)) +
       0.15 * a * sin(x / 8) * cos(z / 6) * min(d / 18, 1)
@@ -178,6 +218,7 @@ export function islandScene(scene, field, tile, chart, env) {
   };
   mat.map = detail;
   groundFinish(mat);
+  const drawRoads = streets(mat, field);
   const clock = { value: 0 };
   const seaMat = oceanMaterial(clock, true);
   const geo = new T.PlaneGeometry(1, 1, 216, 216);
@@ -202,7 +243,7 @@ export function islandScene(scene, field, tile, chart, env) {
   scene.add(far);
   const bridgeGroup = new T.Group();
   scene.add(bridgeGroup);
-  bridgeGroup.add(approaches(field));
+
   for (const b of w.bridges) bridgeGroup.add(makeBridge(b));
   let ox, oz, step;
   function update(x, z, span, t) {
@@ -215,6 +256,7 @@ export function islandScene(scene, field, tile, chart, env) {
     step = size;
     ox = round(x / step) * step;
     oz = round(z / step) * step;
+    drawRoads?.(ox, oz, step);
     const color = new T.Color(),
       soil = new T.Color(0xc1ac81),
       grass = new T.Color(...colors.map((c) => c / 255)).convertSRGBToLinear();
@@ -285,17 +327,14 @@ function makeBridge(b) {
       (bridgeHeight(b, t + step / 2) - bridgeHeight(b, t - step / 2)) / step,
     );
     const l = step / Math.cos(tilt) + 0.045;
-    box(0, y - 0.29, t, b.width, 0.55, l, 0x77776c, tilt);
-    box(0, y - 0.065, t, b.width - 0.65, 0.12, l, 0x424446, tilt);
-    if (i % 2 === 0)
-      box(0, y + 0.013, t, 0.11, 0.027, l * 0.73, 0xecc162, tilt);
+
     for (let sign of [-1, 1]) {
       const x = sign * (b.width / 2 - 0.16);
       box(x, y + 0.074, t, 0.39, 0.177, l, 0xa6a38f, tilt);
       box(x, y + 0.42, t, 0.07, 0.76, 0.093, 0x4d5251);
       for (let dy of [0.43, 0.755])
         box(x, y + dy, t, 0.08, 0.069, l, 0x7f8682, tilt);
-      box(x - sign * 0.5, y + 0.023, t, 0.061, 0.04, l, 0xe8e3ce, tilt);
+
       if (i % 6 === 2) {
         box(x * 0.74, (y - 0.46) / 2, t, 0.78, y + 0.13, 1.33, 0x7e7969);
         box(x, y + 1.31, t, 0.107, 2.56, 0.114, 0x4a4a40);
@@ -313,73 +352,72 @@ function makeBridge(b) {
     mesh.setMatrixAt(i, m);
     mesh.setColorAt(i, c);
   });
+  const road = bridgeSurface(b, count);
+  mesh.add(road);
   mesh.position.set(b.x, 0, b.z);
   mesh.rotation.y = b.vertical ? 0 : Math.PI / 2;
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
 
-function approaches(field) {
-  const { waterways: w, elevation } = field;
-  const coords = [],
-    tints = [];
-  for (const b of w.bridges)
-    for (const sign of [-1, 1]) {
-      let prev = null;
-      for (let i = 0; i <= 96; i++) {
-        const t = i * 0.75,
-          r = (b.half + t) * sign;
-        const width = b.width * (0.49 - 0.295 * min(1, t / 16));
-        const center = sign * max(t - 25, 0) * 0.17;
-        const x = b.x + (b.vertical ? center : r),
-          z = b.z + (b.vertical ? r : center);
-        if (w.depth(x, z) < 2) break;
-        const row = [];
-        for (const u of [-1, -0.94, -0.91, -0.02, 0.02, 0.91, 0.94, 1]) {
-          const px = x + (b.vertical ? u * width : 0),
-            pz = z + (b.vertical ? 0 : u * width);
-          row.push([px, elevation(px, pz) + 0.071, pz]);
-        }
-        if (prev)
-          for (let j = 0; j < 7; j++) {
-            const c = new T.Color(
-              j === 1 || j === 5
-                ? 0xb2ab95
-                : j === 3 && i % 5 > 1
-                  ? 0xcc9c44
-                  : j === 0 || j === 6
-                    ? 0x88816a
-                    : 0x4c4a44,
-            );
-            const opacity = min(1, (96 - i) / 26);
-            for (const v of [
-              prev[j],
-              row[j],
-              row[j + 1],
-              prev[j],
-              row[j + 1],
-              prev[j + 1],
-            ]) {
-              coords.push(...v);
-              tints.push(c.r, c.g, c.b, opacity);
-            }
-          }
-        prev = row;
+// A closed, continuous slab. Adjacent sections use identical endpoint
+// coordinates. Lane paint is a band of triangles in the same surface.
+export function bridgeSurface(b, count) {
+  const positions = [],
+    colors = [],
+    w = b.width / 2;
+  const stripe = [
+    -w,
+    -w + 0.59,
+    -w + 0.69,
+    -0.082,
+    0.082,
+    w - 0.69,
+    w - 0.59,
+    w,
+  ];
+  const stone = new T.Color(0x77776c),
+    tar = new T.Color(0x505359),
+    ivory = new T.Color(0xebe5ca),
+    yellow = new T.Color(0xf0c067);
+  function quad(a, b, c, d, tint) {
+    for (const p of [a, b, c, a, c, d]) {
+      positions.push(...p);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+  }
+  let last;
+  for (let i = 0; i <= count * 2; i++) {
+    const z = b.half * (i / count - 1),
+      h = bridgeHeight(b, z);
+    const row = stripe.map((x) => [x, h, z]);
+    row.push([w, h - 0.62, z], [-w, h - 0.62, z]);
+    if (!i) quad(row[0], row[7], row[8], row[9], stone);
+    if (last) {
+      for (let j = 0; j < 10; j++) {
+        const k = (j + 1) % 10;
+        const paint =
+          j >= 7
+            ? stone
+            : j === 1 || j === 5
+              ? ivory
+              : j === 3 && i % 4 < 2
+                ? yellow
+                : tar;
+        quad(last[j], row[j], row[k], last[k], paint);
       }
     }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
-  geo.setAttribute("color", new T.Float32BufferAttribute(tints, 4));
-  geo.computeVertexNormals();
-  const mesh = new T.Mesh(
-    geo,
-    new T.MeshLambertMaterial({
-      side: T.DoubleSide,
-      vertexColors: true,
-      transparent: true,
-      depthWrite: false,
-    }),
+    last = row;
+  }
+  quad(last[0], last[9], last[8], last[7], stone);
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  const slab = new T.Mesh(
+    g,
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.91 }),
   );
-  mesh.receiveShadow = true;
-  return mesh;
+  slab.castShadow = slab.receiveShadow = true;
+  return slab;
 }

@@ -4,6 +4,7 @@ import * as T from "three";
 // Their collision footprints use the same game coordinates as the visible buildings.
 export function landscape({
   config,
+  district,
   waterways,
   coast,
   forest,
@@ -18,6 +19,7 @@ export function landscape({
   const shelters = [];
   const roof = new T.BoxGeometry();
   function clear(x, z, pad) {
+    if (district?.overlaps(x, z, 5)) return false;
     return (
       (waterways
         ? waterways.depth(x, z) > 6 &&
@@ -244,24 +246,47 @@ export function landscape({
 // Short-range interactions query a local cell list instead of the whole roster.
 export function neighbourhood() {
   const grid = new Map();
+  // All units sharing a sector inspect the same snapshot during this tick.
+  const queries = new Map(),
+    pool = [];
+  function recycle(table) {
+    for (const list of table.values()) {
+      list.length = 0;
+      pool.push(list);
+    }
+    table.clear();
+  }
   const id = (x, z) => x + z * 256;
   function index(units) {
-    grid.clear();
+    recycle(grid);
+    recycle(queries);
     for (const u of units) {
       if (u.inside || u.h <= 0) continue;
       let key = id(Math.floor(u.pos.x / 23), Math.floor(u.pos.z / 23));
-      if (!grid.has(key)) grid.set(key, []);
+      if (!grid.has(key)) grid.set(key, pool.pop() || []);
       grid.get(key).push(u);
     }
   }
   function around(u) {
     const x = Math.floor(u.pos.x / 23),
-      z = Math.floor(u.pos.z / 23),
-      result = [];
+      z = Math.floor(u.pos.z / 23);
     const cells =
-      u.k===59 || u.k===22 || u.k===46 || u.k === 36 || u.k === 37 || u.k === 51 || u.k === 54 || u.k === 53 || u.k===55 || u.k===24
+      u.k === 59 ||
+      u.k === 22 ||
+      u.k === 46 ||
+      u.k === 36 ||
+      u.k === 37 ||
+      u.k === 51 ||
+      u.k === 54 ||
+      u.k === 53 ||
+      u.k === 55 ||
+      u.k === 24
         ? 2
         : 1;
+    const key = id(x, z) + cells * 100000;
+    if (queries.has(key)) return queries.get(key);
+    const result = pool.pop() || [];
+    queries.set(key, result);
     for (let i = x - cells; i <= x + cells; i++)
       for (let j = z - cells; j <= z + cells; j++) {
         const bin = grid.get(id(i, j));

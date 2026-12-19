@@ -6,6 +6,16 @@ export const edgeAt = (map, x) => {
   let a = Math.min(coast.length - 2, Math.floor(u));
   return coast[a] + (coast[a + 1] - coast[a]) * (u - a);
 };
+const styles = new Set(
+  "hutong manhattan paris berlin london highland iraq nile oldtown gulf bund walled tokyo korea rome strait bay winter farm prairie".split(
+    " ",
+  ),
+);
+const models = new Set(
+  "arc arch barn basil blue bolshoi brandenburg buckingham cairotower cathay cctv chapel chrysler citadel clock colosseum customs dom drum eiffel empire farm ferry freedom galata gate grand gwang haye heaven keep kremlin kuwait liberty louvre martyr mausoleum nineveh notredame nuri octagon pagoda palace pantheon pass peter pyramid pyramids reichstag rotunda seminary seoulgate sky sophia station stpaul tokyo victory village wallgate warehouse westminster".split(
+    " ",
+  ),
+);
 export function validate(map) {
   const check = (ok, msg) => {
     if (!ok) throw Error(msg);
@@ -68,7 +78,9 @@ export function validate(map) {
     check(
       mega &&
         t &&
-        ["海岸", "山地", "港湾", "河网", "陆战", "海岛"].includes(t.kind) &&
+        ["城市", "海岸", "山地", "港湾", "河网", "陆战", "海岛"].includes(
+          t.kind,
+        ) &&
         typeof t.tint === "string" &&
         /^[0-9a-f]{6}$/.test(t.tint) &&
         typeof t.landmark === "string" &&
@@ -157,6 +169,45 @@ export function validate(map) {
       "岸线数据无效",
     );
   const grid = mega && basin(map);
+  if (map.city !== undefined) {
+    const c = map.city;
+    check(
+      map.theater &&
+        map.landCover &&
+        c &&
+        styles.has(c.style) &&
+        list(c.ranks, 3200) &&
+        c.ranks.length === map.roads?.length &&
+        c.ranks.every((r) => Number.isInteger(r) && r >= 0 && r <= 2),
+      "街区或路网等级无效",
+    );
+    check(
+      list(c.sights, 10) &&
+        c.sights.length > 0 &&
+        c.sights.every(
+          (s) =>
+            list(s, 6) &&
+            s.length === 6 &&
+            models.has(s[0]) &&
+            s
+              .slice(1, 3)
+              .every(
+                (n) => typeof n === "string" && n.trim() && n.length <= 48,
+              ) &&
+            point(s.slice(3, 5), -12) &&
+            Number.isFinite(s[5]) &&
+            Math.abs(s[5]) <= 360 &&
+            grid.depth(s[3], s[4]) > 1 &&
+            grid.altitude(s[3], s[4]) < 200,
+        ),
+      "城市地标无效",
+    );
+    check(
+      list(map.roads, 3200) &&
+        map.roads.reduce((n, r) => n + (r?.length ?? 10000), 0) <= 10000,
+      "路网过长",
+    );
+  }
   const distance = mega
     ? (x, z) => (grid.altitude?.(x, z) >= 200 ? 0 : grid.depth(x, z))
     : (x, z) => edgeAt(map, x) - z;
@@ -165,6 +216,10 @@ export function validate(map) {
     check(
       point(p, -12) && distance(...p) >= 12,
       "出生点 " + (i + 1) + " 太靠近地图边缘或水域",
+    );
+    check(
+      !map.city?.sights.some((s) => Math.hypot(p[0] - s[3], p[1] - s[4]) < 18),
+      "出生点太靠近地标",
     );
     check(
       map.spawns
@@ -206,7 +261,7 @@ export function validate(map) {
     );
   }
   check(
-    list(map.roads, 64) &&
+    list(map.roads, map.city ? 3200 : 64) &&
       map.roads.every(
         (r) => list(r, 600) && r.length >= 2 && r.every((p) => point(p, 4)),
       ),

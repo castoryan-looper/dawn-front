@@ -90,7 +90,7 @@ withBrowser(async (open) => {
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text().slice(0, 500));
   });
-  await page.selectOption("#region", "10-tide");
+  await page.selectOption("#region", "34-dunkirk");
   await page.click("#go");
   await page.waitForFunction(() => window.battle);
   await page.evaluate(() => {
