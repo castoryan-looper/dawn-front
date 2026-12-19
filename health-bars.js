@@ -24,7 +24,8 @@ export function layoutHealth(units, options) {
     far = scale < 16,
     overview = zoom >= 390;
   const dots = options.dots ?? overview;
-  const crowded = scale < 31 && options.selected > 20;
+  const dense = units.length >= 512 && scale < 27;
+  const crowded = dense || (scale < 31 && options.selected > 20);
   const tactical = far || crowded;
   const buckets = new Map(),
     groups = [];
@@ -62,6 +63,7 @@ export function layoutHealth(units, options) {
           : altitude(u) +
             (u.k === 32 ? 1.78 : human(u.k) ? 0.74 : naval(u.k) ? 1.65 : 1.09),
       dots,
+      !dots && u.mount?.visible ? u.mount.position : undefined,
     );
     if (x < -6 || x > width + 6 || top < 0 || top > height + 28) continue;
     const y = top - (locked ? 25 : dots ? 17 : far ? 14 : 11);
@@ -83,8 +85,8 @@ export function layoutHealth(units, options) {
     const type = hq ? 0 : site ? 5 : groupOf(u.k);
     const merge = tactical && !locked && !site && !hq;
     const key = u.s * 32 + type * 2 + Number(selected);
-    const pitch = far ? 64 : 75,
-      row = far ? 35 : 46;
+    const pitch = dense ? 108 : far ? 64 : 75,
+      row = dense ? 58 : far ? 35 : 46;
     const col = Math.floor(x / pitch),
       line = Math.floor(y / row);
     const index = key * 1000000 + line * 1000 + col;
@@ -186,7 +188,16 @@ export function layoutHealth(units, options) {
   groups.sort((a, b) => b.priority - a.priority);
   const visible = [],
     occupied = new Map();
+  // Leave room for orders and silhouettes on crowded fronts. Hovered,
+  // selected and headquarters badges retain their normal priority.
+  const cap = Math.max(18, Math.floor((width * height) / 22000));
+  const sectors = new Set();
   for (const g of groups) {
+    const sector = ((g.x / 125) | 0) + ((g.y / 76) | 0) * 1024;
+    if (dense && !g.locked && !g.hq) {
+      if (visible.length >= cap) continue;
+      if (sectors.has(sector)) continue;
+    }
     const x = Math.round(clamp(g.x - g.width / 2, 3, width - g.width - 3));
     const y = Math.round(
       clamp(g.high - g.height / 2, 3, height - g.height - 3),
@@ -218,6 +229,7 @@ export function layoutHealth(units, options) {
       if (blocked) continue;
       Object.assign(g, { left: x, top, offset });
       visible.push(g);
+      if (dense) sectors.add(sector);
       for (const k of occupiedCells) {
         if (!occupied.has(k)) occupied.set(k, []);
         occupied.get(k).push(g);

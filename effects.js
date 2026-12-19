@@ -137,6 +137,7 @@ export function effects(scene, camera, audio, destroyed, terrain) {
   const fires = [],
     pulses = [];
   const scarsOnWalls = impactMarks(scene);
+  const onScreen = terrain?.onScreen ?? (() => true);
   const closeToCamera = terrain?.near ?? (() => true);
   const lights = Array.from({ length: 3 }, () => {
     const light = new T.PointLight(0xff9335, 0, 7, 1.75);
@@ -594,6 +595,8 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         ),
       );
     if (damage < 0) {
+      target.h = Math.min(target.a[3], target.h - damage);
+      if (!onScreen(target.pos)) return;
       for (let j = 0; j < 3; j++)
         add(
           0,
@@ -607,7 +610,6 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         );
       if (u.g.visible || target.g.visible)
         audio.event("support", finish, camera, 0.48, u.k);
-      target.h = Math.min(target.a[3], target.h - damage);
       return;
     }
     const visible = u.g.visible || target.g.visible;
@@ -794,6 +796,12 @@ export function effects(scene, camera, audio, destroyed, terrain) {
     scarsOnWalls.step(dt);
     debris.step(dt);
     rounds.begin();
+    // Bound cosmetic work, including sound polyphony, independently of
+    // physical shots. Stable compaction keeps simultaneous hit ordering.
+    let flashes = terrain?.mass?.() ? 58 : Infinity,
+      impacts = flashes,
+      trails = flashes * 3,
+      removed = 0;
     for (let i = flights.length - 1; i >= 0; i--) {
       const f = flights[i];
       f.elapsed += dt;
@@ -801,23 +809,29 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       if (!f.fired) {
         if (f.cell) {
           if (f.shooter.h <= 0) {
-            flights.splice(i, 1);
+            flights[i] = null;
+            removed++;
             continue;
           }
           f.start.copy(f.shooter.shell.localToWorld(f.cell));
         }
         f.fired = true;
-        if (f.visible) discharge(f);
+        if (f.visible && onScreen(f.start) && flashes-- > 0) discharge(f);
       }
       const t = Math.min(1, f.elapsed / f.duration);
+      const draw =
+        f.visible &&
+        (onScreen(f.start) || onScreen(f.target.pos)) &&
+        trails-- > 0;
+      if (t < 1 && !draw) continue;
       const p = f.wall
         ? f.wall.p.clone()
         : !f.drop && f.target.h > 0
           ? aim(f.target)
           : f.finish.clone();
       if (f.type) {
-        rounds.fly(f, p, t);
-        if (f.assisted && t >= 0.72 && !f.splashed && f.visible) {
+        if (draw) rounds.fly(f, p, t);
+        if (draw && f.assisted && t >= 0.72 && !f.splashed && f.visible) {
           f.splashed = true;
           debris.spray(p, 0.75);
           sound("splash", p, 0.72);
@@ -827,14 +841,15 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         if (f.heavy) p.y += 2.7 * t * (1 - t);
       }
       if (t >= 1) {
-        flights.splice(i, 1);
+        flights[i] = null;
+        removed++;
         function hit(v, damage) {
           if (v.h <= 0 || damage <= 0 || (v.dived && f.type !== "torpedo"))
             return;
           const shield = terrain?.intercept?.(v, f.type);
           if (shield) {
             damage *= 0.68;
-            if (f.visible && shield.g.visible && v === f.target) {
+            if (draw && shield.g.visible && v === f.target) {
               const from = aim(shield),
                 to = aim(v);
               to.y += 1.55;
@@ -866,7 +881,12 @@ export function effects(scene, camera, audio, destroyed, terrain) {
           if (f.damage > 0 && f.type && f.type !== "torpedo")
             terrain?.splash?.(f, impact, hit);
         }
-        if (!f.visible && !f.target.g.visible) continue;
+        if (
+          (!f.visible && !f.target.g.visible) ||
+          !onScreen(p) ||
+          impacts-- <= 0
+        )
+          continue;
         if (!f.wall) {
           p.x += rnd(0.35);
           p.z += rnd(0.35);
@@ -946,6 +966,11 @@ export function effects(scene, camera, audio, destroyed, terrain) {
           angle,
         );
       }
+    }
+    if (removed) {
+      let write = 0;
+      for (const flight of flights) if (flight) flights[write++] = flight;
+      flights.length = write;
     }
     for (let i = clouds.length - 1; i >= 0; i--) {
       let c = clouds[i];

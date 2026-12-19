@@ -1,9 +1,11 @@
 // IDs 0–13 preserve the existing roster. Indexes are shared by gallery,
 // production, simulation and AI. The first requirement is the production site.
-export const air = (k) =>
-  [1, 4, 25, 26, 34, 35, 40, 43, 48, 49, 50, 53].includes(k);
-export const naval = (k) =>
-  [23, 24, 55, 51, 52, 54, 27, 56, 36, 37].includes(k);
+// Hot in vision, targeting, avoidance and HUD loops for every actor.
+const domains = new Uint8Array(60);
+for (const k of [1, 4, 25, 26, 34, 35, 40, 43, 48, 49, 50, 53]) domains[k] = 1;
+for (const k of [23, 24, 55, 51, 52, 54, 27, 56, 36, 37]) domains[k] = 2;
+export const air = (k) => domains[k] === 1;
+export const naval = (k) => domains[k] === 2;
 export const human = (k) =>
   (k >= 14 && k <= 16) || (k >= 29 && k <= 31) || [38, 41, 42].includes(k);
 export const building = (k) =>

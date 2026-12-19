@@ -90,7 +90,12 @@ export function sight(X, Z, allied, explored = false, landmarks = []) {
     ctx.fillRect(x - r - 4, y - r - 4, 2 * r + 8, 2 * r + 8);
   }
   const { visible, coverage } = visionGrid(radius);
-  function update(units, t) {
+  let lastArmy, lastTime;
+  const patches = new Map();
+  function update(units, t, displayOnly = false) {
+    if (displayOnly && lastArmy === units && lastTime === t) return;
+    lastArmy = units;
+    lastTime = t;
     for (const u of units)
       if (u.k === 49) u.vision = warningRange(X, u, t);
       else if (u.k === 53) u.vision = u.parked || u.rtb ? 7 : radius(u.k);
@@ -105,20 +110,38 @@ export function sight(X, Z, allied, explored = false, landmarks = []) {
     if (t >= last && t - last < 0.066) return;
     last = t;
     memory.globalCompositeOperation = "destination-out";
-    for (let u of eyes)
-      hole(
-        memory,
-        center + scale * u.pos.x,
-        center + scale * u.pos.z,
-        (u.vision ?? radius(u.k)) * scale,
-      );
+    patches.clear();
+    const crowded = eyes.length >= 128;
+    for (const u of eyes) {
+      const x = center + scale * u.pos.x,
+        y = center + scale * u.pos.z;
+      const r = (u.vision ?? radius(u.k)) * scale;
+      if (
+        !explored &&
+        (!crowded ||
+          u.inkRadius !== r ||
+          Math.abs(u.inkX - x) + Math.abs(u.inkY - y) > 0.45)
+      ) {
+        hole(memory, x, y, r);
+        u.inkX = x;
+        u.inkY = y;
+        u.inkRadius = r;
+      }
+      if (crowded) {
+        // One visual gradient per two-pixel patch. Detection above is exact.
+        const key = Math.floor(x / 2) + 2048 * Math.floor(y / 2),
+          prev = patches.get(key);
+        if (!prev || r > (prev.vision ?? radius(prev.k)) * scale)
+          patches.set(key, u);
+      }
+    }
     mask.globalCompositeOperation = "source-over";
     mask.clearRect(0, 0, size, size);
     mask.fillStyle = "rgba(6,14,23,.58)";
     mask.fillRect(0, 0, size, size);
     mask.drawImage(memory.canvas, 0, 0);
     mask.globalCompositeOperation = "destination-out";
-    for (let u of eyes)
+    for (const u of crowded ? patches.values() : eyes)
       hole(
         mask,
         center + scale * u.pos.x,

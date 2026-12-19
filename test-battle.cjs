@@ -6,9 +6,30 @@ const source = fs
   .readFileSync("game.js", "utf8")
   .replaceAll("requestAnimationFrame(frame);", "")
   .replace(
+    /const realtime\s*=[^;]*;/,
+    process.env.LIVE ? "$&" : "const realtime=(dt)=>simulate(dt);",
+  )
+  .replace(
     "let last = performance.now()",
     `
-  window.battle = {execute,credits:()=>money,command,speak,aviation,issueMove,mining,scene:S,above,animation,sound,scramble,updateWing,aimBatteries,salvo,posts,opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
+  window.battle = {
+    liveFrame:frame,weaponDamage,
+    threadWarm:async()=>{
+      combat.warm();
+      while(!combat.ready&&!combat.disabled)await new Promise(r=>setTimeout(r,5));
+      if(combat.disabled)throw new Error("Worker failed to start");
+    },
+    threadClock:(dt,publish)=>simulate(dt,true,publish),
+    threadBusy:()=>combat.busy,
+    threadInfo:()=>({...combat.info}),threadStep:async()=>{
+    if(!combat.ready)await window.battle.threadWarm();
+    return new Promise(resolve=>{
+      const start=performance.now();
+      let sent;
+      tick(.05,()=>resolve({main:sent-start+performance.now()-combat.info.returned,worker:combat.info.worker}));
+      sent=performance.now();
+    });
+  },execute,credits:()=>money,command,speak,aviation,issueMove,mining,scene:S,above,animation,sound,scramble,updateWing,aimBatteries,salvo,posts,opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
     renderer:R,simulate,screen,selected,district,waterways,delivered,nodes,units:()=>units,clock:()=>t,stats,missing,
     select,deploy,produce,order,queues,remaining,land,coverFor,V,fx,fog,project,mini,move,tech:researched,
     focus(x,z,w=42){cx=x;cz=z;zoom=w;frame(last+50)},
@@ -28,6 +49,7 @@ const bundle = require("esbuild").buildSync({
   bundle: true,
   write: false,
   define: {
+    __BATTLE_WORKER__: require("./worker-source.cjs"),
     __SURFACES__: require("./surfaces/read.cjs"),
     __MAPS__: maps,
     __AUDIO__: "{}",

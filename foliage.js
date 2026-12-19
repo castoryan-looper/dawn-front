@@ -275,7 +275,13 @@ export function canopyMask(cards) {
         );
     };
   }
+  // In mass battles stamp the tiny occlusion texture directly. Thousands
+  // of separate alpha-blended draws over the same pixels can stall Canvas.
+  const field = ctx.createImageData(256, 160);
+  const pixels = new Uint32Array(field.data.buffer);
   return (units, screen, w, h, zoom, renderer) => {
+    const dense = units.length >= 512 && zoom >= 55;
+    if (dense) pixels.fill(0xff000000);
     renderer.getDrawingBufferSize(size);
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -291,6 +297,27 @@ export function canopyMask(cards) {
         continue;
       const [x, y] = screen(u);
       const r = Math.max(7, ((human(u.k) ? 0.85 : 2.15) * w) / zoom);
+      if (x < -r || x > w + r || y < -r || y > h + r) continue;
+      if (dense) {
+        const cx = (x * 256) / w,
+          cy = ((y + 0.14 * r) * 160) / h,
+          rx = (r * 256) / w,
+          ry = (0.95 * r * 160) / h;
+        const right = Math.min(255, Math.ceil(cx + rx)),
+          bottom = Math.min(159, Math.ceil(cy + ry));
+        for (let j = Math.max(0, Math.floor(cy - ry)); j <= bottom; j++) {
+          const dz = ((j + 0.5 - cy) / ry) ** 2;
+          for (let i = Math.max(0, Math.floor(cx - rx)); i <= right; i++) {
+            const d = dz + ((i + 0.5 - cx) / rx) ** 2;
+            if (d >= 1) continue;
+            const k = i + 256 * j;
+            const opacity = Math.min(255, Math.floor((1 - d) * 366));
+            if (opacity > (pixels[k] & 255))
+              pixels[k] = 0xff000000 + opacity * 65793;
+          }
+        }
+        continue;
+      }
       ctx.drawImage(
         disk,
         ((x - r) * 256) / w,
@@ -299,6 +326,7 @@ export function canopyMask(cards) {
         (1.9 * r * 160) / h,
       );
     }
+    if (dense) ctx.putImageData(field, 0, 0);
     mask.needsUpdate = true;
   };
 }

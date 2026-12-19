@@ -70,12 +70,10 @@ export function decide(
     else chase = u.target;
   } else {
     for (const v of nearby) {
-      if (
-        Math.abs(u.pos.x - v.pos.x) > limit + 2 ||
-        Math.abs(u.pos.z - v.pos.z) > limit + 2 ||
-        !eligible(v)
-      )
-        continue;
+      const dx = u.pos.x - v.pos.x,
+        dz = u.pos.z - v.pos.z;
+      const squared = dx * dx + dz * dz;
+      if (squared > (limit + 2) ** 2 || !eligible(v)) continue;
       const d = distance(v);
       if (d > limit) continue;
       const reach = reachFor(v);

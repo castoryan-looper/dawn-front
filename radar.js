@@ -98,6 +98,9 @@ export function radar(el, canvas, X, Z, allied) {
     }
     for (const n of nodes) if (n.known) icon(n.pos, 2.35 * factor, n.color, 2);
     const posts = [];
+    // A whole platoon often projects to one radar pixel. Keep the three
+    // relationships separate and never coalesce structures or selected units.
+    const pixels = units.length >= 256 ? new Set() : null;
     let visibleTargets = 0;
     for (const u of units) {
       if (!u.g.visible || u.h <= 0 || u.inside) continue;
@@ -109,6 +112,16 @@ export function radar(el, canvas, X, Z, allied) {
         continue;
       }
       const site = building(u.k);
+      if (pixels && !site && !u.ring.visible) {
+        const [x, y] = point(u.pos);
+        if (x < -8 || x > 214 || y < -8 || y > 134) continue;
+        const key =
+          Math.round(x / factor) +
+          Math.round(y / factor) * 512 +
+          (u.s === 0 ? 0 : allied(0, u.s) ? 1 : 2) * 131072;
+        if (pixels.has(key)) continue;
+        pixels.add(key);
+      }
       icon(
         u.pos,
         (site ? 2.4 : u.ring.visible ? 2 : 1.55) * factor,

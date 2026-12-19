@@ -1,3 +1,4 @@
+import { formationLod } from "./formation-lod.js";
 import * as T from "three";
 import { air, naval, building } from "./rules.js";
 
@@ -56,7 +57,8 @@ function distantGeometry(source) {
 
 // The simulation, hit testing and animation all retain their original objects.
 // Only replace the draw submissions, after animation has set each local pose.
-export function formationRenderer(scene) {
+export function formationRenderer(scene, model) {
+  const simplified = formationLod(model);
   const cached = new Map(),
     active = [],
     visible = [],
@@ -68,25 +70,48 @@ export function formationRenderer(scene) {
   function collect(part) {
     if (!part.isMesh) return;
     const geometry = distant ? distantGeometry(part.geometry) : part.geometry;
-    const material = part.material;
-    const key = geometry.id + "/" + material.id;
+    add(geometry, part.material, part);
+  }
+  function add(geometry, material, part) {
+    batchFor(geometry, material).parts.push(part);
+  }
+  function batchFor(geometry, material) {
+    const key = geometry.id * 16777216 + material.id;
     let batch = cached.get(key);
     if (!batch) {
-      batch = { geometry, material, parts: [], mesh: null };
+      batch = {
+        geometry,
+        material,
+        parts: [],
+        mesh: null,
+        size: 0,
+        transforms: null,
+      };
       cached.set(key, batch);
     }
-    if (!batch.parts.length) active.push(batch);
-    batch.parts.push(part);
+    if (!batch.parts.length && !batch.size) active.push(batch);
+    return batch;
+  }
+  function pack(geometry, material, transform) {
+    const batch = batchFor(geometry, material);
+    const start = batch.size++ * 16;
+    if (!batch.transforms || start >= batch.transforms.length) {
+      const next = new Float32Array(Math.max(512, start * 2));
+      if (batch.transforms) next.set(batch.transforms);
+      batch.transforms = next;
+    }
+    transform.toArray(batch.transforms, start);
   }
   function upload(batch) {
     const { geometry, material, parts } = batch;
+    const count = parts.length + batch.size;
     let mesh = batch.mesh;
-    if (!mesh || mesh.instanceMatrix.count < parts.length) {
+    if (!mesh || mesh.instanceMatrix.count < count) {
       if (mesh) {
         scene.remove(mesh);
         mesh.dispose();
       }
-      const capacity = Math.max(8, T.MathUtils.ceilPowerOfTwo(parts.length));
+      const capacity = Math.max(8, T.MathUtils.ceilPowerOfTwo(count));
       mesh = batch.mesh = new T.InstancedMesh(geometry, material, capacity);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.frustumCulled = mesh.matrixAutoUpdate = false;
@@ -98,14 +123,19 @@ export function formationRenderer(scene) {
       if (morph) mesh.setMorphAt(i, parts[i]);
     }
     if (morph) mesh.morphTexture.needsUpdate = true;
-    mesh.count = parts.length;
+    if (batch.size)
+      mesh.instanceMatrix.array.set(
+        batch.transforms.subarray(0, batch.size * 16),
+        parts.length * 16,
+      );
+    mesh.count = count;
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, 16 * mesh.count);
     mesh.instanceMatrix.needsUpdate = true;
     mesh.visible = true;
     // Distant platoons still cast a soft contact shadow under each vehicle.
-    mesh.castShadow = !distant && parts[0].castShadow;
-    mesh.receiveShadow = parts[0].receiveShadow;
+    mesh.castShadow = !distant && !!parts[0]?.castShadow;
+    mesh.receiveShadow = !!parts[0]?.receiveShadow;
   }
   return (renderer, camera, units, zoom) => {
     if (units.length < 48) return renderer.render(scene, camera);
@@ -123,10 +153,16 @@ export function formationRenderer(scene) {
           u.mount.visible = false;
         }
       }
+      if (visible.length < 36) for (const u of visible) u.compactPose = false;
       if (visible.length >= 36) {
+        const pixels = renderer.domElement.width / (camera.right - camera.left);
+        const mass = visible.length >= 300 && pixels < 18;
         for (const u of visible) {
-          u.mount.updateMatrixWorld(true);
-          u.g.traverseVisible(collect);
+          u.compactPose = mass && simplified(u, pack);
+          if (!u.compactPose) {
+            u.mount.updateMatrixWorld(true);
+            u.g.traverseVisible(collect);
+          }
           hidden.push(u.mount);
           u.mount.visible = false;
         }
@@ -135,7 +171,7 @@ export function formationRenderer(scene) {
       renderer.render(scene, camera);
     } finally {
       for (const batch of active) {
-        batch.parts.length = 0;
+        batch.size = batch.parts.length = 0;
         if (batch.mesh) batch.mesh.visible = false;
       }
       for (const mount of hidden) mount.visible = true;

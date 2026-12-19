@@ -22,6 +22,39 @@ export function turnHull(u, delta, dt) {
   return turn;
 }
 
+// Arrival and steering must agree on the next segment. In particular,
+// a ship within the waypoint radius can still be behind a pier corner.
+export function seaCourse(u, goal, t, route) {
+  const clear = route.clearSea;
+  if (u.path?.length && !clear(u.pos, u.path[0]) && clear(u.pos, u.pos))
+    u.path = null;
+  if (u.path?.length && u.waypointCheck <= t) {
+    const turn = Math.abs(wrap(u.g.rotation.y - u.checkYaw));
+    if (u.checkPoint.distanceToSquared(u.pos) < 0.09) {
+      // Slow hulls can need eight seconds for an about-face. Keep their
+      // turning target stable and suspend neighbour pressure, not the order.
+      u.clearTrafficUntil = t + 1.45;
+      if (turn < 0.07) u.path = null;
+    }
+    u.waypointCheck = t + 1.2;
+    u.checkYaw = u.g.rotation.y;
+    u.checkPoint.copy(u.pos);
+  }
+  if (!u.path || !u.lastGoal || u.lastGoal.distanceToSquared(goal) > 2.56) {
+    u.waypointCheck = t + 1.2;
+    u.checkYaw = u.g.rotation.y;
+    (u.checkPoint ??= u.pos.clone()).copy(u.pos);
+    u.path = route(u, goal);
+    u.lastGoal = goal.clone();
+  }
+  let n = 0;
+  while (n < u.path.length && u.path[n].distanceToSquared(u.pos) < 0.23 ** 2) {
+    if (n + 1 < u.path.length && !clear(u.pos, u.path[n + 1])) break;
+    n++;
+  }
+  if (n) u.path.splice(0, n);
+}
+
 // Sight along the water route, never through a pier or across a headland.
 // Test the curved step too. At a tight bend the ship loses way and slews
 // slowly until its bow can safely follow the channel.
@@ -60,18 +93,26 @@ export function steerShip(u, dt, t, cruise, clear) {
   );
   const next = p.clone();
   let step = Math.min(d, dt * u.shipSpeed);
+  // Do not orbit a close bend or move farther into a beach while the
+  // bow is pointing away. A shorter stride can follow a tight corner.
   const course = yaw + turn / 2;
-  next.x += step * Math.cos(course);
-  next.z -= step * Math.sin(course);
-  // Preserve a way out of an invalid starting cell after a berth changes.
-  if (
-    (clear(p, next) && clear(next, to)) ||
-    (!clear(p, p) && next.distanceToSquared(to) < d * d)
-  ) {
-    p.copy(next);
-  } else {
-    u.shipSpeed = step = 0;
+  if (theta > 1.32 || (d < 0.4 && theta > 0.18)) step = 0;
+  const escape = !clear(p, p);
+  let moved = false;
+  for (let i = 0; step > 0 && i < 5; i++, step *= 0.5) {
+    next.x = p.x + step * Math.cos(course);
+    next.z = p.z - step * Math.sin(course);
+    if (
+      (clear(p, next) && clear(next, to)) ||
+      (escape && next.distanceToSquared(to) < d * d)
+    ) {
+      p.copy(next);
+      moved = true;
+      break;
+    }
   }
+  if (!moved) u.shipSpeed = step = 0;
+  else u.shipSpeed = step / dt;
   u.lastMoved = t;
   u.stepLength = step;
 }

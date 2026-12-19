@@ -248,19 +248,23 @@ export function networkMatch({
     run(dt, t, step) {
       if (!live || done) return;
       if (!host) return receive(null, null, null, dt);
-      step(dt);
-      const now = clock();
-      const ended = !remaining.some(
-        (n, i) => n && remaining.some((m, j) => m && !allied(i, j)),
-      );
-      if (!ended && (now - last < 0.078 || socket.bufferedAmount > 500000))
-        return;
-      last = now;
-      for (let s = 1; s < players.length; s++)
-        if (players[s].human) frame(s, now);
-      shots = [];
-      losses.length = 0;
-      if (ended) done = true;
+      // A host can publish only a completed combat step, never a half-tick.
+      function publish() {
+        if (!live || done) return;
+        const now = clock();
+        const ended = !remaining.some(
+          (n, i) => n && remaining.some((m, j) => m && !allied(i, j)),
+        );
+        if (!ended && (now - last < 0.078 || socket.bufferedAmount > 500000))
+          return;
+        last = now;
+        for (let s = 1; s < players.length; s++)
+          if (players[s].human) frame(s, now);
+        shots = [];
+        losses.length = 0;
+        if (ended) done = true;
+      }
+      if (step(dt, publish) !== true) publish();
     },
   };
 }

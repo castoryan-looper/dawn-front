@@ -227,7 +227,7 @@ export function motion(scene, elev, fx, zone) {
     }
   }
 
-  function animate(u, t, dt, detail) {
+  function animate(u, t, dt, detail, travelled) {
     if (!(dt > 0)) return;
     const { k, shell } = u;
     if (building(k)) {
@@ -289,7 +289,7 @@ export function motion(scene, elev, fx, zone) {
     const m = (u.motion ??= rig(u));
     if (m.scanner) m.scanner.rotation.y = (t * 2.81 + m.seed) % tau;
     if (u.kick) u.kick = Math.max(0, u.kick - dt * 6);
-    const distance = u.lastMoved === t ? u.stepLength : 0;
+    const distance = travelled ?? (u.lastMoved === t ? u.stepLength : 0);
     const delta = u.g.rotation.y - m.yaw;
     m.yaw = u.g.rotation.y;
     m.turn = damp(

@@ -8,6 +8,7 @@ function bundle({ maps, surfaces, ogg } = {}) {
     bundle: true,
     minify: true,
     define: {
+      __BATTLE_WORKER__: require("./worker-source.cjs"),
       __WEB_EDITION__: String(Boolean(maps)),
       __SURFACES__: surfaces ?? require("./surfaces/read.cjs"),
       __MAPS__: maps ?? require("./maps/read.cjs"),

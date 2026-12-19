@@ -39,7 +39,7 @@ function see(u, v) {
     (u.peerVision ? u.peerVision(v) : u.s !== 0 || v.g?.visible)
   );
 }
-function sidestep(u, r, now, free, defend) {
+export function sidestep(u, r, now, free, defend) {
   if (r.evadeUntil > now && r.point && u.pos.distanceTo(r.point) > 0.55)
     return r.point;
   if (u.nextEvasion > now) return;
@@ -78,7 +78,15 @@ function sidestep(u, r, now, free, defend) {
 }
 // Attack-move can engage, a regular move keeps moving and S holds position.
 // A reachable, visible shooter takes priority over automatically selected prey.
-export function respond(u, plan, now, free, coast, waterways) {
+export function respond(
+  u,
+  plan,
+  now,
+  free,
+  coast,
+  waterways,
+  dodge = sidestep,
+) {
   const r = u.response;
   if (!r) return plan;
   if (now >= r.until) {
@@ -120,7 +128,7 @@ export function respond(u, plan, now, free, coast, waterways) {
         (human(u.k) || air(u.k) || u.h < u.a[3] * 0.75);
       return {
         target: attacker,
-        dest: manual ? u.goal : move ? sidestep(u, r, now, free, true) : null,
+        dest: manual ? u.goal : move ? dodge(u, r, now, free, true) : null,
       };
     }
     const water = waterways
@@ -143,6 +151,6 @@ export function respond(u, plan, now, free, coast, waterways) {
     }
   }
   if (!movable || u.goal || (armed && plan.target)) return plan;
-  const retreat = sidestep(u, r, now, free, false);
+  const retreat = dodge(u, r, now, free, false);
   return retreat ? { target: plan.target, dest: retreat } : plan;
 }

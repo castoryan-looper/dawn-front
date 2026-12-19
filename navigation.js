@@ -6,7 +6,7 @@ import { air, naval } from "./rules.js";
 // Reuse the grid across requests. Search stamps avoid clearing 203,681 cells on each order.
 export function navigatorFor(X, Z, coast, blocked, stride, waterways) {
   const general = terrainRoutes(X, Z, coast, blocked, stride, waterways);
-  const { sail, clearSea } = coastalRoutes(
+  const { sail, clearSea, invalidate } = coastalRoutes(
     X,
     Z,
     coast,
@@ -17,7 +17,10 @@ export function navigatorFor(X, Z, coast, blocked, stride, waterways) {
   );
   const route = (u, v) => (naval(u.k) ? sail(u, v) : general(u, v));
   route.clearSea = clearSea;
-  route.invalidate = () => general.invalidate?.();
+  route.invalidate = () => {
+    general.invalidate?.();
+    invalidate();
+  };
   return route;
 }
 function terrainRoutes(X, Z, coast, blocked, stride, waterways) {

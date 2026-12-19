@@ -1,4 +1,4 @@
-# Dawn Front 0.26.0 · CrazyGames 桌面版检查记录
+# Dawn Front 0.27.0 · CrazyGames 桌面版检查记录
 
 提交候选文件为 `Dawn-Front-CrazyGames.zip`，入口是根目录的 `index.html`。这是静态托管的单人版本，包含 24 个阵营、全部地图、单机任务和遭遇战。浏览器从同一目录加载模型、贴图和配音。完整离线及局域网版继续使用 `play.html` 和 `start-lan.cmd`。这份记录只覆盖提交前检查，未向平台提交或勾选声明。
 
@@ -6,7 +6,7 @@
 
 | 要求 | 结论 | 证据和限制 |
 | --- | --- | --- |
-| 桌面 Chrome 在 20 秒内进入游戏且无错误 | 本机通过 | Chrome 158.0.8127.108，全新配置、无缓存、本机 HTTP、1366 × 768 嵌入页。一次完整运行从开始导航到主菜单可用 0.83 秒，到按 D 后电厂可建 9.60 秒。未发现页面异常、控制台错误和请求错误。需在平台预览中复测 CDN 和目标设备。 |
+| 桌面 Chrome 在 20 秒内进入游戏且无错误 | 本机通过 | Chrome 158.0.8127.108，全新配置、无缓存、本机 HTTP、1366 × 768 嵌入页。一次完整运行从开始导航到主菜单可用 0.87 秒，到按 D 后电厂可建 10.03 秒。未发现页面异常、控制台错误和请求错误。需在平台预览中复测 CDN 和目标设备。 |
 | 适配移动端或标记桌面专用 | 桌面专用 | [主菜单](desktop-023.jpg)标明 Desktop only。支持键鼠。检查了 821 × 462、907 × 510、1077 × 606、1216 × 684 和 1366 × 768 菜单。实际提交时仍需把设备范围设为 Desktop only。 |
 | 默认英文 | 通过 | 无偏好时使用 English，菜单可选七种语言。已保存的语言和静音设置不会被覆盖。 |
 | 第一分钟能理解目标 | 已实现，需观察真人体验 | Quick Play 直接进入第一关。右侧显示保护总部及交付 1,500 矿石的目标。左上角显示[当前动作](training-023.jpg)，对应按钮高亮，提示可关闭。 |
@@ -15,7 +15,7 @@
 
 ## 包体与音频
 
-按 [CrazyGames 技术要求](https://docs.crazygames.com/requirements/technical/)，未接入 SDK 时按文件总大小检查 50 MB 限制。此版本面向 Basic Launch，未接 SDK 或广告。压缩包共 46 个文件，解包后合计 47,060,990 字节。完整离线单文件约 81 MB，不作为此次提交包。适配依据还包括[设备及英文界面要求](https://docs.crazygames.com/requirements/gameplay/)和[新玩家引导建议](https://docs.crazygames.com/requirements/quality/)。
+按 [CrazyGames 技术要求](https://docs.crazygames.com/requirements/technical/)，未接入 SDK 时按文件总大小检查 50 MB 限制。此版本面向 Basic Launch，未接 SDK 或广告。压缩包共 46 个文件，解包后合计 47,130,919 字节。完整离线单文件约 81 MB，不作为此次提交包。适配依据还包括[设备及英文界面要求](https://docs.crazygames.com/requirements/gameplay/)和[新玩家引导建议](https://docs.crazygames.com/requirements/quality/)。
 
 配乐初始音量 60%。可在 Settings → Music 调整，设为 0 即可静音。主菜单不单列开关。[Chrome 自动播放规则](https://developer.chrome.com/blog/autoplay)可能要求先点击或按键才允许 Web Audio 播放。切至其他标签页时配乐淡出。
 
