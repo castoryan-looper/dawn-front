@@ -1,5 +1,6 @@
 const { archipelago, bridgeSurface } = require("./archipelago.js");
-const { terrainRules } = require("./ground.js");
+const { kitFor } = require("./city-kits.js");
+const { terrainRules, terrainLabel } = require("./ground.js");
 const { cityPlan } = require("./district.js");
 const { navigatorFor } = require("./navigation.js");
 const { monument } = require("./monuments.js");
@@ -20,11 +21,44 @@ for (const m of city) {
   const point = ([x, z]) => new Vector3(x, 0, z),
     actor = { pos: point(m.spawns[0]), k: 14 };
   assert(plan.count > 0);
+  const shapes = new Set();
+  for (const group of plan.bins.values())
+    for (const a of group) {
+      const [pattern, wall, roof, trim, shape] = kitFor(a, m.city.style);
+      assert([pattern, wall, roof, trim].every(Number.isInteger));
+      shapes.add(shape);
+    }
+  assert(shapes.size >= 2, m.id);
+  for (const b of w.bridges)
+    assert.equal(terrainLabel(l, w, b.x, b.z)[0], "bridge");
+  for (let x = -2100; x < 2200; x += 137)
+    for (let z = -1300; z < 1320; z += 168) {
+      const [label, ...words] = terrainLabel(l, w, x, z);
+      assert(words.every(Boolean));
+      if (w.deck(x, z)) continue;
+      if (w.depth(x, z) < 0) assert.equal(label, l.at(x, z, 23));
+      else if (w.cliff(x, z)) assert.equal(label, "cliff");
+      else assert.equal(label, l.at(x, z, 14));
+    }
   for (const [x, z] of m.spawns) assert(!plan.overlaps(x, z, 9));
   for (const [id, , , x, z] of plan.sights) {
     assert(plan.overlaps(x, z, 0));
     const geometry = monument(id).geometry;
-    if (geometry.attributes.position.count === 0) {
+    const { position, normal } = geometry.attributes;
+    assert.equal(position.count, normal.count, id);
+    for (let i = 0; i < position.count; i++) {
+      assert(
+        Number.isFinite(position.getX(i) + position.getY(i) + position.getZ(i)),
+        id,
+      );
+      assert(
+        Math.abs(
+          Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1,
+        ) < 0.001,
+        id,
+      );
+    }
+    if (position.count === 0) {
       console.error("Missing", id);
       errors++;
     }

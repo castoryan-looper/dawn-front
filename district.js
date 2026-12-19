@@ -1,4 +1,6 @@
+import { architecture } from "./city-architecture.js";
 import * as T from "three";
+import { aerialBlocks } from "./strategic-view.js";
 import { monument } from "./monuments.js";
 
 // Wall / trim / roof, average height, pitched roof, alignment when no street
@@ -179,98 +181,44 @@ export function cityPlan(map, field, land, stride) {
   return { blocks, overlaps, bins, stone, accent, roof, pitch, count, sights };
 }
 
-function facade() {
-  const mat = new T.MeshStandardMaterial({ roughness: 0.79 });
-  mat.customProgramCacheKey = () => "street-windows";
-  mat.onBeforeCompile = (s) => {
-    const v =
-      "varying vec3 wallPoint;varying vec3 face;varying vec3 dimensions;\n";
-    s.vertexShader =
-      v +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-   dimensions=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-   wallPoint=(position+.5)*dimensions;face=abs(normal);`,
-      );
-    s.fragmentShader =
-      v +
-      s.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-   if(face.y<.5){
-     float u=face.x>.5?wallPoint.z:wallPoint.x;
-     float width=face.x>.5?dimensions.z:dimensions.x;
-     vec2 p=vec2(u/width*floor(width*1.44), (dimensions.y-wallPoint.y)*1.02);
-     vec2 f=fract(p);
-     float vis=1.-smoothstep(.24,.84,max(fwidth(p.x),fwidth(p.y)));
-     float lit=step(.95,fract(sin(dot(floor(p),vec2(32.12,124.2))+width)*156.19));
-     float frame=step(.24,f.x)*step(f.x,.76)*step(.21,f.y)*step(f.y,.79);
-     float ledge=step(.78,f.y)*step(f.y,.86);
-     diffuseColor.rgb*=vec3(1.-.21*ledge*vis-.27*step(wallPoint.y,1.23));
-     vec3 pane=mix(vec3(.033,.057,.073)*(.8+.34*f.y),vec3(.68,.46,.23),lit);
-     diffuseColor.rgb=mix(diffuseColor.rgb,pane,frame*vis*.87);
-   }`,
-      );
-  };
-  return mat;
-}
-
 export function districtView(scene, map, field, plan) {
   const root = new T.Group();
   scene.add(root);
-  const scratch = new T.Object3D(),
-    tint = new T.Color(),
-    batches = [];
-  const nearMat = new T.MeshStandardMaterial({ roughness: 0.93 });
-  const block = new T.BoxGeometry();
-  const hip = new T.CylinderGeometry(0.18, 0.707, 1, 4).rotateY(Math.PI / 4);
-  function batch(geometry, material, limit) {
-    const mesh = new T.InstancedMesh(geometry, material, limit);
-    mesh.frustumCulled = false;
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    mesh.count = 0;
-    root.add(mesh);
-    batches.push(mesh);
-    return (a, y, w, h, d, color, shade = 1) => {
-      if (mesh.count >= limit) return;
-      scratch.position.set(a.x, y, a.z);
-      scratch.rotation.y = a.angle;
-      scratch.scale.set(w, h, d);
-      scratch.updateMatrix();
-      mesh.setMatrixAt(mesh.count, scratch.matrix);
-      mesh.setColorAt(mesh.count++, tint.setHex(color).multiplyScalar(shade));
-    };
-  }
-  const wall = batch(block, facade(), 5000),
-    trim = batch(block, nearMat, 9000),
-    tile = batch(hip, nearMat, 5000);
+  const buildings = architecture(root, map.city.style);
   const monuments = map.city.sights.map(([model, cn, en, x, z, yaw]) => {
     const obj = monument(model);
     obj.position.set(x, field.elevation(x, z), z);
     obj.rotation.y = (yaw * Math.PI) / 180;
     obj.visible = false;
-    root.add(obj);
+    obj.userData.rise = obj.position.y;
+    scene.add(obj);
     return obj;
   });
+  let aerial;
   let ox = -Infinity,
     oz = -Infinity,
     lod = -1;
   return (x, z, span) => {
     root.visible = span < 390;
-    if (!root.visible) return;
+    for (const obj of monuments) {
+      obj.position.y = root.visible ? obj.userData.rise : 0;
+      obj.visible =
+        span < 2100 &&
+        abs(obj.position.x - x) < span + 20 &&
+        abs(obj.position.z - z) < span + 20;
+    }
+    if (!root.visible) {
+      aerial ??= aerialBlocks(scene, map, plan);
+      aerial(span);
+      return;
+    }
+    aerial?.(span);
     const r = span < 100 ? 120 : span < 198 ? 220 : 380;
     if (lod === r && abs(ox - x) < 18 && abs(oz - z) < 18) return;
     lod = r;
     ox = x;
     oz = z;
-    for (const obj of monuments)
-      obj.visible = abs(obj.position.x - x) < r && abs(obj.position.z - z) < r;
-    for (const m of batches) {
-      m.count = 0;
-      m.castShadow = r <= 220;
-    }
+    buildings.clear(r);
     for (let j = floor((z - r) / 64); j <= floor((z + r) / 64); j++)
       for (let i = floor((x - r) / 64); i <= floor((x + r) / 64); i++) {
         const group = plan.bins.get(i + j * 128);
@@ -278,47 +226,9 @@ export function districtView(scene, map, field, plan) {
         for (const a of group) {
           if (abs(a.x - x) > r || abs(a.z - z) > r) continue;
           const y = (a.y ??= field.elevation(a.x, a.z));
-          const { width: w, depth: d, h, variant: v } = a;
-          const shade = 0.76 + v * 0.41;
-          wall(
-            a,
-            y + h / 2 - 0.46,
-            w,
-            h + 0.92,
-            d,
-            v > 0.68 ? plan.accent : plan.stone,
-            shade,
-          );
-          const top = y + h;
-          if (plan.pitch)
-            tile(a, top + 0.45, w + 0.56, 0.94, d + 0.48, plan.roof, shade);
-          else {
-            trim(a, top + 0.074, w + 0.2, 0.17, d + 0.2, plan.roof, shade);
-            if (r < 300)
-              trim(
-                a,
-                top + 0.39,
-                w * 0.51,
-                0.57,
-                d * 0.56,
-                v > 0.5 ? plan.accent : plan.stone,
-                0.77,
-              );
-          }
-          if (r === 120) {
-            trim(a, y + 0.1, w + 0.53, 0.32, d + 0.53, 0x797367);
-            trim(a, top - 0.13, w + 0.16, 0.13, d + 0.16, 0xd1c7ae, 0.84);
-            if (!plan.pitch) trim(a, top + 0.81, 1.07, 0.37, 1, 0x5a6262);
-          }
+          buildings.draw(a, y, r);
         }
       }
-    for (const m of batches) {
-      if (m.count)
-        for (const attr of [m.instanceMatrix, m.instanceColor]) {
-          attr.clearUpdateRanges();
-          attr.addUpdateRange(0, m.count * attr.itemSize);
-          attr.needsUpdate = true;
-        }
-    }
+    buildings.flush();
   };
 }

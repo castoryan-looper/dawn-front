@@ -33,6 +33,18 @@
 - 相关派生数据依 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。机器可读的道路折线、道路等级、调整后的水岸及桥梁分别位于本目录 38–57 号 JSON 的 `roads`、`city.ranks`、`theater.coast` 和 `theater.spans`。制作脚本及数据表见 [art](../art/)。OpenMapTiles 图层定义采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
 - 高程参考 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)。地表格网来自 [ESA WorldCover 2021 v200](https://esa-worldcover.org/en/data-access)。© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. 这些数据独立保留原有许可与署名，详见 [NOTICE](../NOTICE)。
 
+## 地貌、道路和建筑
+
+[街区方案](../city-kits.js) 按 `city.style` 选择外墙、屋脊和构件组合。建筑归属、角度、尺寸和变化种子保存在 [district.js](../district.js) 生成的地块中。战术视角使用实例化墙体、门窗和屋顶设备。视野跨度达到 390 格后按街区分块绘制轮廓和投影，达到 2840 格后每幢楼只保留两个三角面。相同地块也用于通行判断。道路边缘与标线根据实际折线计算，桥跨和引道共享坐标。
+
+[地表绘制](../strategic-view.js) 按相邻样本各自的地貌类别计算覆盖率。等高线间隔为 15 个地图高程单位，随镜头缩放淡出。浅水带参考游戏的离岸距离，不能用于推断实际水深。地表起伏同时使用原始高程、固定种子的微地形和预留平整区。光标提示读取[行军地形](../ground.js)。地貌颜色只作概览，通行仍受地面建筑、桥梁、悬崖和岸线约束。
+
+14 个原创地标网格见 [Landmarks.blend](../art/Landmarks.blend)。这些模型包括太和殿、祈年殿、鼓楼、天安门、光化门、崇礼门、中山陵、浅草寺五重塔、中华门、埃菲尔铁塔、东京塔、帝国大厦、克莱斯勒大厦和伦敦钟楼。两个城市共用鼓楼模型。其余地标见 [monuments.js](../monuments.js)。[沥青](https://polyhaven.com/a/asphalt_02)、[红砖](https://polyhaven.com/a/red_brick_03)、[灰泥](https://polyhaven.com/a/plastered_wall_02)和[瓦片](https://polyhaven.com/a/roof_tiles_14)来自 Poly Haven，使用 [CC0](https://polyhaven.com/license)，可离线加载。
+
+从项目根目录运行 `blender -b --factory-startup --python-exit-code 1 --python art/landmarks.py` 会覆盖同名场景和游戏网格。脚本在 Blender 3.1 验证，检查封闭边界、三角面面积与法线。手工修改前请另存场景。
+
+修改现有场景后，用 `blender -b art/Landmarks.blend --python-exit-code 1 --python art/export_landmarks.py` 单独导出。一个模型对应一个网格对象，名称须与地图 `sights` 的标识一致。物体位置只用于编辑器排版，模型以本地原点为基准。导出器读取旋转、缩放、修改器与材质的显示色，检查量化到千分之一格后的三角形及封闭边界。然后运行 `npm run build` 更新游戏。
+
 ## 重建与校验
 
 已提交的地图可离线运行。只有重新采集时需要网络。区域中心、跨度和瓦片版本在 [city_data.py](../art/city_data.py)，历史背景及地标经纬度在 [city_catalog.py](../art/city_catalog.py)，地图生成规则在 [cities.py](../art/cities.py)。
@@ -42,6 +54,7 @@ python -m pip install numpy scipy requests pillow tifffile shapely mapbox-vector
 python art/city_data.py
 python art/cities.py
 npm run test:cities
+npm run test:city-art
 npm run test:theaters
 ```
 

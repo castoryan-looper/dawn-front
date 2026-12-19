@@ -1,6 +1,6 @@
 {
   "name": "dawn",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
@@ -17,6 +17,7 @@
     "test:bridges": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON bridge-test.cjs",
     "test:cities": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON city-test.cjs",
     "test:orders": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON orders-test.cjs",
+    "test:city-art": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON city-art-test.cjs",
     "test:army": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON army-test.cjs",
     "test:perf": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON perf-test.cjs",
     "test:theaters": "node theater-test.cjs",

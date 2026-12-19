@@ -31,6 +31,34 @@ export function sight(X, Z, allied, explored = false, landmarks = []) {
   };
   const memory = layer(),
     mask = layer();
+  // Remember explored ground for terrain inspection without synchronous
+  // canvas readbacks. The conservative mask grants no live unit visibility.
+  const stride = Math.ceil(X / 2) + 1;
+  const visited = !explored
+    ? new Uint8Array(stride * (Math.ceil(Z / 2) + 1))
+    : null;
+  function known(p) {
+    if (Math.abs(p.x) > X || Math.abs(p.z) > Z) return false;
+    return (
+      explored ||
+      !!visited?.[
+        Math.round((p.z + Z) / 4) * stride + Math.round((p.x + X) / 4)
+      ] ||
+      visible(p)
+    );
+  }
+  function remember(px, py, r) {
+    const x = ((px - center) / scale + X) / 4,
+      y = ((py - center) / scale + Z) / 4;
+    const radius = Math.max(0, (r / scale - 3) / 4);
+    const end = Math.min(Math.floor(y + radius), Math.floor(Z / 2));
+    for (let j = Math.max(0, Math.ceil(y - radius)); j <= end; j++) {
+      const a = Math.sqrt(Math.max(0, radius * radius - (j - y) ** 2));
+      const low = Math.max(0, Math.ceil(x - a));
+      const high = Math.min(stride, Math.floor(x + a) + 1);
+      if (high > low) visited.fill(1, j * stride + low, j * stride + high);
+    }
+  }
   memory.fillStyle = "#050b11";
   if (!explored) memory.fillRect(0, 0, size, size);
   // Public monuments are marked on the paper map. This only cuts the
@@ -47,6 +75,7 @@ export function sight(X, Z, allied, explored = false, landmarks = []) {
     return sightRange(X, k);
   }
   function hole(ctx, x, y, r) {
+    if (ctx === memory && visited) remember(x, y, r);
     const g = ctx.createRadialGradient(
       x,
       y,
@@ -103,8 +132,13 @@ export function sight(X, Z, allied, explored = false, landmarks = []) {
       [c, d] = project(new T.Vector3(0, 0, 1));
     ctx.save();
     ctx.setTransform(a - x, b - y, c - x, d - y, x, y);
-    if (X > 300 && Math.hypot(a - x, b - y) < 2) ctx.globalAlpha = 0.55;
+    const far =
+      (X > 300 || (explored && X > 80)) && Math.hypot(a - x, b - y) < 3;
+    // At strategic scale keep the existing dark geographic overview.
+    // Neither the tactical cursor nor unit visibility uses this blend.
+    if (far) ctx.globalAlpha = explored ? 0.47 : 0.55;
     ctx.drawImage(mask.canvas, -span / 2, -span / 2, span, span);
+    ctx.globalAlpha = 1;
     ctx.fillStyle = "#050b11";
     ctx.beginPath();
     ctx.rect(-5000, -5000, 10000, 10000);
@@ -128,6 +162,7 @@ export function sight(X, Z, allied, explored = false, landmarks = []) {
   }
   return {
     visible,
+    known,
     update,
     draw,
     scans,

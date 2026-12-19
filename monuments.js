@@ -1,3 +1,5 @@
+import library from "./art/landmarks.js";
+import { surfaceMaps } from "./surfaces.js";
 import * as T from "three";
 
 // Original theatre-scale silhouettes. Bake the architecture, ornament and
@@ -53,7 +55,9 @@ export function monument(id) {
     );
   const R = (x, y, z, w, h, d, c, top = 0.36) =>
     part(
-      new T.CylinderGeometry(0.707 * top, 0.707, 1, 4),
+      new T.CylinderGeometry(Math.SQRT1_2 * top, Math.SQRT1_2, 1, 4).rotateY(
+        Math.PI / 4,
+      ),
       x,
       y,
       z,
@@ -61,7 +65,6 @@ export function monument(id) {
       h,
       d,
       c,
-      Math.PI / 4,
     );
   function beam(a, b, w, c) {
     const dir = new T.Vector3(...b).sub(new T.Vector3(...a));
@@ -81,6 +84,31 @@ export function monument(id) {
   function hall(x, z, w, h, d, c, stories = 2, y = 0) {
     B(x, y + h / 2, z, w, h, d, c);
     B(x, y + h, z, w + 0.35, 0.24, d + 0.35, white);
+    B(x, y + h - 0.192, z, w + 0.19, 0.116, d + 0.215, shade);
+    B(x, y + 0.265, z, w + 0.24, 0.46, d + 0.224, stone);
+    for (let f = 1; f < stories; f++)
+      B(x, y + (f * h) / stories, z, w + 0.175, 0.084, d + 0.157, white);
+    for (const s of [-1, 1])
+      for (const v of [-1, 1]) {
+        B(
+          x + s * (w * 0.5 - 0.09),
+          y + h * 0.497,
+          z + v * (d * 0.5 - 0.08),
+          0.35,
+          h + 0.021,
+          0.33,
+          white,
+        );
+        B(
+          x + s * (w * 0.5 - 0.09),
+          y + h - 0.38,
+          z + v * (d * 0.5 - 0.08),
+          0.444,
+          0.236,
+          0.44,
+          stone,
+        );
+      }
     for (const side of [-1, 1])
       for (let j = 0; j < stories; j++) {
         const a = y + ((j + 0.52) * h) / stories;
@@ -113,7 +141,10 @@ export function monument(id) {
   function pillars(w, y, h, z, n, c = white) {
     for (let i = 0; i < n; i++) {
       const x = w * (i / (n - 1) - 0.5);
-      C(x, y + h / 2, z, 0.22, 0.18, h, c, 10);
+      C(x, y + h / 2, z, 0.22, 0.18, h, c, 16);
+      C(x, y + 0.161, z, 0.316, 0.274, 0.255, stone);
+      C(x, y + h - 0.339, z, 0.197, 0.276, 0.214, white);
+      B(x, y + 0.076, z, 0.735, 0.157, 0.741, white);
       B(x, y + h - 0.15, z, 0.57, 0.31, 0.58, c);
     }
   }
@@ -183,181 +214,57 @@ export function monument(id) {
         );
       }
   }
-  function pagoda(w, y, d, color) {
-    B(0, y + 0.68, 0, w - 1.8, 1.46, d - 1.1, red);
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 7; i++)
-        B(
-          (w - 2.1) * (i / 6 - 0.5),
-          y + 0.64,
-          (s * (d - 0.85)) / 2,
-          0.17,
-          1.56,
-          0.22,
-          gold,
-        );
-      B(0, y + 1.43, (s * (d - 0.5)) / 2, w - 0.22, 0.32, 0.37, jade);
-      for (let v of [-1, 1])
-        beam(
-          [s * w * 0.32, y + 1.62, v * d * 0.5],
-          [s * w * 0.52, y + 1.95, v * d * 0.51],
-          0.22,
-          color,
-        );
-    }
-    // A shallow eave, rising roof ridge, and individual roof seams.
-    R(0, y + 1.78, 0, w, 0.36, d, color, 0.76);
-    R(0, y + 2.32, 0, w * 0.76, 0.76, d * 0.76, color, 0.37);
-    const trim =
-      color === gold ? 0xc4862c : color === blue ? 0x204460 : 0x333638;
-    for (let v of [-1, 1]) {
-      for (let i = -13; i <= 13; i++) {
-        const x = (w * i) / 26;
-        beam(
-          [x, y + 1.62, v * d * 0.5],
-          [x * 0.76, y + 1.99, v * d * 0.38],
-          0.052,
-          trim,
-        );
-        beam(
-          [x * 0.76, y + 1.99, v * d * 0.38],
-          [x * 0.28, y + 2.73, v * d * 0.14],
-          0.051,
-          trim,
-        );
-      }
-      B(0, y + 1.58, v * d * 0.5, w, 0.104, 0.19, trim);
-      for (let i = -3; i <= 3; i++) {
-        const x = (i * (w - 2.1)) / 6;
-        B(x, y + 0.71, v * (d - 0.8) * 0.5, 0.24, 1.58, 0.24, red);
-        B(x, y + 1.29, v * (d - 0.61) * 0.5, 0.52, 0.21, 0.32, jade);
-        if (i < 3)
-          B(
-            x + (w - 2.1) / 12,
-            y + 0.66,
-            v * (d - 1.06) * 0.5,
-            (w - 2.1) / 6 - 0.24,
-            0.91,
-            0.16,
-            0x613d29,
-          );
-      }
-    }
-    B(0, y + 2.7, 0, w * 0.5, 0.19, 0.27, color);
-  }
   function dome(x, y, z, r, c) {
     C(x, y + r * 0.33, z, r, r, 0.68 * r, white);
     C(x, y + 0.63 * r, z, r * 1.06, r * 1.06, 0.19, c);
     D(x, y + 0.7 * r, z, r, r, c);
+    for (let j = 0; j < 12; j++) {
+      const a = (j * Math.PI) / 6;
+      C(
+        x + r * Math.sin(a),
+        y + 0.32 * r,
+        z + r * Math.cos(a),
+        0.073,
+        0.068,
+        r * 0.62,
+        stone,
+        8,
+      );
+      const rib = (b) => [
+        x + (r + 0.016) * Math.sin(a) * Math.cos(b),
+        y + r * (0.7 + Math.sin(b)),
+        z + (r + 0.016) * Math.cos(a) * Math.cos(b),
+      ];
+      for (let k = 0; k < 7; k++)
+        beam(
+          rib((k * Math.PI) / 14),
+          rib(((k + 1) * Math.PI) / 14),
+          0.069,
+          stone,
+        );
+    }
     spire(x, y + 1.67 * r, z, 0.18, 0.94, gold);
   }
   const has = (...ids) => ids.includes(id);
-  if (has("eiffel", "tokyo")) {
-    const steelwork = id === "tokyo" ? 0xd34a2b : 0x795748;
-    const levels = [
-      [0, 5],
-      [3.8, 2.9],
-      [7.8, 1.67],
-      [12, 0.83],
-      [16, 0.44],
-      [19, 0.27],
-    ];
-    for (let i = 1; i < levels.length; i++) {
-      const [y, a] = levels[i - 1],
-        [h, b] = levels[i],
-        tint = id === "tokyo" && i % 2 === 0 ? white : steelwork;
-      for (const s of [-1, 1])
-        for (const v of [-1, 1]) {
-          beam([s * a, y, v * a], [s * b, h, v * b], 0.66 - i * 0.081, tint);
-          beam([s * a, y, v * a], [-s * b, h, v * b], 0.13, tint);
-          beam([s * a, y, v * a], [s * b, h, -v * b], 0.13, tint);
-        }
-      B(0, h, 0, b * 2 + 0.64, 0.37, b * 2 + 0.64, tint);
-      if (i === 1 || i === 4) B(0, h + 0.39, 0, b * 2, 0.5, b * 2, slate);
-    }
-    if (id === "eiffel")
-      for (let s of [-1, 1])
-        for (let i = 0; i < 10; i++) {
-          const a = -4 + i * 0.8,
-            b = a + 0.8,
-            arc = (x) => Math.sqrt(Math.max(0, 16 - x * x)) * 0.73;
-          beam(
-            [a, arc(a), s * (5 - arc(a) * 0.57)],
-            [b, arc(b), s * (5 - arc(b) * 0.57)],
-            0.34,
-            steelwork,
-          );
-          beam(
-            [s * (5 - arc(a) * 0.57), arc(a), a],
-            [s * (5 - arc(b) * 0.57), arc(b), b],
-            0.34,
-            steelwork,
-          );
-        }
-    spire(0, 19, 0, 0.21, 3, steelwork);
-  } else if (
-    has(
-      "palace",
-      "drum",
-      "gate",
-      "gwang",
-      "seoulgate",
-      "mausoleum",
-      "pagoda",
-      "heaven",
-    )
-  ) {
-    const ceremonial = has("palace", "mausoleum"),
-      temple = has("pagoda", "heaven");
-    const roof = has("heaven", "mausoleum")
-      ? blue
-      : has("palace", "gate", "drum")
-        ? gold
-        : slate;
-    if (ceremonial)
-      for (const s of [-1, 1])
-        for (let i = -6; i <= 6; i++) {
-          if (Math.abs(i) < 2) continue;
-          B(i, 1.42, s * 4.29, 0.15, 0.78, 0.14, white);
-          B(i, 1.73, s * 4.29, 1, 0.09, 0.12, white);
-        }
-    if (ceremonial || temple)
-      for (let i = 0; i < 3; i++)
-        B(0, 0.24 + i * 0.48, 0, 13 - i, 0.5, 10 - i, white);
-    else gate(13, 3.4, has("gwang", "seoulgate") ? stone : red);
-    const y = temple || ceremonial ? 1.45 : 3.4;
-    if (id === "heaven") {
-      for (let i = 0; i < 3; i++) {
-        const r = 4.7 - 0.8 * i,
-          h = y + i * 3.3;
-        C(0, h + 0.91, 0, r - 0.9, r - 0.9, 1.96, red, 24);
-        for (let j = 0; j < 20; j++)
-          C(
-            (r - 0.91) * Math.cos(j * 0.314),
-            h + 0.84,
-            (r - 0.91) * Math.sin(j * 0.314),
-            0.1,
-            0.1,
-            1.79,
-            gold,
-            6,
-          );
-        C(0, h + 1.76, 0, r - 0.2, r, 0.4, jade, 24);
-        C(0, h + 2.71, 0, r, i === 2 ? 0.19 : r * 0.58, 1.62, blue, 24);
+  const baked = library.models[id];
+  if (baked) {
+    const [count, bytes] = baked,
+      data = Uint8Array.from(atob(bytes), (b) => b.charCodeAt(0));
+    const raw = new DataView(data.buffer);
+    const paint = library.colors.map((c) => new T.Color(c));
+    for (let i = count * 6; i < data.length; i += 7) {
+      const tint = paint[raw.getUint8(i + 6)];
+      for (let j = 0; j < 6; j += 2) {
+        const k = raw.getUint16(i + j, true) * 6;
+        positions.push(
+          raw.getInt16(k, true) / 1000,
+          raw.getInt16(k + 2, true) / 1000,
+          raw.getInt16(k + 4, true) / 1000,
+        );
+        colors.push(tint.r, tint.g, tint.b);
       }
-      spire(0, 11.44, 0, 0.26, 0.83, gold);
-    } else if (id === "pagoda") {
-      for (let i = 0; i < 5; i++)
-        pagoda(7 - i * 0.68, y + i * 2.35, 7 - i * 0.68, slate);
-      spire(0, 13.5, 0, 0.2, 3, gold);
-    } else {
-      pagoda(12, y, 7, roof);
-      pagoda(9.7, y + 2.12, 5.42, roof);
-      if (ceremonial)
-        for (let i = 0; i < 5; i++)
-          B(0, 0.15 + i * 0.27, 6 - i * 0.57, 3, 0.29 + i * 0.27, 0.63, stone);
     }
-  } else if (has("empire", "chrysler", "freedom", "pyramid", "cctv")) {
+  } else if (has("freedom", "pyramid", "cctv")) {
     if (id === "cctv") {
       beam([-4, 0, -2], [-1, 14, -3], 3.7, glass);
       beam([4, 0, 2], [3, 12, 0], 3.7, glass);
@@ -388,48 +295,6 @@ export function monument(id) {
         );
       }
       spire(0, 17, 0, 0.18, 5, white);
-    } else {
-      const c = id === "empire" ? sand : stone;
-      hall(0, 0, 8, 4, 7, c, 3);
-      hall(0, 0, 6, 3, 5, c, 3, 4);
-      hall(0, 0, 4, 8, 3.8, c, 8, 7);
-      for (const side of [-1, 1]) {
-        for (const [width, depth, y, h, n] of [
-          [8, 7, 0, 4, 7],
-          [6, 5, 4, 3, 5],
-          [4, 3.8, 7, 8, 3],
-        ]) {
-          for (let i = 0; i <= n; i++)
-            B(
-              (i / n - 0.5) * width,
-              y + h / 2,
-              (side * depth) / 2,
-              0.15,
-              h,
-              0.37,
-              white,
-            );
-          for (let i = 0; i < n; i++)
-            B(
-              (side * width) / 2,
-              y + h / 2,
-              (i / (n - 1) - 0.5) * depth,
-              0.35,
-              h,
-              0.14,
-              white,
-            );
-          B(0, y + h - 0.15, (side * depth) / 2, width, 0.17, 0.2, shade);
-        }
-      }
-      if (id === "chrysler")
-        for (let i = 0; i < 5; i++)
-          D(0, 15 + i * 0.75, 0, 2.24 - i * 0.38, 1.5, steel);
-      else {
-        B(0, 15.8, 0, 2.7, 2, 2.7, c);
-        C(0, 17.4, 0, 0.92, 0.68, 1.7, white);
-      }
-      spire(0, 18, 0, 0.32, 3.7, white);
     }
   } else if (id === "liberty") {
     R(0, 1.9, 0, 7, 3.8, 7, stone, 0.7);
@@ -494,11 +359,11 @@ export function monument(id) {
         beam([v * 4.5, 0, 0], [v * 2.8, 3, 0], 1.21, shade);
         beam([v * 4.45, 3.23, 0], [v * 1.3, 1.3, 0], 0.32, gold);
       }
-  } else if (has("westminster", "customs", "ferry", "kremlin", "clock")) {
-    const c = id === "kremlin" ? red : id === "westminster" ? sand : stone;
+  } else if (has("customs", "ferry", "kremlin", "clock")) {
+    const c = id === "kremlin" ? red : stone;
     if (id !== "clock") hall(0, 0, 12, 3.9, 4, c, 3);
-    const x = id === "westminster" ? 4 : 0,
-      h = has("westminster", "kremlin") ? 11 : 8;
+    const x = 0,
+      h = has("kremlin") ? 11 : 8;
     hall(x, 1, 2.87, h, 2.84, c, 6);
     for (const s of [-1, 1])
       for (const v of [-1, 1])
@@ -507,9 +372,7 @@ export function monument(id) {
     B(x, h + 2.4, 1, 3.12, 0.35, 3.12, white);
     R(x, h + 3.8, 1, 2.93, 2.62, 2.93, id === "kremlin" ? jade : slate, 0.11);
     spire(x, h + 5, 1, 0.17, 1.39, gold);
-    if (id === "westminster")
-      for (let i = -5; i <= 1; i++) spire(i, 3.88, -0.8, 0.32, 1.8, sand);
-  } else if (has("keep", "pass", "citadel", "wallgate", "nineveh")) {
+  } else if (has("keep", "pass", "citadel", "nineveh")) {
     const c = id === "pass" ? shade : id === "citadel" ? sand : stone;
     if (id === "pass") {
       for (let s of [-1, 1])
@@ -540,7 +403,6 @@ export function monument(id) {
               B(s * 5 + j, 6.2, v * 2.41, 0.58, 0.66, 2.7, c);
         }
       if (id === "citadel") dome(0, 4, 0, 2.23, steel);
-      if (id === "wallgate") pagoda(8, 4.14, 4.95, slate);
     }
   } else if (has("colosseum", "rotunda")) {
     if (id === "colosseum") {
@@ -786,14 +648,18 @@ export function monument(id) {
   } else throw new Error("Unknown landmark " + id);
   B(
     0,
-    -0.54,
+    -1.47,
     0,
     13.8,
-    1.14,
+    3.06,
     10.96,
     has("pyramids", "nuri", "pass") ? sand : stone,
   );
 
+  for (const sign of [-1, 1]) {
+    B(sign * 6.83, 0.09, 0, 0.19, 0.108, 10.9, stone);
+    B(0, 0.09, sign * 5.39, 13.51, 0.114, 0.207, stone);
+  }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
@@ -805,6 +671,10 @@ export function monument(id) {
   stonework.customProgramCacheKey = () => "landmark-stone";
   stonework.onBeforeCompile = (s) => {
     const varying = "varying vec3 localPoint;\n";
+    const textured = surfaceMaps(s, {
+      plasterLand: "plastered_wall_02-Diffuse",
+      stoneLand: "brushed_concrete-Diffuse",
+    });
     s.vertexShader =
       varying +
       s.vertexShader.replace(
@@ -818,6 +688,21 @@ export function monument(id) {
         "#include <color_fragment>",
         `#include <color_fragment>
       vec3 p=localPoint;
+      ${
+        textured
+          ? `
+        vec3 planeDir=abs(normalize(cross(dFdx(p),dFdy(p))));
+        vec2 coord=planeDir.y>.63?p.xz:planeDir.x>planeDir.z?p.zy:p.xy;
+        float castLight=texture2D(stoneLand,coord*.52).g;
+        float lime=texture2D(plasterLand,coord*.311).r;
+        diffuseColor.rgb*=clamp(.284+.674*castLight+.446*lime,.68,1.24);
+        vec2 tiles=coord*vec2(1.79,3.57);
+        tiles.x+=.5*mod(floor(tiles.y),2.);
+        vec2 joints=smoothstep(vec2(.0),max(fwidth(tiles)*.85,vec2(.026)),fract(tiles));
+        diffuseColor.rgb*=1.-(1.-min(joints.x,joints.y))*(1.-smoothstep(.1,.32,length(fwidth(tiles))))*.137;
+      `
+          : ""
+      }
       vec3 grain=fract(floor(p*7.)*vec3(.151,.327,.243));
       float grit=fract(dot(grain,grain.yzx+6.734));
       float shadow=smoothstep(.02,1.53,p.y);

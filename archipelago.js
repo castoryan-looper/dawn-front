@@ -1,3 +1,5 @@
+import { localRelief } from "./relief.js";
+import { strategicView, landDetails } from "./strategic-view.js";
 import { streets } from "./streets.js";
 import { groundFinish } from "./surfaces.js";
 import { oceanMaterial } from "./ocean.js";
@@ -96,10 +98,35 @@ export function archipelago(map) {
           ramps.get(key).push({ x, z, b, sign });
         }
     }
+  const detailHeight = localRelief(map),
+    plazas = new Map();
+  for (const [, , , x, z] of map.city?.sights || []) {
+    const plaza = { x, z, y: naturalHeight(x, z, depth(x, z)) };
+    for (let j = Math.floor((z - 26) / 64); j <= Math.floor((z + 26) / 64); j++)
+      for (
+        let i = Math.floor((x - 26) / 64);
+        i <= Math.floor((x + 26) / 64);
+        i++
+      ) {
+        const id = i + 128 * j;
+        if (!plazas.has(id)) plazas.set(id, []);
+        plazas.get(id).push(plaza);
+      }
+  }
   function relief(x, z, d) {
     let y = naturalHeight(x, z, d);
     if (d < 0) return y;
-    const near = ramps.get(Math.floor(x / 64) + 128 * Math.floor(z / 64));
+    const zone = Math.floor(x / 64) + 128 * Math.floor(z / 64);
+    const local = plazas.get(zone);
+    if (local)
+      for (const p of local) {
+        const range = (x - p.x) ** 2 + (z - p.z) ** 2;
+        if (range < 26 ** 2) {
+          const f = min(1, (26 ** 2 - range) / (26 ** 2 - 10 ** 2));
+          y += (p.y - y) * f * f * (3 - 2 * f) * min(1, d / 3);
+        }
+      }
+    const near = ramps.get(zone);
     if (near)
       for (const r of near) {
         const dx = x - r.x,
@@ -119,14 +146,20 @@ export function archipelago(map) {
     for (const [px, pz] of map.spawns)
       if (abs(x - px) < 92 && abs(z - pz) < 92)
         d = min(d, max(0, hypot(x - px, z - pz) - 24));
-    return (
-      0.46 * a +
-      (altitude ? min(1, d / 56) * altitude(x, z) * 0.048 : 0) +
-      (map.city ? 0.12 : 1) *
-        min(1, d / 68) *
-        (0.5 + 0.5 * sin(x / 51 + z / 18)) *
-        (2.8 + 2.7 * cos(z / 25 - x / 21)) +
-      0.15 * a * sin(x / 8) * cos(z / 6) * min(d / 18, 1)
+    const ramp = min(1, d / 56),
+      local = min(1, d / 28);
+    const grade = altitude
+      ? altitude(x, z) * (map.city?.style === "highland" ? 0.09 : 0.061)
+      : 0;
+    const floor = 0.46 * a;
+    const small =
+      detailHeight(x, z) +
+      0.096 * sin(x * 0.93 + z * 0.12) * cos(z * 0.71 - x * 0.09);
+    return max(
+      0.16 * a,
+      floor +
+        grade * ramp * ramp * (3 - 2 * ramp) +
+        small * local * local * (3 - 2 * local),
     );
   }
   function ground(x, z) {
@@ -188,8 +221,8 @@ function bridgeHeight(b, t) {
   return 0.47 + 2.65 * u * u * (3 - 2 * u);
 }
 
-// Reuse the close mesh while the view moves. At high altitude the survey chart
-// replaces millions of subpixel triangles. No world-sized height buffer is allocated.
+// The close terrain follows the camera. The strategic shader reads survey
+// samples in world coordinates, leaving the small chart for the radar.
 export function islandScene(scene, field, tile, chart, env) {
   const { waterways: w, X, Z } = field;
   const { depth, relief, colors } = w;
@@ -206,8 +239,15 @@ export function islandScene(scene, field, tile, chart, env) {
   });
   mat.onBeforeCompile = (s) => {
     s.uniforms.detail = { value: detail };
+    s.vertexShader =
+      "attribute vec3 habitat; varying vec3 blendLand; varying float depthToBank; attribute float shore;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nblendLand=habitat; depthToBank=shore;",
+      );
     s.fragmentShader =
-      "uniform sampler2D detail;\n" +
+      "uniform sampler2D detail; varying vec3 blendLand; varying float depthToBank;\n" +
+      landDetails +
       s.fragmentShader.replace("#include <map_fragment>", "").replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -218,16 +258,18 @@ export function islandScene(scene, field, tile, chart, env) {
   };
   mat.map = detail;
   groundFinish(mat);
-  const drawRoads = streets(mat, field);
+  streets(mat, field);
   const clock = { value: 0 };
   const seaMat = oceanMaterial(clock, true);
   const geo = new T.PlaneGeometry(1, 1, 216, 216);
   const p = geo.attributes.position,
     uv = geo.attributes.uv;
   const tint = new T.BufferAttribute(new Float32Array(p.count * 3), 3),
+    habitat = new T.BufferAttribute(new Float32Array(p.count * 3), 3),
     shore = new T.BufferAttribute(new Float32Array(p.count), 1);
   geo.setAttribute("color", tint);
   geo.setAttribute("shore", shore);
+  geo.setAttribute("habitat", habitat);
   const land = new T.Mesh(geo, mat),
     water = new T.Mesh(geo, seaMat);
   land.receiveShadow = true;
@@ -245,18 +287,25 @@ export function islandScene(scene, field, tile, chart, env) {
   scene.add(bridgeGroup);
 
   for (const b of w.bridges) bridgeGroup.add(makeBridge(b));
-  let ox, oz, step;
+  let ox, oz, step, strategy;
   function update(x, z, span, t) {
     clock.value = t;
     const size = span < 97 ? 1 : span < 193 ? 2 : 4;
     land.visible = water.visible = bridgeGroup.visible = span < 390;
-    if (!land.visible) return;
+    far.visible = land.visible;
+    if (!land.visible) {
+      strategy ??= strategicView(scene, field);
+      strategy.visible = true;
+      strategy.material.uniforms.clock.value = t;
+      return;
+    }
+    if (strategy) strategy.visible = false;
     if (step === size && abs(ox - x) < step * 23 && abs(oz - z) < step * 23)
       return;
     step = size;
     ox = round(x / step) * step;
     oz = round(z / step) * step;
-    drawRoads?.(ox, oz, step);
+
     const color = new T.Color(),
       soil = new T.Color(0xc1ac81),
       grass = new T.Color(...colors.map((c) => c / 255)).convertSRGBToLinear();
@@ -269,7 +318,8 @@ export function islandScene(scene, field, tile, chart, env) {
         z = oz + (Math.floor(i / 217) - 108) * step;
       const d = depth(x, z);
       shore.setX(i, d);
-      p.setXYZ(i, x, relief(x, z, d), z);
+      const height = relief(x, z, d);
+      p.setXYZ(i, x, height, z);
       uv.setXY(i, x / 73, z / 73);
       const grain =
         0.87 +
@@ -289,9 +339,16 @@ export function islandScene(scene, field, tile, chart, env) {
             .multiplyScalar(grain);
         else color.lerp(peak, h / 272);
       }
+      habitat.setXYZ(i, 0, 0, 0);
       if (d > 3 && (!w.altitude || w.altitude(x, z) < 200)) {
         const kind = env.at(x, z, 14),
           mix = shades[kind];
+        habitat.setXYZ(
+          i,
+          Number(kind === "town"),
+          Number(kind === "crop"),
+          Number(kind === "woods"),
+        );
         if (mix)
           color.lerp(
             mix,
@@ -300,7 +357,18 @@ export function islandScene(scene, field, tile, chart, env) {
       }
       tint.setXYZ(i, color.r, color.g, color.b);
     }
-    for (const a of [p, uv, tint, shore]) a.needsUpdate = true;
+    // Shade shallow hollows from neighbouring vertices already sampled.
+    if (step <= 2)
+      for (let i = 217; i < p.count - 217; i++) {
+        if (i % 217 < 1 || i % 217 === 216 || shore.getX(i) <= 6) continue;
+        const pit =
+          p.getY(i) -
+          0.25 *
+            (p.getY(i - 1) + p.getY(i + 1) + p.getY(i - 217) + p.getY(i + 217));
+        const ao = max(0.46, min(1.21, 1 + pit * (step === 1 ? 2.4 : 1.09)));
+        tint.setXYZ(i, tint.getX(i) * ao, tint.getY(i) * ao, tint.getZ(i) * ao);
+      }
+    for (const a of [p, uv, tint, shore, habitat]) a.needsUpdate = true;
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
   }

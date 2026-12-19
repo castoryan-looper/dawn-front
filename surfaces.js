@@ -25,9 +25,19 @@ function sample(name) {
   }
   return textures.get(name);
 }
-export function surfaceMaps(s, names) {
+// Headless and reduced bundles can omit the optional image collection.
+// Analytical road markings and tactical colours still need valid samplers.
+let neutral;
+function neutralTone() {
+  if (!neutral) {
+    neutral = new T.DataTexture(new Uint8Array([112, 112, 112, 255]), 1, 1);
+    neutral.needsUpdate = true;
+  }
+  return neutral;
+}
+export function surfaceMaps(s, names, allowNeutral = false) {
   for (const [slot, name] of Object.entries(names)) {
-    const value = sample(name);
+    const value = sample(name) ?? (allowNeutral ? neutralTone() : null);
     if (!value) return false;
     s.uniforms[slot] = { value };
     s.fragmentShader = "uniform sampler2D " + slot + ";\n" + s.fragmentShader;

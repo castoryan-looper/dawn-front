@@ -398,6 +398,29 @@ export function terrainMesh(field, material, tile) {
   for (let i = 0; i < pos.count; i++)
     pos.setZ(i, field.elevation(pos.getX(i), -pos.getY(i)));
   geo.computeVertexNormals();
+  // Reuse the full ground positions, relief normals and texture coordinates.
+  // Only the index spacing changes as cells become smaller than a pixel.
+  const levels = new Map([[1, geo.index]]);
+  geo.userData.updateLod = (span) => {
+    const step = span < 195 ? 1 : span < 390 ? 2 : 4;
+    if (!levels.has(step)) {
+      const idx = new Uint32Array(6 * (640 / step) ** 2);
+      let n = 0;
+      for (let z = 0; z < 640; z += step)
+        for (let x = 0; x < 640; x += step) {
+          const a = z * 641 + x,
+            b = a + 641 * step;
+          idx[n++] = a;
+          idx[n++] = b;
+          idx[n++] = a + step;
+          idx[n++] = b;
+          idx[n++] = b + step;
+          idx[n++] = a + step;
+        }
+      levels.set(step, new T.BufferAttribute(idx, 1));
+    }
+    geo.setIndex(levels.get(step));
+  };
   const tex = new T.Texture(tile);
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   tex.needsUpdate = true;
@@ -410,8 +433,8 @@ export function terrainMesh(field, material, tile) {
         "#include <map_fragment>",
         `#include <map_fragment>
     vec3 grain=texture2D(detail,vMapUv*6.5).rgb;
-    vec3 grit=texture2D(detail,vMapUv*24.3).rgb;
-    diffuseColor.rgb *= clamp(.17+grain*1.4+grit*.55,.34,1.75);`,
+    vec3 groundSpecks=texture2D(detail,vMapUv*24.3).rgb;
+    diffuseColor.rgb *= clamp(.17+grain*1.4+groundSpecks*.55,.34,1.75);`,
       );
   };
   return geo;

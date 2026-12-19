@@ -113,6 +113,10 @@ export function wildlands(scene, field, cards, plane, cliffs, land, district) {
   add("brush", plane, cards.brush, 5500);
   add("palm", plane, cards.palm, 6000);
   add("rock", cliffs[0].geometry, cliffs[0].material, 2200);
+  // Most of the cliff field is sub-pixel rubble by the second zoom band.
+  // Share a low-poly outcrop instead of drawing the close model everywhere.
+  const outcrop = new T.IcosahedronGeometry(0.714, 0).scale(1, 0.82, 1.09);
+  add("outcrop", outcrop, cliffs[0].material, 2200);
   const dummy = new T.Object3D(),
     tint = new T.Color();
   let last = "";
@@ -152,7 +156,7 @@ export function wildlands(scene, field, cards, plane, cliffs, land, district) {
             crop: 0.023,
             plain: 0.028,
             snow: 0.02,
-            town: 0.007,
+            town: map.city ? 0.129 : 0.007,
           }[c];
           if (
             !chance ||
@@ -178,8 +182,18 @@ export function wildlands(scene, field, cards, plane, cliffs, land, district) {
           if (c === "woods" && land.tropical && rand() < (d < 25 ? 0.77 : 0.21))
             c = "palm";
           if (c === "sand" || c === "snow") c = "rock";
+          if (c === "town" && map.city)
+            c =
+              land.arid && cards.palm
+                ? "palm"
+                : draw < 0.082
+                  ? "woods"
+                  : "brush";
           if (!batches[c]) c = "brush";
-          const m = batches[c],
+          const distantRock =
+            c === "rock" &&
+            (R > 3 || Math.abs(sx - X) > 1 || Math.abs(sz - Z) > 1);
+          const m = distantRock ? batches.outcrop : batches[c],
             r = 0.68 + rand() * 0.56;
           const h = r * { woods: 3.56, palm: 4.27, brush: 0.96, rock: 0.72 }[c];
           const width =

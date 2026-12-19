@@ -259,3 +259,19 @@ export function terrainRules(map, depth, elevation, water) {
     describe,
   };
 }
+
+// Strategic readout shares the movement queries and bridge/cliff exceptions.
+// Keep the component labels separate for all the UI languages.
+export function terrainLabel(land, water, x, z) {
+  if (water.deck?.(x, z)) return ["bridge", "桥梁"];
+  const type = land.at(x, z, water.depth(x, z) < 0 ? 23 : 14);
+  const name = surfaces[type][0];
+  if (type === "sea" || type === "shoal" || type === "shore")
+    return [type, name];
+  if (water.cliff?.(x, z)) return ["cliff", "陡崖", "不可通行"];
+  if ((water.altitude?.(x, z) ?? 0) >= 145) return [type, name, "山地"];
+  const h = water.ground;
+  if (Math.hypot(h(x + 2, z) - h(x - 2, z), h(x, z + 2) - h(x, z - 2)) > 0.24)
+    return [type, name, "坡地"];
+  return [type, name];
+}

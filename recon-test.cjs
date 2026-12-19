@@ -31,6 +31,10 @@ withBrowser(async (open) => {
   await page.click("#go");
   await page.waitForFunction(() => window.battle);
   await page.evaluate(() => battle.render());
+  assert.equal(
+    await page.evaluate(() => battle.fog.known(battle.V(1152, 0))),
+    false,
+  );
   await page.keyboard.press("v");
   await page.evaluate(() => battle.render());
   assert.match(await page.innerText("#survey"), /取消/);
@@ -92,6 +96,8 @@ withBrowser(async (open) => {
     }
     d.advance(10.2);
     if (d.fog.visible(scan.pos) || d.fog.scans.length) throw Error("expired");
+    if (!d.fog.known(scan.pos))
+      throw Error("lost surveyed terrain after live vision ended");
     d.advance(25);
     d.render();
     if (document.querySelector("#survey").disabled) throw Error("ready");

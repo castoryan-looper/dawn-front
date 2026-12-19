@@ -83,7 +83,7 @@ import {
 import { commandAI, drills } from "./strategy.js";
 import { armor, armorFactor } from "./protection.js";
 import { cityPlan, districtView } from "./district.js";
-import { terrainRules } from "./ground.js";
+import { terrainRules, terrainLabel } from "./ground.js";
 import { flora, wildlands, canopyMask, groundCover } from "./foliage.js";
 import { islandScene } from "./archipelago.js";
 import { garrisons } from "./garrison.js";
@@ -232,6 +232,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   const distanceToCoast = (x, z) =>
     waterways ? waterways.depth(x, z) : coast(x) - z;
   const land = terrainRules(config, distanceToCoast, elev, waterways);
+  const terrainProbe = waterways ?? { depth: distanceToCoast, ground: elev };
   const district = config.city ? cityPlan(config, field, land, stride) : null;
   const dry = (x, z, r = 0.85) =>
     distanceToCoast(x, z) >= r &&
@@ -358,7 +359,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   const ground = document.createElement("canvas");
   ground.width = ground.height = 2048;
   let gc = ground.getContext("2d");
-  let refreshIslands;
+  let refreshIslands, refreshCoast;
   if (waterways) {
     ground.width = 1152;
     ground.height = 704;
@@ -473,6 +474,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         : new T.PlaneGeometry(128, 128),
       landMat,
     );
+    if (field) refreshCoast = floor.geometry.userData.updateLod;
     groundFinish(landMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -2464,6 +2466,23 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     mouse = [0, 0],
     start = null,
     box = $("box");
+  const terrainInk = {
+    sea: "#479bcd",
+    shoal: "#52dcdf",
+    wet: "#52c2a5",
+    shore: "#e1d39f",
+    woods: "#76be68",
+    brush: "#a8bd63",
+    plain: "#c3d582",
+    crop: "#f5c059",
+    road: "#ede6d8",
+    bridge: "#ffab63",
+    town: "#cfad8e",
+    cliff: "#ff7857",
+    rock: "#c5b9a1",
+    snow: "#d8f2ff",
+    sand: "#f1ce88",
+  };
   function view() {
     cx = clamp(cx, X - 3);
     cz = clamp(cz, Z - 3);
@@ -2480,7 +2499,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       bottom: -h + shift,
     });
     const k = Math.max(1, zoom / 46, (zoom * H) / W / 46);
-    C.position.set(cx + 19 * k, 37 * k, cz + 39 * k);
+    // Preserve enough depth resolution for glazing, roof ribs and flashings.
+    C.far = 120 + 128 * k;
+    const aimHeight = waterways
+      ? elev(cx, cz) * Math.min(1, Math.max(0, (155 - zoom) / 60))
+      : 0;
+    C.position.set(cx + 19 * k, aimHeight + 37 * k, cz + 39 * k);
     sun.position.set(cx - 79, 76, cz - 32);
     const halfShadow = zoom < 34 ? 31 : zoom < 70 ? 55 : 98;
     if (sun.shadow.camera.right !== halfShadow) {
@@ -2494,7 +2518,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     }
     sun.target.position.set(cx, 0, cz);
     sun.castShadow = settings.shadows && zoom < 155;
-    C.lookAt(cx, 0, cz);
+    C.lookAt(cx, aimHeight, cz);
     C.updateProjectionMatrix();
     C.updateMatrixWorld();
     if (waterways) {
@@ -2503,6 +2527,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       refreshIslands(cx, cz, extent, t);
     }
     const span = Math.max(zoom, ((zoom * H) / W) * 1.4);
+    refreshCoast?.(zoom);
     cityView?.(cx, cz, span);
     scatter?.(cx, cz, span);
     undergrowth(cx, cz, span);
@@ -2534,7 +2559,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       new T.Plane(new T.Vector3(0, 1, 0)),
       new T.Vector3(),
     );
-    if (!field || flat) return p;
+    if (!field || flat || (waterways && !scenery.visible)) return p;
     let ox = p.x,
       z = p.z;
     for (let i = 0; i < 4; i++) {
@@ -2549,7 +2574,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       v.x += offset.x;
       v.z += offset.z;
     }
-    v.y += h + (flat ? 0 : elev(p.x, p.z));
+    v.y += h + (flat || (waterways && !scenery.visible) ? 0 : elev(p.x, p.z));
     v.project(C);
     return [((1 + v.x) * W) / 2, ((1 - v.y) * H) / 2];
   }
@@ -2561,7 +2586,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     for (let u of units) {
       if (!u.g.visible) continue;
       let [a, b] =
-          waterways && zoom >= 155 ? project(u.pos, 0, true) : screen(u),
+          field && zoom >= 155 ? project(u.pos, 0, !!waterways) : screen(u),
         d = Math.hypot(x - a, y - b);
       if (
         d < closest &&
@@ -3862,14 +3887,14 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       zoom,
       mini.point,
     );
-    if (waterways && zoom >= 155) {
+    if (field && zoom >= 155) {
       for (let u of units)
         if (
           u.g.visible &&
           u.h > 0 &&
           (zoom < 900 || u === bases[u.s] || u.ring.visible)
         ) {
-          const [x, y] = project(u.pos, 0, true);
+          const [x, y] = project(u.pos, 0, !!waterways);
           const r = u === bases[u.s] ? 6 : u.ring.visible ? 3.7 : 2.2;
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -4258,7 +4283,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         height: H,
         hover,
         focus: inspected,
-        dots: !!waterways && zoom >= 155,
+        dots: !!field && zoom >= 155,
         selected: selection.length,
         clock: t,
         history: healthHistory,
@@ -4593,6 +4618,40 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       ctx.stroke();
       ctx.restore();
     }
+    if (
+      zoom >= (field ? 155 : 90) &&
+      !landing &&
+      !camera.dragging() &&
+      !end &&
+      !start &&
+      !plan &&
+      mouse[0] > 0 &&
+      mouse[0] < W &&
+      mouse[1] > 54 &&
+      mouse[1] < H - 73
+    ) {
+      const p = groundAt(...mouse);
+      if (fog.known(p)) {
+        const [type, ...labels] = terrainLabel(land, terrainProbe, p.x, p.z);
+        const caption = labels.map((word) => translate(word)).join("  ·  ");
+        const color = terrainInk[type];
+        ctx.save();
+        ctx.font = "bold 13px system-ui";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        const width = Math.ceil(ctx.measureText(caption).width) + 25;
+        const x =
+            mouse[0] + width + 22 < W ? mouse[0] + 16 : mouse[0] - width - 12,
+          y = mouse[1] + 15;
+        ctx.fillStyle = "rgba(11,19,20,.89)";
+        ctx.fillRect(x, y, width, 24);
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, 3, 24);
+        ctx.fillStyle = "#f4f4e7";
+        ctx.fillText(caption, x + 12, y + 11.5);
+        ctx.restore();
+      }
+    }
     if (overview && !target) {
       $("orderHint").hidden = false;
       $("orderHint").textContent =
@@ -4862,8 +4921,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         fx.puff(above(u.pos), 1.62, 0xbfc1b5);
         u.mistAt = t + 0.32;
       }
-      u.mount.visible =
-        (!waterways || zoom < 390) && u.g.visible && inView(u.pos);
+      u.mount.visible = zoom < 390 && u.g.visible && inView(u.pos);
       const offset = u.mount.position;
       if (
         blend &&
@@ -4880,7 +4938,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       if (u.mount.visible && building(u.k))
         showDamage(u, t, fx, zoom < 155 && !paused && !end);
     }
-    if (waterways)
+    if (field)
       for (const a of civic.all) a.group.visible = a.known && zoom < 340;
     for (const n of nodes) {
       n.mesh.visible =
