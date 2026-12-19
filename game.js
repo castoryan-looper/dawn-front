@@ -17,11 +17,24 @@ import {
   inSight,
   concealed,
 } from "./equipment.js";
+import {
+  fixedWing,
+  fly,
+  forwardShot,
+  steerShip,
+  turnHull,
+  patrolRadius,
+} from "./maneuvers.js";
 import { skillFor } from "./balance.js";
 import { blast, bombRun } from "./bomb-run.js";
 import { selectionPanel } from "./inspector.js";
 import { canTrain, specializeVeteran, trainingChoices } from "./veterancy.js";
-import { installCrew, startRepair, serviceStep } from "./field-service.js";
+import {
+  installCrew,
+  startRepair,
+  serviceStep,
+  saleOffer,
+} from "./field-service.js";
 import { automatic, combatEffect, reload } from "./tactics.js";
 import {
   aircraft,
@@ -1376,6 +1389,22 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     });
   const pathTo = navigatorFor(X, Z, coast, blocked, stride, waterways);
   function move(u, v, dt) {
+    if (fixedWing(u.k)) {
+      const speed = transit(X, u, v ? u.pos.distanceTo(v) : 0, t);
+      fly(
+        u,
+        v,
+        dt,
+        t,
+        X,
+        Z,
+        u.a[4] *
+          speed *
+          (u.fastUntil > t ? 1.35 : 1) *
+          (extra(u, t) === "m" ? 1.28 : 1),
+      );
+      return;
+    }
     if (u.retry > t && !u.path) return;
 
     const sailing = naval(u.k);
@@ -1413,28 +1442,31 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     }
     let dir = u.path[0].clone().sub(u.pos),
       angle = Math.atan2(-dir.z, dir.x) - u.g.rotation.y;
-    u.g.rotation.y +=
-      Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 12);
-    let length = dir.length();
-    u.lastMoved = t;
+    const length = dir.length();
     // Long routes use travel speed outside contact, including automated sorties.
     // Use remaining path length so a long detour around a fjord also benefits.
     const speed = transit(
       X,
       u,
       Math.max(u.pos.distanceTo(v), air(u.k) ? 0 : u.path.length),
+      t,
     );
-    u.stepLength = Math.min(
-      length,
-      dt *
-        u.a[4] *
-        (submerged(u) ? 0.78 : 1) *
-        (extra(u, t) === "m" ? 1.28 : 1) *
-        land.motion(u, dir, length) *
-        (u.fastUntil > t ? 1.35 : 1) *
-        (u.k === 5 && u.actionUntil > t ? 0.7 : 1) *
-        speed,
-    );
+    const cruise =
+      u.a[4] *
+      (submerged(u) ? 0.78 : 1) *
+      (extra(u, t) === "m" ? 1.28 : 1) *
+      land.motion(u, dir, length) *
+      (u.fastUntil > t ? 1.35 : 1) *
+      (u.k === 5 && u.actionUntil > t ? 0.7 : 1) *
+      speed;
+    if (sailing) {
+      steerShip(u, dt, t, cruise, pathTo.clearSea);
+      return;
+    }
+    u.g.rotation.y +=
+      Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 12);
+    u.lastMoved = t;
+    u.stepLength = Math.min(length, dt * cruise);
     u.pos.addScaledVector(dir.normalize(), u.stepLength);
   }
   // Both sides use the same facility gate and the same terrain checks.
@@ -1649,7 +1681,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     priority = rank;
     lastVoice = now;
     $("reply").textContent =
-      "◖ " + (voice[0] < 0 ? "指挥部" : unitName(voice[0])) + "　" + voice[1];
+      "◖ " +
+      (voice[0] < 0 ? "指挥部" : unitName(voice[0])) +
+      "　" +
+      (action === "guard" &&
+      group.every((v) => fixedWing(v.k) && !v.parked && !v.rtb)
+        ? "巡航空域"
+        : voice[1]);
     replyUntil = now + Math.max(1160, voice[2] * 1000 + 180);
     return true;
   }
@@ -1660,7 +1698,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     const prev = u.radioHealth ?? u.a[3];
     u.radioHealth = u.h;
     if (u.h >= prev) return;
-    u.combatUntil = t + 6;
+    // Authoritative movement uses impact time, never the local UI frame.
+    if (guest || (duel && !duel.host)) u.combatUntil = t + 6;
     const critical = u.h <= u.a[3] * 0.32 && prev > u.a[3] * 0.32;
     if (u.nextReport > t || t < nextDistress || performance.now() < replyUntil)
       return;
@@ -2015,29 +2054,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           (u.k !== 48 || u.feeding)
         )
           mining.cast(u);
-        if (u.goal) {
-          u.orbit = null;
-          move(u, u.goal, dt);
-        } else {
-          const radius = u.k === 48 ? 2.4 : 4.4;
-          if (!u.orbit) {
-            u.phase = -u.g.rotation.y - Math.PI / 2;
-            u.orbit = u.pos
-              .clone()
-              .sub(V(radius * Math.cos(u.phase), radius * Math.sin(u.phase)));
-          }
-          u.phase += dt * (u.k === 48 ? 1.13 : 0.74);
-          const a = u.phase;
-          u.pos.set(
-            clamp(u.orbit.x + radius * Math.cos(a), X - 1),
-            0,
-            clamp(u.orbit.z + radius * Math.sin(a), Z - 1),
-          );
-          u.g.rotation.y = -a - Math.PI / 2;
-        }
+        move(u, u.goal, dt);
         continue;
       }
-      if (!u.a[6]) continue;
+      if (!u.a[6]) {
+        if (fixedWing(u.k)) move(u, u.goal, dt);
+        continue;
+      }
       if (
         !duel &&
         u.s &&
@@ -2082,12 +2105,18 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         coast,
         waterways,
       );
-      if (dest && !building(u.k) && !u.braced) move(u, dest, dt);
-      if (
-        (human(u.k) || [34, 35, 40, 43, 50, 52, 53].includes(u.k)) &&
-        target &&
-        !dest
-      ) {
+      if (fixedWing(u.k))
+        move(u, u.stationary ? null : dest || target?.pos, dt);
+      else if (dest && !building(u.k) && !u.braced) move(u, dest, dt);
+      if (u.k === 52 && target && !dest) {
+        turnHull(
+          u,
+          Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
+            u.g.rotation.y,
+          dt,
+        );
+      }
+      if ((human(u.k) || [40, 43, 53].includes(u.k)) && target && !dest) {
         const delta =
           Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
           u.g.rotation.y;
@@ -2119,7 +2148,12 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         u.upper.rotation.y +=
           Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 18);
       }
-      if (target && u.cd <= 0 && !u.sortie) {
+      if (
+        target &&
+        u.cd <= 0 &&
+        !u.sortie &&
+        (!fixedWing(u.k) || forwardShot(u, target))
+      ) {
         if (!repair && target === bases[0] && t > lastBase) {
           lastBase = t + 23;
           speak([], "base", 4);
@@ -2142,7 +2176,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
 
         const damage = weaponDamage(u, target);
         if (!repair) {
-          u.combatUntil = t + 5;
+          u.combatUntil = Math.max(u.combatUntil ?? 0, t + 5);
           u.revealedUntil = t + (u.k === 52 ? 3 : 2);
           session?.shot(u, target);
         }
@@ -2216,11 +2250,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     for (let u of units)
       if (u.h <= 0) {
         if (u.k === 28) mining.stop(u);
-        session?.loss?.(u);
+        if (!u.sold) session?.loss?.(u);
         S.remove(u.mount);
         u.ring.geometry.dispose();
         u.ring.material.dispose();
-        if (u.g.visible) {
+        if (!u.sold && u.g.visible) {
           fx.lost(u, above(u.pos));
         }
       } else if (!u.descending && u.g.visible && zoom < 390 && inView(u.pos)) {
@@ -2240,11 +2274,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         // Crowd pressure must never cancel a complete tick of propulsion.
         // At rest ships still spread out normally around the berth.
         const steaming = naval(u.k) && u.lastMoved === t;
-        let lateral = steaming
-          ? u.clearTrafficUntil > t
-            ? 0
-            : u.stepLength * 0.37
-          : Infinity;
+        let lateral = fixedWing(u.k)
+          ? 0
+          : steaming
+            ? u.clearTrafficUntil > t
+              ? 0
+              : u.stepLength * 0.37
+            : Infinity;
         for (let v of nearbyUnits.around(u))
           if (
             lateral > 0 &&
@@ -2520,6 +2556,24 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     beep(930);
   }
   let inspected = null;
+  function offer(b, s) {
+    return duel || (spectator && !s)
+      ? null
+      : saleOffer(b, s, units, mission ? bases[s] : null);
+  }
+  function sellBuilding(b, s, notify) {
+    if (end || (paused && !lan)) return;
+    const quote = offer(b, s);
+    if (!quote) return;
+    if (quote.reason) return notify(quote.reason);
+    // Mark immediately, including between LAN frames. The existing removal
+    // pass releases the mesh, berth, collision map, rally and technology.
+    b.sold = true;
+    b.h = 0;
+    if (s) posts[s].money += quote.refund;
+    else money += quote.refund;
+    notify("变卖建筑 +" + quote.refund);
+  }
   const context = selectionPanel({
     el: $,
     side: sides[0],
@@ -2539,6 +2593,23 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         for (const u of group) specializeVeteran(u, choice);
       session?.order(group, choice === 1 ? "firepower" : "protection");
       tip(trainingChoices[choice] + " · " + group.length + " 个单位");
+    },
+    offer: (b) => offer(b, 0),
+    sell(b) {
+      if (
+        b !== inspected ||
+        b.s !== 0 ||
+        b.h <= 0 ||
+        duel ||
+        paused ||
+        end ||
+        spectator
+      )
+        return;
+      if (guest) sendAction({ kind: "sell", id: b.netId });
+      else sellBuilding(b, 0, tip);
+      clear();
+      beep(735);
     },
     service(b) {
       if (
@@ -2656,6 +2727,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       }
       u.anchor = null;
       u.stationary = false;
+      u.orbit = null;
       u.response = null;
       if (u.k === 53) u.actionUntil = 0;
       u.contact = null;
@@ -3247,6 +3319,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       post = posts[s];
     const owned = (u) => u.s === s && u.h > 0;
     const b = units.find((u) => u.netId === a.id && owned(u));
+    if (kind === "sell") {
+      if (s > 0 && b && remaining[s] > 0)
+        sellBuilding(b, s, (text) => notify(s, text));
+      return;
+    }
     if (kind === "repair" || kind === "install") {
       if (!b || !building(b.k)) return;
       if (kind === "install") post.money -= installCrew(b, t, post.money);
@@ -3776,6 +3853,47 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           ((u.k === 53 || u.k === 54) && u.actionUntil > t))
       )
         drawSonar(ctx, u, t, project);
+      if (
+        !u.s &&
+        u.orbit &&
+        fixedWing(u.k) &&
+        !u.rtb &&
+        !u.parked &&
+        u.ring.visible &&
+        selection.length === 1 &&
+        zoom < 155
+      ) {
+        const r = patrolRadius(u.k),
+          h = airHeight(u) + elev(u.pos.x, u.pos.z);
+        const point = (a) =>
+          project(
+            V(u.orbit.x + r * Math.cos(a), u.orbit.z + r * Math.sin(a)),
+            h,
+            true,
+          );
+        ctx.save();
+        ctx.strokeStyle = "#a2e9ddcc";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        for (let j = 0; j <= 64; j++) ctx.lineTo(...point((j * Math.PI) / 32));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (const a of [0, Math.PI]) {
+          const [x, y] = point(a),
+            [tx, ty] = point(a + 0.08 * u.circuit);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.atan2(y - ty, x - tx));
+          ctx.beginPath();
+          ctx.moveTo(-5, -4);
+          ctx.lineTo(2, 0);
+          ctx.lineTo(-5, 4);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
       if (u.k === 48 && !u.parked && !u.rtb && zoom < 155 && allied(0, u.s)) {
         ctx.save();
         if (u.ring.visible && !u.s) {
@@ -4009,6 +4127,17 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     $("time").textContent = new Date(t * 1000).toISOString().slice(14, 19);
     const first = selection[0];
     const flight = selection.filter((u) => aircraft(u.k));
+    const holding =
+      selection.length > 0 &&
+      selection.every((u) => fixedWing(u.k) && !u.parked && !u.rtb);
+    const halt = $("stop");
+    if (halt.dataset.hold !== String(holding)) {
+      halt.dataset.hold = String(holding);
+      halt.textContent = holding ? "盘旋" : "停止";
+      halt.title = holding
+        ? "在当前空域盘旋警戒，低油量自动返航"
+        : "停止行进并原地警戒";
+    }
     const back = $("recall");
     back.hidden = !flight.length;
     if (flight.length) {
@@ -4115,9 +4244,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         " 格" +
         (u.contact
           ? (u.a[6] < 0 ? "　支援 " : "　接敌 ") + u.contact.a[0]
-          : u.stationary && u.a[6]
-            ? "　原地警戒"
-            : "");
+          : u.stationary && u.orbit && !u.rtb
+            ? "　巡航空域"
+            : u.stationary && u.a[6]
+              ? "　原地警戒"
+              : "");
     }
     if (tab === "sites")
       $("tech").textContent =

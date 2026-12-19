@@ -78,7 +78,7 @@ export function coastalRoutes(
     return start;
   }
   function link(a, b, deep = false) {
-    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * 2.5);
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * 2.5));
     let x = Math.round(a.x),
       z = Math.round(a.z);
     for (let i = 1; i <= n; i++) {
@@ -171,7 +171,7 @@ export function coastalRoutes(
       path.more = true;
     return path;
   }
-  return (u, v) => {
+  function sail(u, v) {
     const start = nearest(u.pos, 6);
     if (!start) return [];
     const goal = destination(v, start);
@@ -203,5 +203,6 @@ export function coastalRoutes(
     )
       route.push(v.clone());
     return route;
-  };
+  }
+  return { sail, clearSea: link };
 }

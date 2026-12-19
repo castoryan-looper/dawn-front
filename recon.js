@@ -1,3 +1,4 @@
+import { air } from "./rules.js";
 import { awareness } from "./perception.js";
 // Vision is independent of weapon range, target acquisition and aggro.
 export function warningRange(X, u, t) {
@@ -24,11 +25,32 @@ export function sightRange(X, k) {
 export function scanRange(X, survey = false) {
   return X > 300 ? (survey ? 200 : 280) : X > 80 ? (survey ? 46 : 70) : 19;
 }
-export function transit(X, u, distance) {
+// Losing a target, being ordered home or getting a fresh move order must
+// not cancel the hit/shot timer. Recharge only the strategic travel bonus.
+const marchRamp = 4;
+export function recoveryLeft(u, now) {
+  return u.combatUntil == null
+    ? 0
+    : Math.max(0, u.combatUntil + marchRamp - now);
+}
+export function transit(X, u, distance, now = 0) {
   if (X <= 80 || u.contact || u.k === 28 || distance <= 36) return 1;
-  // Ease back to tactical speed well before the destination.
+  const recovery = Math.max(0, 1 - recoveryLeft(u, now) / marchRamp);
+  if (!recovery) return 1;
+  // A damaged surface unit can still manoeuvre at full tactical speed.
+  // Aircraft use the timed recovery only, so return fuel stays predictable.
+  const health = air(u.k) || !u.a ? 1 : u.h / u.a[3];
+  const mobility = Math.min(1, Math.max(0, (health - 0.3) / 0.4));
   const maximum = X > 300 ? (distance > 260 ? 4.5 : 3) : 1.85;
-  return 1 + (maximum - 1) * Math.min(1, (distance - 36) / 44);
+  return (
+    1 +
+    (maximum - 1) *
+      Math.min(1, (distance - 36) / 44) *
+      mobility *
+      recovery *
+      recovery *
+      (3 - 2 * recovery)
+  );
 }
 
 // Mark every potential starting pad, including vacant ones. Last reports

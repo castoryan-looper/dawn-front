@@ -133,6 +133,7 @@ async function test() {
     await g.click("#job");
     const field = g.locator("body>canvas").first(),
       box = await field.boundingBox();
+    let placed;
     for (const [x, y] of [
       [0.55, 0.58],
       [0.56, 0.42],
@@ -141,12 +142,27 @@ async function test() {
       [0.51, 0.33],
       [0.36, 0.41],
     ]) {
-      await g.mouse.click(box.x + x * box.width, box.y + y * box.height);
+      placed = [box.x + x * box.width, box.y + y * box.height];
+      await g.mouse.click(...placed);
       await g.waitForTimeout(600);
       if (!(await g.isVisible("#job"))) break;
     }
     await g.waitForSelector("#job", { state: "hidden", timeout: 9000 });
-    assert(packet.rows.some((r) => r[2] === 1 && r[1] === 12));
+    const plant = packet.rows.find((r) => r[2] === 1 && r[1] === 12);
+    assert(plant);
+    await g.mouse.click(placed[0], placed[1] - 26);
+    const sell = g.locator('#inspector [data-command="sell"]');
+    await sell.waitFor({ timeout: 8000 });
+    assert.match(await sell.innerText(), /\+400/);
+    await sell.click();
+    const cash = packet.post.money;
+    await g.click('#inspector [data-command="confirmSale"]');
+    for(let i=0;i<30 && packet.rows.some(r=>r[0]===plant[0]);i++)
+      await g.waitForTimeout(100);
+    assert(!packet.rows.some(r=>r[0]===plant[0]),"guest sale");
+    assert(packet.post.money >= cash + 400,"guest credit");
+    assert(!packet.deaths?.includes(plant[0]),"sale was reported as a loss");
+    console.log("Guest sale and host refund OK");
     await g.keyboard.press("f");
     await g.click("#map", { button: "right", position: { x: 101, y: 53 } });
     await g.waitForTimeout(1700);

@@ -1,3 +1,4 @@
+import { turnHull } from "./maneuvers.js";
 import { torpedoShot, isDestroyer } from "./maritime.js";
 import { missiles } from "./equipment.js";
 import { bombRun } from "./bomb-run.js";
@@ -102,8 +103,7 @@ export function aimBatteries(ship, target, dt, underway) {
     const turn =
       relative - (Math.sin(relative) < 0 ? -Math.PI / 2 : Math.PI / 2);
     const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
-    ship.g.rotation.y +=
-      Math.sign(delta) * Math.min(Math.abs(delta), dt * 1.08);
+    turnHull(ship, delta, dt);
     clear = Math.abs(delta) < 0.52;
   }
   ship.batteries ??= [0, 1, 2].map((i) =>

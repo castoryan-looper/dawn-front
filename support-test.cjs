@@ -162,7 +162,9 @@ withBrowser(async (open) => {
       ally = d.spawn(12, 0, -4, -3);
     target.h = side.h = ally.h = 2000;
     d.issueMove([b], target.pos, target, false);
-    d.advance(0.15);
+    // Release follows the next inbound pass. The airframe cannot hover
+    // at the last waypoint or instantaneously face the new target.
+    for (let i = 0; i < 100 && b.payload === 3; i++) d.advance(0.05);
     if (b.payload !== 2 || target.h !== 2000 || !b.salvoAt)
       throw Error(
         "release " + [b.payload, target.h, b.salvoAt, b.pos.toArray(), b.cd],
@@ -179,10 +181,10 @@ withBrowser(async (open) => {
     d.advance(1.45);
     if (!(target.h < side.h && side.h < 2000 && ally.h === 2000))
       throw Error("blast falloff " + [target.h, side.h, ally.h]);
-    d.advance(7.6);
+    for (let i = 0; i < 360 && !b.rtb; i++) d.advance(0.05);
     if (b.payload !== 0 || !b.rtb || b.salvoAt)
       throw Error("return " + [b.payload, b.rtb, b.salvoAt, b.cd]);
-    d.advance(5);
+    for (let i = 0; i < 180 && !b.parked; i++) d.advance(0.05);
     if (!b.parked || b.payload !== 3) throw Error("reload");
     const ship = d.units().find((v) => !v.s && v.k === 51);
     ship.pos.copy(d.V(-8, 23));

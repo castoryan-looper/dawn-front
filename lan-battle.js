@@ -133,6 +133,9 @@ export function networkMatch({
       u.fleetUntil || 0,
       u.revealedUntil || 0,
       !!u.dived,
+      ...(u.s === s && u.orbit
+        ? [[round(u.orbit.x), round(u.orbit.z), u.circuit]]
+        : []),
     ]);
     const alive = players.some((_, i) => allied(s, i) && remaining[i] > 0);
     const won = !players.some((_, i) => !allied(s, i) && remaining[i] > 0);
@@ -287,6 +290,8 @@ export function readUnit(u, row, V) {
   u.fleetUntil = row[28] || 0;
   u.revealedUntil = row[29] || 0;
   u.dived = !!row[30];
+  u.orbit = row[31] ? V(row[31][0], row[31][1]) : null;
+  u.circuit = row[31]?.[2];
   u.pulse = pulse ?? undefined;
   u.to = V(x, z);
   if (building(u.k) || u.pos.distanceToSquared(u.to) > 144) u.pos.copy(u.to);

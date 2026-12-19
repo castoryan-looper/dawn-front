@@ -7,6 +7,22 @@ assert.equal(transit(2304, { k: 7 }, 300), 4.5);
 assert.equal(transit(2304, { k: 7, contact: {} }, 300), 1);
 assert.equal(transit(2304, { k: 28 }, 300), 1);
 assert.equal(transit(2304, { k: 7 }, 34), 1);
+// Both commanders retain control of their units during recovery. Giving a
+// new order clears response/target data but must not grant strategic speed.
+for (const s of [0, 1])
+  for (const k of [14, 33, 51]) {
+    const u = { s, k, combatUntil: 16, h: 100, a: [0, 0, 0, 100] };
+    assert.equal(transit(2304, u, 380, 10), 1);
+    assert.equal(transit(2304, u, 380, 16), 1);
+    assert.equal(transit(2304, u, 380, 18), 2.75);
+    assert.equal(transit(2304, u, 380, 20), 4.5);
+    u.h = 20;
+    assert.equal(transit(2304, u, 380, 60), 1);
+    u.h = 50;
+    assert.equal(transit(2304, u, 380, 60), 2.75);
+    u.h = 100;
+    assert.equal(transit(2304, u, 380, 60), 4.5);
+  }
 assert(sightRange(2304, 1) > sightRange(2304, 7));
 assert(sightRange(2304, 7) > sightRange(2304, 5));
 withBrowser(async (open) => {
@@ -42,12 +58,44 @@ withBrowser(async (open) => {
     const normal = measure(27, null),
       far = measure(650, null),
       engaged = measure(650, {});
+    // Measure one tick on identical terrain before and after a real hit.
+    const retreat = [];
+    for (const s of [0, 1]) {
+      const tank = d.spawn(33, s, ...d.starts[s]);
+      const start = tank.pos.clone();
+      const goal = start.clone();
+      goal.x += s ? -480 : 480;
+      const attacker = d.spawn(6, 1 - s, start.x + 3, start.z);
+      const step = (distance) => {
+        tank.pos.copy(start);
+        const p = start.clone().lerp(goal, distance / 480);
+        tank.path = [p.clone()];
+        tank.lastGoal = p.clone();
+        tank.contact = null;
+        d.move(tank, p, 0.025);
+        return tank.pos.distanceTo(start);
+      };
+      const base = step(15),
+        before = step(480);
+      d.fx.launch(attacker, tank, 8);
+      d.fx.step(1);
+      if (!tank.response) throw Error("missing hit");
+      d.issueMove([tank], goal, null, false);
+      const hit = step(480);
+      if (
+        Math.abs(before / base - 4.5) > 0.001 ||
+        Math.abs(hit / base - 1) > 0.001
+      )
+        throw Error("retreat " + [s, before / base, hit / base]);
+      retreat.push([s, before / base, hit / base]);
+      tank.h = attacker.h = 0;
+    }
     d.advance(10.2);
     if (d.fog.visible(scan.pos) || d.fog.scans.length) throw Error("expired");
     d.advance(25);
     d.render();
     if (document.querySelector("#survey").disabled) throw Error("ready");
-    return { cruise: far / normal, contact: engaged / normal };
+    return { retreat, cruise: far / normal, contact: engaged / normal };
   });
   console.log(
     "Giant map survey, expiry, recharge and real drone movement",

@@ -115,8 +115,10 @@ withBrowser(async (open) => {
       a.fuel = 0.065;
       advance(0.05);
       check(a.rtb, "reserve recall");
-      advance(1.3);
-      check(a.parked && a.fuel < 1, "turnaround");
+      // Reserve fuel must cover the turn and approach even when flying
+      // directly away from the runway at recall.
+      for (let i = 0; i < 65 && !a.parked; i++) advance(0.05);
+      check(a.parked && a.h > 0 && a.fuel > 0 && a.fuel < 1, "turnaround");
       const b = spawn(10, 0, -27, -4);
       run.h = 0;
       advance(6);

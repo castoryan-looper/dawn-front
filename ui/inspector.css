@@ -476,3 +476,41 @@
     overflow: auto;
   }
 }
+
+#inspector .saleRow {
+  margin-top: 12px;
+  padding: 8px 0 5px;
+  border-top: 1px solid var(--line);
+}
+#inspector .saleRow .fieldAction::before {
+  --symbol: url("icons/coins.svg");
+}
+#inspector .saleRow .fieldAction:enabled {
+  border-color: #8e7246;
+  background: #332b1d;
+  color: #ffd295;
+}
+#inspector .saleRow [data-command="confirmSale"]:enabled {
+  background: #713622;
+  color: #fff1de;
+  border-color: #ff9665;
+}
+#inspector .saleRow .fieldAction:hover:enabled {
+  border-color: var(--amber);
+  background: #563c23;
+}
+#inspector .bay.servicing {
+  position: relative;
+  border-color: #a5d979;
+}
+#inspector .bay.servicing::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #b9ef79 var(--repair),
+    #111610 var(--repair)
+  );
+}

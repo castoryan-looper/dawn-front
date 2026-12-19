@@ -12,7 +12,14 @@ import {
   trainingChoices,
   canTrain,
 } from "./veterancy.js";
-import { aircraft, flightStatus, maxSupply, stands } from "./sorties.js";
+import { fixedWing } from "./maneuvers.js";
+import {
+  aircraft,
+  flightStatus,
+  maxSupply,
+  stands,
+  repairingAircraft,
+} from "./sorties.js";
 import {
   supportsCrew,
   serviceCost,
@@ -113,6 +120,8 @@ export function selectionPanel({
   train,
   openLine,
   service,
+  sell,
+  offer,
   locate,
   point,
   canExpand,
@@ -165,9 +174,11 @@ export function selectionPanel({
       bar,
       "stop",
       "stop",
-      "警戒",
+      current.every((v) => fixedWing(v.k)) ? "盘旋" : "警戒",
       press("stop"),
-      "停止行进并原地警戒",
+      current.every((v) => fixedWing(v.k))
+        ? "在当前空域盘旋警戒，低油量自动返航"
+        : "停止行进并原地警戒",
     );
     set(attack.lastChild, "A");
     set(stop.lastChild, "S");
@@ -353,7 +364,9 @@ export function selectionPanel({
       status(b, percent(fuel) + " · B", !wing.some((u) => !u.rtb && !u.parked));
       set(
         b.firstChild,
-        wing.length > 1 ? "机群返航" : flightStatus(wing[0]) + " · 返航",
+        wing.length > 1
+          ? "机群返航"
+          : flightStatus(wing[0]) + (wing[0].parked ? "" : " · 返航"),
       );
       fill(fuel);
     });
@@ -528,6 +541,42 @@ export function selectionPanel({
           "当前坐标 " + Math.round(u.rally.x) + " / " + Math.round(u.rally.z);
     });
   }
+  function saleControl(u) {
+    const row = child(body, "div", "saleRow");
+    let confirming = false;
+    const toggle = action(row, "sell", "coins", "变卖建筑", () => {
+      confirming = !confirming;
+      refresh();
+      if (confirming) confirm.scrollIntoView({ block: "nearest" });
+    });
+    const help = child(row, "p", "fieldNote");
+    const confirm = action(row, "confirmSale", "coins", "确认变卖", () => {
+      if (confirming) sell(u);
+    });
+    const warning =
+      u.k === 10
+        ? "飞机将改降，缺少机位可能坠毁"
+        : u.k === 8
+          ? "保留矿车，回收价已扣除赠车差额"
+          : "按当前耐久回收，失去前置的队列暂停";
+    function refresh() {
+      const quote = offer(u);
+      row.hidden = !quote;
+      if (!quote) return;
+      const locked = !!quote.reason;
+      if (locked) confirming = false;
+      const amount = "+" + quote.refund;
+      set(toggle.firstChild, confirming ? "取消变卖" : "变卖建筑");
+      status(toggle, locked || confirming ? "" : amount, locked);
+      if (toggle.getAttribute("aria-expanded") !== String(confirming))
+        toggle.setAttribute("aria-expanded", String(confirming));
+      help.hidden = !confirming && !locked;
+      confirm.hidden = !confirming;
+      if (!help.hidden) set(help, quote.reason || warning);
+      if (confirming) status(confirm, amount);
+    }
+    listen(refresh);
+  }
   function buildingView(u) {
     if (duel) {
       note("固定编队对决 · 守住指挥部");
@@ -600,9 +649,13 @@ export function selectionPanel({
             ? text(v.k) + " · " + flightStatus(v) + " · " + percent(v.fuel)
             : "空闲机位";
           b.classList.toggle("out", !!v && !v.parked);
+          const repairing = !!v && repairingAircraft(v);
+          b.classList.toggle("servicing", repairing);
+          if (repairing) b.style.setProperty("--repair", percent(v.h / v.a[3]));
         });
       });
       body.append(el("apron"));
+      note("停机自动维修 · 每秒恢复约 3.3%");
     } else {
       const ability = describeSite(nation, k) || details(k, side) || u.a[1];
       if (ability && !u.a[6]) note(ability);
@@ -745,8 +798,10 @@ export function selectionPanel({
       else {
         const u = target || group[0];
         header(u, target ? [u] : group);
-        if (target) buildingView(target);
-        else unitView(u, group);
+        if (target) {
+          buildingView(target);
+          if (!duel && target.s === 0) saleControl(target);
+        } else unitView(u, group);
       }
       dirty = false;
     }

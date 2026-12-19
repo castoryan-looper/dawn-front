@@ -248,7 +248,11 @@ async function main() {
             ),
             "all guns pivot about the local vertical",
           );
-          check(Math.abs(attacker.g.rotation.y) > 0.48, "turn for broadside");
+          const yawChange = Math.abs(attacker.g.rotation.y - Math.PI);
+          check(
+            yawChange > 0.27 && yawChange < 0.3,
+            "limited turn for broadside",
+          );
         }
         advance(108);
         check(target.h < 2500, "no hits " + k);

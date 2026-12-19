@@ -1,3 +1,5 @@
+import { fixedWing, turnAllowance } from "./maneuvers.js";
+import { recoveryLeft } from "./recon.js";
 import { canEngage } from "./maritime.js";
 import { height } from "./rules.js";
 import { awareness } from "./perception.js";
@@ -45,18 +47,22 @@ export const endurance = {
 export const aircraft = (k) => Object.hasOwn(endurance, k);
 export const airHeight = (u) =>
   u.size * height(u.k) * (1 - (u.landed || 0)) + 0.425 * (u.landed || 0);
+// Half a minute repairs a full airframe. Fuel and repairs run in parallel.
+export const repairingAircraft = (u) => u.parked && u.h > 0 && u.h < u.a[3];
 export const flightStatus = (u) =>
   u.parked
-    ? u.fuel < 1 || (u.k === 48 && u.supply < maxSupply)
-      ? "加油"
-      : "待命"
+    ? repairingAircraft(u)
+      ? "机务维修"
+      : u.fuel < 1 || (u.k === 48 && u.supply < maxSupply)
+        ? "加油"
+        : "待命"
     : u.divert
       ? "缺机位"
       : u.rtb
         ? "返航"
         : u.feeding
           ? "供油中"
-          : (u.k === 48 || u.k === 49) && !u.goal
+          : fixedWing(u.k) && (u.orbit || (!u.goal && !u.target && !u.contact))
             ? "巡航空域"
             : "飞行";
 export function airState(u) {
@@ -106,7 +112,15 @@ export function recall(u) {
   u.rtb = true;
   if (u.k === 53) u.actionUntil = 0;
   u.feeding = 0;
-  u.task = u.goal = u.contact = u.target = u.path = u.anchor = u.orbit = null;
+  u.task =
+    u.goal =
+    u.contact =
+    u.target =
+    u.path =
+    u.anchor =
+    u.orbit =
+    u.flyPast =
+      null;
   u.defend = u.returningHQ = false;
   return true;
 }
@@ -164,6 +178,7 @@ export function flightControl({
     u.rtb = false;
     u.landed = 1;
     u.idle = 0;
+    u.orbit = null;
     u.contact = null;
     u.pos.copy(u.stand);
     u.g.rotation.y = u.airbase.g.rotation.y - Math.PI / 2;
@@ -176,17 +191,19 @@ export function flightControl({
   }
   // Estimate the return leg at cruise speed, accounting for slow approach
   // and the long-distance speed bands used on very large theatres.
-  function reserve(u, d) {
+  function reserve(u, d, t) {
     const v = u.a[4],
       near = Math.min(d, 80);
-    if (width <= 80) return d / v + 4;
-    if (width <= 300) return (near + Math.max(0, d - 80) / 1.8) / v + 4;
+    const delay = turnAllowance(u.k) + (d > 80 ? recoveryLeft(u, t) : 0);
+    if (width <= 80) return d / v + 4 + delay;
+    if (width <= 300) return (near + Math.max(0, d - 80) / 1.8) / v + 4 + delay;
     return (
       (near +
         Math.min(180, Math.max(0, d - 80)) / 3 +
         Math.max(0, d - 260) / 4.5) /
         v +
-      5
+      5 +
+      delay
     );
   }
   // Pump into a single receiver. Lock on until topped up so two
@@ -237,7 +254,8 @@ export function flightControl({
     if (u.k === 48) u.supply ??= maxSupply;
     u.landed ??= 0;
     if (!u.airbase || u.airbase.h <= 0) {
-      const lost = !!u.airbase;
+      const lost = !!u.airbase,
+        sold = u.airbase?.sold;
       u.airbase = u.homeId = u.stand = null;
       if (lost || !(u.checkBase > t)) {
         u.checkBase = t + 1;
@@ -250,7 +268,7 @@ export function flightControl({
         u.landed = 0;
         recall(u);
         u.path = null;
-        if (!u.s)
+        if (!u.s && !sold)
           tip(
             u.airbase
               ? "机场被毁 · 已改降备用机场"
@@ -259,11 +277,16 @@ export function flightControl({
       }
     }
     if (u.parked) {
+      if (u.airbase?.h > 0 && u.airbase.s === u.s && repairingAircraft(u))
+        u.h = Math.min(u.a[3], u.h + (u.a[3] * dt) / 30);
       u.fuel = Math.min(1, u.fuel + dt / 10);
       if (u.k === 48)
         u.supply = Math.min(maxSupply, u.supply + (dt * maxSupply) / 10);
       // Keep orders received during refuelling. Do not chain takeoffs on fumes.
       if (u.fuel < 1 || (u.k === 48 && u.supply < maxSupply)) return true;
+      // An explicit sortie can launch on full fuel. Automatic patrols wait
+      // for maintenance, including transports that normally take off at once.
+      if (!u.goal && !u.target && !u.task && repairingAircraft(u)) return true;
       if (!u.goal && !u.target && !u.task && u.k !== 26) {
         if (
           u.k === 25 ||
@@ -303,13 +326,14 @@ export function flightControl({
         u.target ||
         u.contact ||
         u.task ||
+        (fixedWing(u.k) && u.stationary) ||
         u.k === 26 ||
         u.k === 48 ||
         u.k === 49 ||
         u.k === 53
           ? 0
           : (u.idle || 0) + dt;
-      if (u.stand && (u.idle >= 5 || u.fuel * duration <= reserve(u, d))) {
+      if (u.stand && (u.idle >= 5 || u.fuel * duration <= reserve(u, d, t))) {
         if (!u.s && u.idle < 5 && u.ring.visible)
           tip("燃油进入返航余量 · 自动返航");
         recall(u);
@@ -329,8 +353,9 @@ export function flightControl({
     u.contact = u.task = null;
     if (u.stand) {
       move(u, u.stand, dt);
-      u.landed = 1 - Math.min(1, Math.max(0, d - 0.42) / 4.2);
-    }
+      const approach = !fixedWing(u.k) || u.pos.distanceTo(u.stand) < d;
+      u.landed = approach ? 1 - Math.min(1, Math.max(0, d - 0.42) / 4.2) : 0;
+    } else if (fixedWing(u.k)) move(u, null, dt);
     return true;
   }
   return { capacity, vacancy, commission, step };

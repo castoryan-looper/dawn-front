@@ -1,4 +1,40 @@
 import { building } from "./rules.js";
+import { stats } from "./stats.js";
+
+// The host computes both the price and the safety checks from live state.
+// A deployed HQ recovers part of its MCV. A refinery's free truck stays in
+// play, so the net cost can never undercut buying that truck directly.
+export function saleOffer(b, side, units, protectedHQ) {
+  if (
+    !b ||
+    b.s !== side ||
+    b.h <= 0 ||
+    !building(b.k) ||
+    b.sold ||
+    !units.includes(b)
+  )
+    return null;
+  if (b === protectedHQ) return { reason: "任务目标不可变卖" };
+  if (
+    b.k === 3 &&
+    !units.some(
+      (v) => v !== b && v.s === side && v.h > 0 && (v.k === 3 || v.k === 32),
+    )
+  )
+    return { reason: "需保留基地或基地车" };
+  if (
+    !units.some(
+      (v) =>
+        v !== b && v.s === side && v.h > 0 && (building(v.k) || v.k === 32),
+    )
+  )
+    return { reason: "必须保留最后一座建筑" };
+  const price = stats[b.k === 3 ? 32 : b.k][2];
+  const full =
+    b.k === 8 ? Math.min(price / 2, price - stats[28][2]) : price / 2;
+  const refund = Math.floor(full * Math.min(1, b.h / b.a[3]));
+  return { refund };
+}
 
 // A repair crew belongs to one structure. Its timers use simulation seconds.
 // The first order installs it, subsequent orders trigger a single repair cycle.

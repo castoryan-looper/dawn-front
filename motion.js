@@ -1,5 +1,6 @@
 import * as T from "three";
 import { air, naval, human, building } from "./rules.js";
+import { fixedWing } from "./maneuvers.js";
 import { trails } from "./trails.js";
 
 const tau = Math.PI * 2;
@@ -43,7 +44,7 @@ function rig(u) {
   } else {
     m.wheels = shell.children.find((c) => c.geometry?.userData.wheelRadius);
     m.load = find("load");
-    if ([23, 24, 39, 51, 54, 55,56].includes(u.k)) m.scanner = find("scanner");
+    if ([23, 24, 39, 51, 54, 55, 56].includes(u.k)) m.scanner = find("scanner");
   }
   return m;
 }
@@ -322,7 +323,7 @@ export function motion(scene, elev, fx, zone) {
         for (const plume of m.jets) plume.scale.y = 0.001;
         return;
       }
-      const cruising = (k === 26 || k === 48 || k === 49) && !u.goal && !u.rtb;
+      const wing = fixedWing(k);
       for (const plume of m.jets)
         plume.scale.y =
           (u.fastUntil > t ? 1.95 : 0.8) + 0.22 * Math.sin(t * 39);
@@ -330,11 +331,14 @@ export function motion(scene, elev, fx, zone) {
         (k === 40 ? 2.35 : 0) + 0.107 * Math.sin(t * 3 + m.seed);
       shell.rotation.x = damp(
         shell.rotation.x,
-        cruising ? 0.155 : -m.turn * 0.37,
+        -m.turn * (wing ? 1.02 : 0.37) * (1 - (u.landed || 0)),
         6,
         dt,
       );
-      shell.rotation.z = -0.091 * m.speed + 0.021 * Math.sin(t * 2.1 + m.seed);
+      shell.rotation.z = wing
+        ? (u.rtb ? -0.13 : 0.16) * (u.landed || 0) +
+          0.013 * Math.sin(t * 2.1 + m.seed)
+        : -0.091 * m.speed + 0.021 * Math.sin(t * 2.1 + m.seed);
       for (const rotor of m.rotors)
         rotor.rotation.y +=
           dt *
