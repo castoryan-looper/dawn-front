@@ -259,7 +259,7 @@ export function neighbourhood() {
       z = Math.floor(u.pos.z / 23),
       result = [];
     const cells =
-      u.k === 36 || u.k === 37 || u.k === 51 || u.k === 54 || u.k === 53 || u.k===55 || u.k===24
+      u.k===59 || u.k===22 || u.k===46 || u.k === 36 || u.k === 37 || u.k === 51 || u.k === 54 || u.k === 53 || u.k===55 || u.k===24
         ? 2
         : 1;
     for (let i = x - cells; i <= x + cells; i++)

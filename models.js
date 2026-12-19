@@ -381,6 +381,11 @@ export function makeModels() {
         base = batch(material, building(k)),
         cap = batch(material);
       const nation = nations[f];
+      if (k === 59) {
+        emplacement(base,nation,k,team);
+        g.add(base.mesh());
+        return storeModel(g);
+      }
       if(k>=55||equipment(f,k)?.heloDeck){
         supportModel(base,g,k,team,equipment(f,k),()=>batch(material),nation);
         g.add(base.mesh());
@@ -424,7 +429,7 @@ export function makeModels() {
       if (k === 33) mainTank(base, cap, nation, team);
       else if (k === 34 || k === 35) fighter(base, nation, k, team);
       else if (k === 36 || k === 37)
-        capitalShip(base, g, nation, k, team, () => batch(material));
+        capitalShip(base, g, nation, k, team, () => batch(material),equipment(country,k));
       else if (k >= 17 && k <= 22) outpost(base, f, k, team, g, material);
       else if (k === 23 || k === 24)
         vessel(base, f, k, team, g, material, equipment(country, k));
@@ -1673,6 +1678,69 @@ function vessel(
       }
     }
   }
+  const kit = fit?.systems;
+  if (kit) {
+    // Add actual deck fittings to the hull, at the same sockets used in flight.
+    if (kit.mount === "D" || kit.mount === "M" || kit.mount === "P") {
+      if (k !== 51 || kit.vertical)
+        for (const sign of signs) {
+          const x = k === 51 ? -0.84 : -1.06,
+            y = k === 51 ? 1.34 : 1.06;
+          for (let j = 0; j < 2; j++) {
+            const z = sign * (k === 51 ? 0.56 : 0.39);
+            B(x, y + j * 0.145, z, 0.63, 0.129, 0.184, iron, PLATE, 0.27);
+            B(
+              x + 0.321,
+              y + 0.082 + j * 0.145,
+              z,
+              0.04,
+              0.12,
+              0.175,
+              black,
+              VENT,
+              0.27,
+            );
+          }
+        }
+    }
+    if (k === 24 && kit.vertical) {
+      B(0.861, 0.795, 0, 0.49, 0.092, 0.94, iron, DECK);
+      for (let i = 0; i < 3; i++)
+        for (let j = -2; j <= 2; j++)
+          B(0.71 + i * 0.15, 0.851, j * 0.17, 0.129, 0.036, 0.139, alum, PLATE);
+    }
+    if (kit.sub === "B") {
+      for (const sign of signs) {
+        C(1.1, 0.844, sign * 0.51, 0.151, 0.33, iron);
+        for (let j = -1; j <= 1; j++)
+          for (let i = 0; i < 2; i++)
+            B(
+              1.1,
+              1 + i * 0.09,
+              sign * 0.51 + j * 0.079,
+              0.37,
+              0.072,
+              0.072,
+              black,
+              PLATE,
+              0.63,
+            );
+      }
+    }
+    if (kit.mount === "P") {
+      C(-1.89, 0.79, 0, 0.164, 0.29, iron);
+      B(-1.89, 1.02, 0, 0.34, 0.24, 0.42, alum, PLATE, -0.24);
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          B(-2.06, 1.04 + i * 0.07, j * 0.108, 0.02, 0.055, 0.068, black);
+    }
+    if (kit.rail) {
+      const railX = kit.mount === "R" ? 1.69 : -1.89;
+      C(railX, 0.84, 0, 0.162, 0.44, iron);
+      B(railX, 1.14, 0, 0.54, 0.07, 0.071, alum, PLATE, 0.35);
+      B(railX, 1.21, 0, 0.78, 0.081, 0.078, white, PLATE, 0.35);
+    }
+  }
   if (k === 51) {
     destroyer(B, P, C, L, team, f, g, material, fit);
     return;
@@ -1752,27 +1820,22 @@ function vessel(
   gun.box(0.78, 0.17, 0, 0.104, 0.075, 0.075, black);
   const mount = gun.mesh();
   mount.name = "bowGun";
-  mount.position.set(large ? 1.28 : 1.012, large ? 0.947 : 0.712, 0);
-  mount.scale.setScalar(large ? 1 : 0.78);
+  const perry = kit?.mount === "R",
+    gunX = large ? (perry ? -1.79 : 1.72) : 1.012;
+  mount.position.set(gunX, large ? 0.947 : 0.712, 0);
+  mount.scale.setScalar(
+    kit?.mm && kit.mm <= 30 ? 0.52 : large ? (kit?.mm >= 100 ? 1 : 0.84) : 0.78,
+  );
   g.add(mount);
   if (large) {
     P(-1.27, 1, 0, 0.54, 0.9, 0.71, 0.39, 0.56, b, SIDING, -0.18);
     B(-1.44, 1.501, 0, 0.423, 0.164, 0.59, black, VENT);
-    C(1.28, 0.779, 0, 0.43, 0.36, a, PLATE);
-    for (const side of signs) {
-      B(-1.857, 0.751, 0.27 * side, 0.592, 0.147, 0.31, iron, 1);
-      for (const offset of [-0.074, 0.074])
-        B(
-          -1.88,
-          0.92,
-          0.279 * side + offset,
-          0.638,
-          0.137,
-          0.129,
-          l,
-          PLATE,
-          -0.38,
-        );
+    C(gunX, 0.779, 0, 0.34, 0.36, a, PLATE);
+    if (!perry) {
+      // Keep the stern clear for the flight deck on VLS frigates.
+      B(-1.978, 0.72, 0, 0.82, 0.045, 0.94, iron, DECK);
+      for (const sign of signs)
+        B(-1.978, 0.75, sign * 0.29, 0.69, 0.018, 0.027, alum);
     }
   } else {
     B(-1.09, 0.771, 0, 0.63, 0.34, 0.742, trimColor(f), DECK);
@@ -1958,7 +2021,7 @@ function destroyer(B, P, C, L, team, f, g, material, fit) {
           PLATE,
         );
   }
-  if (shape === "rack") {
+  if (fit.systems ? !fit.systems.vertical : shape === "rack") {
     for (const sign of signs)
       for (let i = 0; i < 2; i++) {
         B(
@@ -2173,12 +2236,13 @@ function destroyer(B, P, C, L, team, f, g, material, fit) {
   P(-1.945, 1.219, 0, 1.024, 0.522, 1.38, 0.83, 1.183, steel, PLATE);
   B(-2.433, 0.967, 0, 0.044, 0.584, 0.904, trim, ROLL, 0, -0.0);
   B(-2.442, 1.332, 0, 0.062, 0.067, 0.93, team);
-  if (shape === "rack") {
+  if (fit.systems?.rail && fit.systems?.sub === "B") {
     // Aft gun mount gives gun/missile destroyers a second turret silhouette.
     C(-1.917, 1.57, 0, 0.27, 0.14, trim, PLATE);
     P(-1.917, 1.77, 0, 0.55, 0.31, 0.42, 0.32, 0.29, steel, PLATE);
-    B(-2.37, 1.8, 0, 0.65, 0.085, 0.085, iron, PLATE, -0.12);
-  } else if (!compact)
+    for (const side of signs)
+      B(-2.37, 1.8, side * 0.075, 0.65, 0.085, 0.085, iron, PLATE, -0.12);
+  } else if (!compact && fit.systems?.vertical !== false)
     cells(-1.917, korean ? 1.56 : 1.505, korean ? 6 : fit.count >= 6 ? 4 : 2);
   // Flight deck markings.
   const aft = -L * 0.389;
@@ -2215,7 +2279,9 @@ function destroyer(B, P, C, L, team, f, g, material, fit) {
     PLATE,
     -0.087,
   );
-  for (const z of shape === "rack" ? [-0.071, 0.071] : [0]) {
+  for (const z of fit.systems?.rail && fit.systems?.sub === "B"
+    ? [-0.071, 0.071]
+    : [0]) {
     gun.box(0.565, 0.211, z, 0.84, 0.064, 0.064, iron, 0, 0.137);
     gun.box(0.371, 0.187, z, 0.295, 0.103, 0.102, trim, PLATE, 0.137);
     gun.box(0.989, 0.271, z, 0.12, 0.079, 0.077, black, 0, 0.137);

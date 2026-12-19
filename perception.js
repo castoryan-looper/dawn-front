@@ -1,3 +1,4 @@
+import { batteryPriority } from "./defenses.js";
 import {
   submerged,
   antiSubWeapon,
@@ -10,7 +11,7 @@ import { building, air, naval } from "./rules.js";
 
 // Independent of the shared fog of war. A scout can reveal contacts without
 // pulling units from the other side of the map. Distances are in game cells.
-export const awareness = [11, 18, 9, 9, 15, 10, 18, 13, 9, 10, 13, 9, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4, 8, 16, 15, 24, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 28, 42, 16, 20, 12, 14, 16, 17, 14, 14, 20, 16, 16, 30, 16, 28, 18, 22, 32, 30, 12, 11, 10];
+export const awareness = [11, 18, 9, 15, 15, 10, 18, 13, 9, 10, 13, 19, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4, 12, 26, 15, 24, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 28, 42, 16, 20, 12, 14, 16, 17, 18, 17, 25, 16, 16, 30, 16, 28, 18, 22, 32, 30, 12, 11, 10, 27];
 export function decide(
   u,
   nearby,
@@ -23,11 +24,21 @@ export function decide(
 ) {
   const repair = u.a[6] < 0,
     limit = Math.max(awareness[u.k], u.a[5]);
-  const reachFor = (v) => antiSubWeapon(u, v)?.range ?? u.a[5];
+  const reachFor = (v) =>
+    u.k === 23 && u.fit?.systems?.gun && !naval(v.k)
+      ? u.fit.systems.gun.range
+      : (antiSubWeapon(u, v)?.range ?? u.a[5]);
   const clearShot = (v) =>
     !torpedoShot(u, v) ||
     u.k === 53 ||
-    waterPath(u.pos, v.pos, coast, waterways, v.k === 18);
+    u.fit?.systems?.sub === "B" ||
+    waterPath(
+      u.fit?.systems?.sub === "A" ? u.pos.clone().lerp(v.pos, 0.72) : u.pos,
+      v.pos,
+      coast,
+      waterways,
+      v.k === 18,
+    );
   const margin = (v) => (v.k === 3 ? 2 : building(v.k) ? 1 : 0);
   const distance = (v) => u.pos.distanceTo(v.pos) - margin(v);
   const eligible = (v) =>
@@ -69,7 +80,8 @@ export function decide(
             : (u.k === 35 || isDestroyer(u.k)) && air(v.k)
               ? limit
               : Math.min(2.5, reach * 0.4) * Math.max(0, matchup(u.k, v.k) - 1);
-      const score = d - priority;
+      const score =
+        d - priority - (d <= reach ? batteryPriority(u, v, now) : 0);
       if (score > best) continue;
       if (d <= reach) {
         best = score;

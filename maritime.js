@@ -1,4 +1,5 @@
-import { compatible } from "./rules.js";
+import {dockStrike} from "./ship-systems.js";
+import { air, compatible } from "./rules.js";
 
 // Faction order matches nations.js. Platform references are for the fictional
 // roster. Sonar radii, attack ranges, damage and reload are game values.
@@ -71,13 +72,13 @@ export function maritimeEquipment(f) {
     result[54] = {
       title: "055 型",
       count: 8,
-      hit: 24,
+      hit: 48,
       range: 29,
-      cycle: 3.16,
+      cycle: 5.2,
       id: "command",
       sonar: 20,
       asw: { range: 15, hit: 108, cycle: 2.2 },
-      stats: [1510, 4.1, 29, 192, 3.16],
+      stats: [1510, 4.1, 29, 384, 5.2],
     };
   return { result, escort: { sonar, asw: { range, hit, cycle } } };
 }
@@ -100,6 +101,7 @@ export function underwaterContact(eye, target, t) {
 }
 // Submerged contacts require both detection by the team and a suitable weapon.
 export function canEngage(u, v) {
+  if (u.k === 24 && air(v.k) && !u.fit?.systems?.aa) return false;
   if (submerged(v) && !u.fit?.sonar) return false;
   return compatible(u.k, v.k);
 }
@@ -108,7 +110,9 @@ export function antiSubWeapon(u, v) {
   return u.fit?.asw || null;
 }
 export function torpedoShot(u, v) {
-  return u.k === 52 || u.k === 53 || !!antiSubWeapon(u, v);
+  return (
+    (u.k === 52 && !dockStrike(u, v)) || u.k === 53 || !!antiSubWeapon(u, v)
+  );
 }
 export function waterPath(from, to, coast, waterways, dock = false) {
   const d = Math.hypot(to.x - from.x, to.z - from.z);

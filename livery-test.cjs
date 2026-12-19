@@ -8,6 +8,7 @@ const code = buildSync({
 import * as T from "three";
 import {makeModels} from "./models.js";
 import {designation} from "./roster.js";
+import {equipment} from "./equipment.js";
 import {nations} from "./nations.js";
 import {banner,paintName} from "./livery.js";
 import {technology} from "./technology.js";
@@ -22,9 +23,16 @@ window.compare=()=>{
  const missing=[];
  for(const [i,n] of nations.entries()){
    const checkModel=makeModels();
-   for(let k=0;k<59;k++){
+   for(let k=0;k<60;k++){
    if(k===54&&i!==0)continue;
     const m=checkModel(i,k,0x7f785f);
+    if(k===36&&equipment(i,k).battery){
+      const expected=equipment(i,k).battery.count;
+      for(let j=0;j<=expected;j++){
+        const turret=m.getObjectByName("battery"+j);
+        if(!!turret!==(j<expected)||(i===9&&turret&&turret.position.x<0))throw Error("gun station "+[i,j]);
+      }
+    }
     const mark=m.getObjectByName("nationalPatch")||m.getObjectByName("nationalFlag");
     if(k===20 ? !!mark : !mark||mark.material!==banner(i))missing.push([n.name,k]);
    }
@@ -92,7 +100,7 @@ window.compare=()=>{
     await p.addScriptTag({ content: code });
     await p.waitForTimeout(350);
     const result = await p.evaluate(() => window.compare());
-    console.log("24 factions × 58 models + Type 055", result);
+    console.log("24 factions × 59 models + Type 055", result);
     assert.equal(result.colors, 24);
     assert.deepEqual(errors, []);
     if (process.env.DAWN_CAPTURE)

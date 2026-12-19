@@ -7,7 +7,7 @@ export function warningRange(X, u, t) {
 }
 export function sightRange(X, k) {
   if (k === 49) return X > 300 ? 150 : X > 80 ? 66 : 30;
-  const base = k === 3 ? 15 : k === 11 ? 14 : k === 22 ? 16 : awareness[k];
+  const base = k === 3 ? 15 : awareness[k];
   if (X <= 80) return base;
   const factor = X > 300 ? 2.35 : 1.48;
   const scout =

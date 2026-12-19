@@ -7,6 +7,7 @@ export const naval = (k) =>
 export const human = (k) =>
   (k >= 14 && k <= 16) || (k >= 29 && k <= 31) || [38, 41, 42].includes(k);
 export const building = (k) =>
+  k === 59 ||
   (k >= 44 && k <= 47) ||
   k === 3 ||
   (k >= 8 && k <= 13) ||
@@ -54,7 +55,7 @@ export const sections = {
   fleet: [23, 24, 55, 51, 52, 54, 27, 56, 36, 37],
   flight: [1, 4, 25, 26, 34, 35, 43, 53, 48, 49, 50],
   sites: [12, 8, 17, 9, 10, 18, 19, 13, 47],
-  defense: [20, 21, 11, 22, 44, 45, 46],
+  defense: [20, 21, 11, 22, 44, 45, 59, 46],
 };
 export const lineFor = Object.fromEntries(
   Object.entries(sections).flatMap(([id, kinds]) => kinds.map((k) => [k, id])),
@@ -118,11 +119,13 @@ export const requirements = {
   56: [18, 13],
   57: [9, 17],
   58: [9, 13],
+  59: [19, 12],
 };
 export const duration = {
   44: 12.5,
   45: 15.5,
   46: 19.5,
+  59: 17,
   47: 21,
   8: 11.5,
   9: 15,
@@ -139,6 +142,12 @@ export const duration = {
 };
 export function compatible(k, other) {
   if (k === 48 || k === 49) return false;
+  if (k === 59) return naval(other);
+  if (k === 44)
+    return !air(other) && !naval(other) && !human(other) && !building(other);
+  if (k === 21) return !air(other) && !naval(other) && !building(other);
+  if (k === 46) return !air(other) && !naval(other);
+  if (k === 45 || k === 11) return !naval(other) && !building(other);
   if (k === 55) return air(other);
   if (k === 56)
     return (naval(other) && other !== 56) || air(other) || other === 18;
@@ -158,8 +167,7 @@ export function compatible(k, other) {
   if (k === 27) return naval(other) || other === 18;
   if (k === 25) return human(other) || air(other);
   if ([22, 38, 39].includes(k)) return air(other);
-  if ([14, 21, 5, 6, 23, 24, 33, 36, 37, 41, 42, 43, 44, 46].includes(k))
-    return !air(other);
+  if ([14, 5, 6, 23, 33, 36, 37, 41, 42, 43].includes(k)) return !air(other);
   return true;
 }
 

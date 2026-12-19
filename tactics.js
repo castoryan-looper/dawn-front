@@ -189,6 +189,7 @@ export function reload(u, t) {
           51: { dash: 0.78, range: 0.85 }[u.fit?.id],
         }[u.k] ?? 1)
       : 1;
+  if (u.alertUntil > t) return 0.8;
   return extra(u, t) === "b" ? base * 0.77 : base;
 }
 export function combatEffect(u, v, t) {

@@ -477,6 +477,12 @@
   }
 }
 
+#inspector .fieldNote.defenseAlert {
+  padding: 4px;
+  border-left: 2px solid var(--amber);
+  background: #422818;
+  color: #ffc482;
+}
 #inspector .saleRow {
   margin-top: 12px;
   padding: 8px 0 5px;

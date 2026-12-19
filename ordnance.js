@@ -70,8 +70,29 @@ const skin = new T.MeshStandardMaterial({
 });
 export function typeFor(k) {
   if (k === 37 || k === 50) return "bomb";
-  if ([6, 22, 24, 34, 35, 38, 43, 51, 54, 55].includes(k)) return "missile";
+  if ([6, 22, 24, 34, 35, 38, 43, 51, 54, 55, 59].includes(k)) return "missile";
   if ([23, 36, 46].includes(k)) return "shell";
+}
+// A short vertical boost clears the deck before the vehicle pitches over.
+// Position and tangent stay continuous across the end of the boost.
+export function verticalTrack(start, p, dir, t) {
+  const boost = 0.23,
+    height = 2.15;
+  dir.subVectors(p, start);
+  if (t <= boost) {
+    p.copy(start);
+    p.y += (height * t) / boost;
+    dir.set(0, 1, 0);
+    return;
+  }
+  const s = (t - boost) / (1 - boost),
+    up = (height * (1 - boost)) / boost;
+  const along = s * s * (2 - s),
+    tangent = s * (4 - 3 * s);
+  p.lerpVectors(start, p, along);
+  p.y += height * (1 - along) + up * s * (1 - s);
+  dir.multiplyScalar(tangent);
+  dir.y += up * (1 - 2 * s) - height * tangent;
 }
 export function flightTime(type, length, heavy) {
   if (type === "torpedo")
@@ -101,10 +122,11 @@ export function ordnance(scene, add) {
     for (const mesh of Object.values(batches)) mesh.count = 0;
   }
   function fly(f, p, t) {
-    const mesh = batches[f.type],
-      bomb = f.type === "bomb",
-      missile = f.type === "missile";
-    const torpedo = f.type === "torpedo";
+    const boost = f.assisted && t < 0.72;
+    const missile = f.type === "missile" || f.rocket || boost;
+    const mesh = batches[missile ? "missile" : f.type],
+      bomb = f.type === "bomb";
+    const torpedo = f.type === "torpedo" && !missile;
     const arc = torpedo
       ? 0
       : bomb
@@ -113,9 +135,17 @@ export function ordnance(scene, add) {
           ? Math.min(6.6, f.span * 0.41)
           : Math.min(11.8, f.span * 0.61);
     delta.subVectors(p, f.start);
-    p.lerpVectors(f.start, p, t);
-    p.y += arc * t * (1 - t);
-    delta.y += arc * (1 - 2 * t);
+    if (boost) {
+      p.lerpVectors(f.start, p, 0.72);
+      p.y = 0.11;
+      verticalTrack(f.start, p, delta, t / 0.72);
+    } else if (f.vertical) verticalTrack(f.start, p, delta, t);
+    else {
+      p.lerpVectors(f.start, p, t);
+      const lift = f.rocket ? Math.min(9, f.span * 0.85) : arc;
+      p.y += lift * t * (1 - t);
+      delta.y += lift * (1 - 2 * t);
+    }
     if (torpedo) {
       // Air-dropped torpedoes clear the coast in flight, then run flat.
       const drop = f.start.y > 0.2;

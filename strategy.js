@@ -314,7 +314,9 @@ export function commandAI({
       strength: troops.length,
       air: enemyAir,
       heavy: enemyHeavy,
-      fort: bot.observed.some((c) => [11, 21, 22, 44, 45, 46].includes(c.k)),
+      fort: bot.observed.some((c) =>
+        [11, 21, 22, 44, 45, 46, 59].includes(c.k),
+      ),
       sub: bot.observed.some((v) => v.k === 52),
       ship: bot.observed.some((c) => naval(c.k)),
       home: urgent,

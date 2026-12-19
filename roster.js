@@ -159,6 +159,7 @@ export const catalog = [
 ];
 import { technology } from "./technology.js";
 export function role(f, k) {
+  if(k===59)return "岸防导弹阵地";
   if (k===36&&f===0)return "两栖攻击舰";
   if (k >= 52) return navalRole(k);
   if (k === 51) return "导弹驱逐舰";
@@ -377,6 +378,7 @@ const drones = [
   "秃鹰",
 ];
 export function designation(f, k) {
+  if(k===59)return "岸防导弹阵地";
   const col = localColumn.indexOf(k);
   if (col >= 0) return localNames[f][col];
   const fit = equipment(f, k);

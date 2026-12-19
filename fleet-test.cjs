@@ -18,7 +18,8 @@ for (const f of nations.keys())
     assert(designation(f, k) && role(f, k));
     assert.equal(c.aa, c.attacks ? multiplier(k, 1, f) : 0);
     if (c.range) assert(canEngage({ k, fit: c.fit }, { k: 52, dived: true }));
-    if (k >= 55) assert(skillFor(f, k));
+    if (k >= 55 && k <= 58) assert(skillFor(f, k));
+    if (k === 59) assert(c.attacks && c.aa === 0);
   }
 for (const f of nations.keys())
   assert.notEqual(designation(f, 51), designation(f, 55));
@@ -117,7 +118,7 @@ withBrowser(async (open) => {
   await hover(51);
   assert.deepEqual(
     await p.locator("#cardHint .metrics strong").allTextContents(),
-    ["76.4", "76", "12 格"],
+    ["89.9", "76", "12 格"],
   );
   assert(
     await p
@@ -143,7 +144,7 @@ withBrowser(async (open) => {
   await hover(55);
   assert.deepEqual(
     await p.locator("#cardHint .metrics strong").allTextContents(),
-    ["75.7", "31", "—"],
+    ["79.7", "31", "—"],
   );
   await hover(56);
   await capture("tender", "#cardHint");
@@ -155,7 +156,7 @@ withBrowser(async (open) => {
       el.dispatchEvent(new Event("change"));
       const hint = document.getElementById("cardHint"),
         issues = [];
-      for (const k of [51, 55, 56, 36, 37]) {
+      for (const k of [23, 24, 51, 52, 54, 55, 56, 36, 37]) {
         const b = document.querySelector('#build [data-k="' + k + '"]');
         b.dispatchEvent(new MouseEvent("mouseenter"));
         await new Promise((resolve) => queueMicrotask(resolve));

@@ -4,6 +4,7 @@ import { designation, role } from "./roster.js";
 import { building } from "./rules.js";
 import { awareness } from "./perception.js";
 import { details } from "./balance.js";
+import { isBattery } from "./defenses.js";
 import { describeSite } from "./technology.js";
 import {
   eligible,
@@ -659,7 +660,12 @@ export function selectionPanel({
     } else {
       const ability = describeSite(nation, k) || details(k, side) || u.a[1];
       if (ability && !u.a[6]) note(ability);
-      if (u.a[6]) note(u.a[1] + " · " + (u.a[6] > 0 ? "自动迎击" : "自动修复"));
+      if (u.a[6])
+        note(
+          describeSite(nation, k) ||
+            u.a[1] + " · " + (u.a[6] > 0 ? "自动迎击" : "自动修复"),
+        );
+      if (k === 45) note("12 格内友方建筑承受导弹与航弹伤害 −32%，不叠加");
       if (k === tech.favored) {
         const buff = note("");
         listen(({ research }) =>
@@ -800,6 +806,19 @@ export function selectionPanel({
         header(u, target ? [u] : group);
         if (target) {
           buildingView(target);
+          if (isBattery(u.k)) {
+            const alert = note("");
+            listen(({ t }) => {
+              const hot = u.alertUntil > t;
+              set(
+                alert,
+                hot
+                  ? "防区交战 · 装填时间 −20%"
+                  : "20 格内友方建筑遇袭时加快装填",
+              );
+              alert.classList.toggle("defenseAlert", hot);
+            });
+          }
           if (!duel && target.s === 0) saleControl(target);
         } else unitView(u, group);
       }

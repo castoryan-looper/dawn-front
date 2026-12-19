@@ -135,7 +135,10 @@ export function networkMatch({
       !!u.dived,
       ...(u.s === s && u.orbit
         ? [[round(u.orbit.x), round(u.orbit.z), u.circuit]]
-        : []),
+        : u.alertUntil > t
+          ? [null]
+          : []),
+      ...(u.alertUntil > t ? [u.alertUntil] : []),
     ]);
     const alive = players.some((_, i) => allied(s, i) && remaining[i] > 0);
     const won = !players.some((_, i) => !allied(s, i) && remaining[i] > 0);
@@ -179,10 +182,10 @@ export function networkMatch({
   function accept(m) {
     const byID = new Map(units().map((u) => [u.netId, u]));
     receive(m, byID, local);
-    for (const [id, target] of m.shots) {
+    for (const [id, target, gun] of m.shots) {
       const a = byID.get(id),
         b = byID.get(target);
-      if (a && b) replayShot(a, b, m.t, fx);
+      if (a && b) replayShot(a, b, m.t, fx, gun);
     }
     if (m.tip) tip(m.tip);
     if (m.result) {
@@ -226,8 +229,9 @@ export function networkMatch({
     loss(u) {
       losses.push(u);
     },
-    shot(a, b) {
-      if (a.netId && b.netId) shots.push([a.netId, b.netId]);
+    shot(a, b, gun = false) {
+      if (a.netId && b.netId)
+        shots.push(gun ? [a.netId, b.netId, 1] : [a.netId, b.netId]);
     },
     order(group, kind) {
       if (host || !live) return;
@@ -290,6 +294,7 @@ export function readUnit(u, row, V) {
   u.fleetUntil = row[28] || 0;
   u.revealedUntil = row[29] || 0;
   u.dived = !!row[30];
+  u.alertUntil = row[32] || 0;
   u.orbit = row[31] ? V(row[31][0], row[31][1]) : null;
   u.circuit = row[31]?.[2];
   u.pulse = pulse ?? undefined;

@@ -67,11 +67,13 @@ const shipyard = {
   eg: [0.511, "straight", 0.918, 2, 1.14, 3],
   za: [-0.975, "ski", 0.912, 1, 0.99, 2],
 };
-export function capitalShip(b, g, n, k, team, part) {
+export function capitalShip(b, g, n, k, team, part, fit) {
   const carrier = k === 37;
   const { box: B, can: C, slope: S } = b;
   const yard = identity(n);
-  const [island, bow, beam, stacks, bridge, barrels] = shipyard[yard];
+  const [island, bow, beam, stacks, bridge, defaultBarrels] = shipyard[yard];
+  const battery = fit?.battery,
+    barrels = battery?.barrels ?? defaultBarrels;
   // Distinct superstructures read even when the guns have turned broadside.
   const integrated = ["cn", "kr", "il", "tr", "ae"].includes(yard);
   const lattice = ["us", "br", "ar", "au", "sa"].includes(yard);
@@ -145,6 +147,18 @@ export function capitalShip(b, g, n, k, team, part) {
     }
   }
   if (carrier) {
+    if (fit?.samDeck) {
+      for (const s of [-1, 1]) {
+        B(-2.12, 0.736, s * 1.303, 1.09, 0.341, 0.434, hull, plate);
+        for (let i = 0; i < 5; i++)
+          for (let j = 0; j < 2; j++) {
+            const x = -2.53 + i * 0.202,
+              z = s * (1.232 + j * 0.171);
+            if (yard === "ru") C(x, 0.927, z, 0.073, 0.062, steel);
+            else B(x, 0.927, z, 0.163, 0.062, 0.139, steel, plate);
+          }
+      }
+    }
     S(0, 0.71, 0, 7.64, 0.366, 1.7, 8.11, 2.16, hull, vent);
     profile(
       b,
@@ -260,10 +274,21 @@ export function capitalShip(b, g, n, k, team, part) {
       B(x - 0.29, 1.064, 0.738, 0.153, 0.108, 0.065, team);
     }
   } else {
-    for (const [i, x] of (integrated
-      ? [2.63, -1.56, -2.88]
-      : [2.68, 1.42, -2.79]
-    ).entries()) {
+    // Bow faces +X. The two quadruple mounts on Richelieu both face forward.
+    const stations =
+      battery?.count === 2
+        ? [2.86, 1.51]
+        : battery?.count >= 4
+          ? [3.06, 1.69, -1.79, -3.09]
+          : integrated
+            ? [2.63, -1.56, -2.88]
+            : [2.68, 1.42, -2.79];
+    if (battery?.count === 5) stations.splice(1, 1);
+    if (battery?.count >= 5) stations.push(0.43, -0.54);
+    for (const [i, x] of stations.entries()) {
+      const wing = battery?.count >= 5 && i >= stations.length - 2;
+      const z = wing ? (x > 0 ? 1 : -1) * side * 0.94 : 0;
+      const raised = !wing && !battery?.level && Math.abs(x) < 2;
       const turret = part();
       for (const z of Array.from(
         { length: barrels },
@@ -290,12 +315,13 @@ export function capitalShip(b, g, n, k, team, part) {
       }
       const m = turret.mesh();
       m.name = "battery" + i;
-      m.position.set(x, i === 1 ? 0.823 : 0.647, 0);
+      m.position.set(x, raised ? 0.853 : 0.647, z);
+      if (wing) m.scale.setScalar(0.64);
       // Cloning reconstructs Euler angles from the quaternion. YXZ keeps
       // aft-facing mounts on the same yaw axis as the aiming animation.
       m.rotation.set(0, x < 0 ? Math.PI : 0, 0, "YXZ");
       g.add(m);
-      C(x, 0.636, 0, 0.534, i === 1 ? 0.49 : 0.175, hull, plate);
+      C(x, 0.636, z, wing ? 0.32 : 0.534, raised ? 0.49 : 0.175, hull, plate);
     }
     if (integrated) {
       // Two elevated aft mounts leave room for a recessed foredeck.
@@ -316,9 +342,8 @@ export function capitalShip(b, g, n, k, team, part) {
         B(-0.69, 1.454, s * 0.466, 0.343, 0.109, 0.317, steel, vent, 0.193);
       }
     } else
-      for (const x of Array.from(
-        { length: stacks },
-        (_, i) => -1.059 - i * 0.509,
+      for (const x of Array.from({ length: stacks }, (_, i) =>
+        battery?.count >= 4 ? -0.68 - i * 0.386 : -1.059 - i * 0.509,
       )) {
         if (castle) {
           B(x, 1.159, 0, 0.36, 1.245, 0.513, 0x4e575c, plate, 0.097);

@@ -143,16 +143,15 @@ function submarine(b, fit, team) {
         0.024,
         steel,
       );
-    if (nuclear)
-      for (let j = 0; j < 6; j++)
-        C(
-          l * (kind === "yasen" ? -0.095 - j * 0.022 : 0.278 + j * 0.018),
-          r + 0.055,
-          s * 0.139,
-          0.057,
-          0.03,
-          steel,
-        );
+    // Only hull families with a separate vertical battery have these hatches.
+    const rows = { virginia: 6, yasen: 4, kss: 3 }[kind] || 0;
+    for (let j = 0; j < rows; j++) {
+      const px =
+        l * (kind === "virginia" ? 0.246 + j * 0.019 : -0.076 - j * 0.046);
+      const radius = kind === "virginia" ? 0.061 : 0.117;
+      C(px, r + 0.055, s * 0.139, radius, 0.031, steel);
+      C(px, r + 0.074, s * 0.139, radius * 0.8, 0.013, dark);
+    }
   }
   const ch = nuclear ? 0.68 : 0.62,
     cl = legacy ? 1.37 : nuclear ? 1.16 : 0.98;

@@ -121,7 +121,7 @@ async function main() {
       }
       return [names.filter(Boolean).length, sites.filter(Boolean).length];
     }, [3, ...sections.sites, ...sections.defense]);
-    assert.deepEqual(totals, [42 + 7 * 41, 8 * 17]);
+    assert.deepEqual(totals, [42 + 7 * 41, 8 * 18]);
     await page.click("#exitArchive");
     assert.equal(await page.locator("#rivals option").count(), 7);
     await page.selectOption("#region", "01-forest");

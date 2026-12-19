@@ -269,7 +269,7 @@ function warship(b, g, k, team, fit, part, paint) {
     for (let row = 0; row < n; row++)
       for (const s of signs) {
         const dx = x + 0.346 * (row - (n - 1) / 2);
-        if (fit.radar === 0) {
+        if (fit.systems?.roundCells) {
           C(dx, y + 0.049, s * 0.21, 0.167, 0.095, charcoal);
           for (let i = 0; i < 6; i++)
             C(

@@ -1,3 +1,4 @@
+import { missileMount } from "./ship-systems.js";
 import { impactMarks, wallContact } from "./impacts.js";
 import { airHeight } from "./sorties.js";
 import { aftermath } from "./aftermath.js";
@@ -5,7 +6,7 @@ import { torpedoShot } from "./maritime.js";
 import { ordnance, typeFor, flightTime } from "./ordnance.js";
 import { combatBonus } from "./veterancy.js";
 import { bodyType } from "./balance.js";
-import { height, building, naval } from "./rules.js";
+import { height, building, naval, air } from "./rules.js";
 import * as T from "three";
 // Instanced world-space particles with a generated smoke and flash atlas.
 function particleMap() {
@@ -499,21 +500,69 @@ export function effects(scene, camera, audio, destroyed, terrain) {
     p.y += airHeight(u) + u.mount.position.y;
     return p;
   }
-  function launch(u, target, damage, muzzle, delay = 0, drop = null) {
+  function launch(
+    u,
+    target,
+    damage,
+    muzzle,
+    delay = 0,
+    drop = null,
+    gun = false,
+  ) {
+    const mount = missileMount(u, target),
+      underwater = torpedoShot(u, target);
+    const rocket = underwater && u.fit?.systems?.sub === "B";
+    const assisted = underwater && u.fit?.systems?.sub === "A";
+    if (!muzzle && mount === "V" && u.k === 37)
+      muzzle = u.shell.localToWorld(new T.Vector3(-2.13, 0.97, 1.23));
+    if (!muzzle && mount === "V" && u.k === 52) {
+      muzzle = u.shell.localToWorld(
+        new T.Vector3(u.fit.hull === "virginia" ? 2.12 : -1.15, 0.65, 0.14),
+      );
+      muzzle.y = Math.max(0.11, muzzle.y);
+    }
+    if (
+      !muzzle &&
+      !gun &&
+      !underwater &&
+      (u.k === 24 || (u.k === 23 && mount === "D"))
+    ) {
+      const vertical = mount === "V";
+      if (u.fit?.systems?.mount === "P" && air(target.k))
+        muzzle = u.shell.localToWorld(new T.Vector3(-2.06, 1.04, 0));
+      else
+        muzzle = u.shell.localToWorld(
+          new T.Vector3(
+            vertical
+              ? 0.84
+              : mount === "R"
+                ? u.fit.systems.mount === "R"
+                  ? 1.69
+                  : -1.89
+                : -1.06,
+            vertical ? 0.87 : mount === "R" ? 1.21 : 1.06,
+            mount === "D" ? 0.44 : 0,
+          ),
+        );
+    }
     if (!muzzle && u.k === 23) {
       const gun = u.shell.getObjectByName("bowGun");
       if (gun) muzzle = gun.localToWorld(new T.Vector3(0.825, 0.17, 0));
     }
+    if (!muzzle && u.k === 59)
+      muzzle = u.shell.localToWorld(new T.Vector3(0.54, 2.02, 0.16));
     if (!muzzle && u.k === 51)
       muzzle = u.shell.localToWorld(new T.Vector3(1.63, 0.77, 0));
     let start = muzzle || aim(u),
       finish = drop?.point || aim(target);
     if (u.k === 0 || u.k === 5) start.y = 1.15 * u.size + u.mount.position.y;
-    const type = torpedoShot(u, target)
-      ? "torpedo"
-      : u.fit?.heloDeck
-        ? "missile"
-        : typeFor(u.k);
+    const type = gun
+      ? "shell"
+      : underwater
+        ? "torpedo"
+        : mount === "V" || u.fit?.heloDeck || (u.k === 23 && mount === "D")
+          ? "missile"
+          : typeFor(u.k);
     if (u.k === 38 || u.k === 39) start.y = u.mount.position.y + 1.57 * u.size;
     if (u.k === 39 || u.k === 43) {
       u.pod = -(u.pod || 1);
@@ -572,7 +621,16 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       closeToCamera(target.pos)
         ? wallContact(target, start, type)
         : null;
+    const vertical = type === "missile" && (u.k === 59 || mount === "V");
     flights.push({
+      vertical,
+      rocket,
+      assisted,
+      gun,
+      cell:
+        delay > 0 && (type === "missile" || rocket) && naval(u.k)
+          ? u.shell.worldToLocal(start.clone())
+          : null,
       wall,
       drop,
       shooter: u,
@@ -587,11 +645,17 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       type,
       span: length,
       tracer: u.k === 39 || u.k === 45,
-      duration: flightTime(type, length, heavy),
+      duration: flightTime(type, length, heavy) + (vertical ? 0.31 : 0),
     });
   }
   function discharge(f) {
     const { start, type, shooter: u, heavy, light } = f;
+    if (f.rocket || f.assisted) {
+      sound("boost", start, f.assisted ? 0.88 : 0.58, u.k);
+      flash(start, f.assisted ? 2.3 : 1.2);
+      puff(start, 1.12, 0xd0cac0);
+      return;
+    }
     if (type === "torpedo") {
       sound("torpedo", start, 0.92, u.k);
       if (u.k !== 53) debris.spray(start, 0.36);
@@ -602,7 +666,23 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       return;
     }
     const navalGun = type === "shell" && naval(u.k);
-    if (type === "missile") sound("boost", start, 0.84, u.k);
+    if (f.vertical) {
+      if (u.k === 52) debris.spray(start, 1.07);
+      for (let i = 0; i < 6; i++)
+        add(
+          0,
+          start,
+          vec(rnd(1.2), 1.1 + Math.random() * 1.5, rnd(1.2)),
+          0.76,
+          0.47,
+          1.13,
+          0.76,
+          0xd9d2b6,
+        );
+      flash(start, 2.32);
+    }
+    if (type === "missile")
+      sound("boost", start, u.k === 54 ? 1.06 : 0.84, u.k);
     else if (navalGun) sound("broadside", start, u.k === 36 ? 1 : 0.59, u.k);
     else sound("shot", start, light ? 0.7 : 1, u.k);
     flash(start, navalGun ? 3.26 : heavy ? 2.51 : light ? 1.04 : 1.64);
@@ -719,6 +799,13 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       f.elapsed += dt;
       if (f.elapsed < 0) continue;
       if (!f.fired) {
+        if (f.cell) {
+          if (f.shooter.h <= 0) {
+            flights.splice(i, 1);
+            continue;
+          }
+          f.start.copy(f.shooter.shell.localToWorld(f.cell));
+        }
         f.fired = true;
         if (f.visible) discharge(f);
       }
@@ -728,8 +815,14 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         : !f.drop && f.target.h > 0
           ? aim(f.target)
           : f.finish.clone();
-      if (f.type) rounds.fly(f, p, t);
-      else {
+      if (f.type) {
+        rounds.fly(f, p, t);
+        if (f.assisted && t >= 0.72 && !f.splashed && f.visible) {
+          f.splashed = true;
+          debris.spray(p, 0.75);
+          sound("splash", p, 0.72);
+        }
+      } else {
         p.lerpVectors(f.start, p, t);
         if (f.heavy) p.y += 2.7 * t * (1 - t);
       }
@@ -738,15 +831,41 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         function hit(v, damage) {
           if (v.h <= 0 || damage <= 0 || (v.dived && f.type !== "torpedo"))
             return;
+          const shield = terrain?.intercept?.(v, f.type);
+          if (shield) {
+            damage *= 0.68;
+            if (f.visible && shield.g.visible && v === f.target) {
+              const from = aim(shield),
+                to = aim(v);
+              to.y += 1.55;
+              for (let i = 0; i < 9; i++)
+                add(
+                  2,
+                  from.clone().lerp(to, i / 9),
+                  vec(0, 0.3, 0),
+                  0.15,
+                  0.23,
+                  0,
+                  1.2,
+                  0x9cfff0,
+                );
+              flash(to, 1.56);
+            }
+          }
           v.h -= damage * combatBonus(f.shooter, v);
-          if (v.h > 0) terrain?.onHit?.(v, f.shooter, f.start);
+          terrain?.onHit?.(v, f.shooter, f.start);
           if (v.h <= 0) {
             v.overkill = !!f.type || f.heavy;
             destroyed?.(f.shooter, v);
           }
         }
         if (f.drop) f.drop.impact?.(hit);
-        else hit(f.target, f.damage);
+        else {
+          const impact = f.target.h > 0 ? f.target.pos : f.finish;
+          hit(f.target, f.damage);
+          if (f.damage > 0 && f.type && f.type !== "torpedo")
+            terrain?.splash?.(f, impact, hit);
+        }
         if (!f.visible && !f.target.g.visible) continue;
         if (!f.wall) {
           p.x += rnd(0.35);
@@ -768,11 +887,13 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         }
         if (f.type) {
           const scale =
-            f.type === "bomb"
-              ? 1.34
-              : f.type === "shell" && f.heavy
-                ? 1.04
-                : 0.75;
+            f.vertical && [54, 59].includes(f.shooter.k)
+              ? 1.18
+              : f.type === "bomb"
+                ? 1.34
+                : f.type === "shell" && f.heavy
+                  ? 1.04
+                  : 0.75;
           debris.blast(p, scale);
           if (naval(f.target.k) || f.target.k === 18) {
             const side = rnd() > 0 ? 1 : -1;

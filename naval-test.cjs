@@ -24,6 +24,7 @@ const ship = (f, k, x = 0) => ({
   fit: equipment(f, k),
   a: unitStats(f, k),
   pos: new Vector3(x, 0, 23),
+  shell: { localToWorld: (point) => point.add(new Vector3(x, 0, 23)) },
   armor: armor[k],
   size: 0.79,
   perk: doctrine(nations[f], k),
@@ -219,9 +220,11 @@ withBrowser(async (open) => {
     dd.pos.set(5, 0, 23);
     dd.goal = dd.path = null;
     d.mining.cast(dd);
+    dd.cd = 4;
     d.advance(0.15);
-    if (dd.contact !== foe || dd.cd > 1.66)
-      throw Error("055 ASW reload " + dd.cd);
+    const reload = dd.aswReady - d.clock();
+    if (dd.contact !== foe || !(reload > 1.44 && reload <= 1.66) || dd.cd < 3.8)
+      throw Error("055 independent ASW reload " + [reload, dd.cd]);
     const h = foe.h;
     d.select([dd]);
     d.focus(11, 22, 21);

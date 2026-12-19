@@ -10,6 +10,8 @@ import { unitStats } from "./stats.js";
 import { designation, role } from "./roster.js";
 import { nations } from "./nations.js";
 import { doctrine } from "./doctrine.js";
+import { navalLabels } from "./ship-systems.js";
+import { blastRadius } from "./defenses.js";
 import { describeSite } from "./technology.js";
 
 const add = (parent, tag, css, text) => {
@@ -52,8 +54,9 @@ export function capabilities(f, k, unit, t = 0) {
       : fit?.heloDeck
         ? 4
         : k === 36
-          ? 3
+          ? (fit?.battery?.count ?? 3)
           : 1;
+  const kit = fit?.systems;
   const cycle = unit ? reload(unit, t) : 1;
   const rows = [];
   if (attacks || support) {
@@ -62,15 +65,21 @@ export function capabilities(f, k, unit, t = 0) {
       ? k === 15 || k === 57
         ? "救治"
         : "修复"
-      : isDestroyer(k)
-        ? "导弹"
-        : k === 52 || k === 53
-          ? "鱼雷"
-          : fit?.heloDeck
-            ? "火箭弹"
-            : k === 37 || k === 50
-              ? "航弹"
-              : "主武器";
+      : k === 36 && fit?.battery
+        ? fit.battery.mm + " mm 舰炮"
+        : k === 59
+          ? "反舰导弹"
+          : kit
+            ? kit.mount === "G"
+              ? "舰炮"
+              : "导弹"
+            : k === 52 || k === 53
+              ? "鱼雷"
+              : fit?.heloDeck
+                ? "火箭弹"
+                : k === 37 || k === 50
+                  ? "航弹"
+                  : "主武器";
     rows.push([
       title,
       num(a[5]),
@@ -79,7 +88,11 @@ export function capabilities(f, k, unit, t = 0) {
     ]);
     if (fit?.asw)
       rows.push([
-        "反潜鱼雷",
+        kit?.sub === "B"
+          ? "反潜火箭"
+          : kit?.sub === "A"
+            ? "火箭助飞鱼雷"
+            : "反潜鱼雷",
         range,
         fit.asw.hit,
         num(
@@ -88,10 +101,25 @@ export function capabilities(f, k, unit, t = 0) {
             (k === 54 && unit?.actionUntil > t ? 0.75 : 1),
         ),
       ]);
+    if (fit?.samDeck) {
+      const sam = fit.samDeck;
+      rows.push(["防空垂发", sam.range, sam.power, num(sam.cycle * cycle)]);
+    }
+    if (fit?.dockVLS)
+      rows.push(["对船厂垂发", num(a[5]), num(a[6]), num(a[7] * cycle)]);
+    if (kit?.gun)
+      rows.push([
+        "舰炮",
+        kit.gun.range,
+        kit.gun.power,
+        num(kit.gun.cycle * cycle),
+      ]);
   }
   const aaRate = aa
     ? Math.round(
-        ((aa * (isDestroyer(k) ? fit.hit * count : a[6])) / (a[7] * cycle)) *
+        ((aa *
+          (fit?.samDeck?.power ?? (isDestroyer(k) ? fit.hit * count : a[6]))) /
+          ((fit?.samDeck?.cycle ?? a[7]) * cycle)) *
           10,
       ) / 10
     : 0;
@@ -214,8 +242,23 @@ export function dossier(root, f, k, missing = [], gallery = false, thumbnail) {
     img.src = thumbnail;
   }
   const info = describeSite(nations[f], k) || a[1];
+  const blast = blastRadius(k);
   if (info && (!c.attacks || fit?.heloDeck || building(k)))
     add(paper, "div", "purpose", info);
+  if (fit?.systems)
+    add(
+      paper,
+      "div",
+      "purpose",
+      navalLabels(fit.systems, fit.asw, k).join(" · "),
+    );
+  if (blast)
+    add(
+      paper,
+      "div",
+      "purpose",
+      (k === 22 ? "空爆半径" : "对地海爆炸半径") + " " + blast + " 格",
+    );
   if (c.attacks || c.support) signatures(paper, c);
   const stats = add(paper, "div", "chassis");
   const params = [
@@ -290,6 +333,18 @@ export function fieldReadout(root, f, u, listen) {
     last = key;
     const frag = document.createDocumentFragment();
     signatures(frag, c);
+    if (c.fit?.systems)
+      add(
+        frag,
+        "p",
+        "fieldNote",
+        navalLabels(c.fit.systems, c.fit.asw, u.k).join(" · "),
+      );
+    if (blastRadius(u.k)) {
+      const item = add(frag, "div", "statLine");
+      add(item, "span", "", u.k === 22 ? "空爆半径" : "对地海爆炸半径");
+      add(item, "strong", "", blastRadius(u.k) + " 格");
+    }
     if (c.fit?.sonar) {
       const item = add(frag, "div", "statLine");
       add(item, "span", "", "声呐");

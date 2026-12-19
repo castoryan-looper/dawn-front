@@ -25,6 +25,14 @@ import {
   turnHull,
   patrolRadius,
 } from "./maneuvers.js";
+import { deckThreat } from "./ship-systems.js";
+import {
+  alertBase,
+  coverBattery,
+  splash,
+  isBattery,
+  screenRadius,
+} from "./defenses.js";
 import { skillFor } from "./balance.js";
 import { blast, bombRun } from "./bomb-run.js";
 import { selectionPanel } from "./inspector.js";
@@ -134,6 +142,7 @@ import {
   salvo,
   launchTorpedoes,
   missileVolley,
+  secondaryGun,
 } from "./naval-wing.js";
 import { assemble } from "./construction.js";
 import { createAudio } from "./sound.js";
@@ -705,7 +714,24 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       },
       {
         elevation: elev,
-        onHit: (v, a, p) => underFire(v, a, p, t, allied),
+        onHit(v, a, p) {
+          underFire(v, a, p, t, allied);
+          if (building(v.k)) alertBase(v, a, t, nearbyUnits.around(v), allied);
+        },
+        intercept(v, type) {
+          if (!building(v.k) || (type !== "missile" && type !== "bomb")) return;
+          return coverBattery(v, type, nearbyUnits.around(v), allied);
+        },
+        splash(f, p, hit) {
+          splash(
+            f,
+            p,
+            nearbyUnits.around({ pos: p }),
+            allied,
+            weaponDamage,
+            hit,
+          );
+        },
         near: (p) => zoom < 155 && inView(p),
         water: (x, z) => distanceToCoast(x, z) < 0 && !waterways?.deck(x, z),
       },
@@ -840,7 +866,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       peerVision: s
         ? (v) => {
             if (lan?.host && humanSeat(s)) return views[s]?.(v.pos, 0, v);
-            if (!concealed(v, t)) return true;
+            if (k !== 59 && !concealed(v, t)) return true;
             return (views[s] ??= viewOf(s))(v.pos, 0, v);
           }
         : null,
@@ -1720,6 +1746,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     [75, 22, -8, -8],
     [83, 13, -13, 4],
     [103, 44, 12, 9],
+    [120, 59, 0, 0],
     [124, 47, -13, -9],
     [149, 45, -6, 14],
     [186, 46, 16, -5],
@@ -1806,6 +1833,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
                 shorePoint(base.pos.x, base.pos.z).distance <= 20) ||
               bot.funds > stats[k][2] + 1250))) &&
         (k < 44 || (bot.trained >= 9 && bot.funds > stats[k][2] + 1850)) &&
+        (k !== 59 ||
+          (!mission && shorePoint(base.pos.x, base.pos.z).distance < 24)) &&
         !(bot.retryBuild.get(k) > t) &&
         !units.some((u) => u.h > 0 && u.s === s && u.k === k) &&
         !missing(k, s).length,
@@ -1835,6 +1864,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           const r = 6.4 + i * 0.052;
           x = base.pos.x + Math.cos(i * 2.4 + phase) * r;
           z = base.pos.z + Math.sin(i * 2.4 + phase) * r;
+        }
+        if (kind === 59) {
+          const sea = shorePoint(base.pos.x, base.pos.z);
+          if (shorePoint(x, z).distance > Math.max(9, sea.distance - 4))
+            continue;
         }
         if (kind === 18) {
           const shore = shorePoint(x, z);
@@ -2148,9 +2182,46 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         u.upper.rotation.y +=
           Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 18);
       }
+      // A carrier may defend itself during a sortie. This never changes its
+      // order, sends the air wing after an aircraft or pulls it off station.
+      const sam = u.fit?.samDeck;
+      if (sam && !(u.samReady > t)) {
+        const threat = deckThreat(u, nearbyUnits.around(u), allied);
+        if (threat) {
+          u.samReady = t + sam.cycle * reload(u, t);
+          u.combatUntil = Math.max(u.combatUntil || 0, t + 5);
+          u.revealedUntil = t + 2;
+          session?.shot(u, threat);
+          fx.launch(u, threat, (weaponDamage(u, threat) * sam.power) / u.a[6]);
+        }
+      }
+      // A gun can cover the interval between salvos. Share the same
+      // legal target and keep the ASW and gun fire-control paths separate.
+      const gun = u.fit?.systems?.gun;
+      if (
+        gun &&
+        target &&
+        !torpedoShot(u, target) &&
+        !(u.gunReady > t) &&
+        u.pos.distanceToSquared(target.pos) <= gun.range ** 2 &&
+        (!air(target.k) || u.k === 55)
+      ) {
+        u.gunReady = t + gun.cycle * reload(u, t);
+        u.combatUntil = Math.max(u.combatUntil || 0, t + 5);
+        u.revealedUntil = t + 2;
+        session?.shot(u, target, true);
+        secondaryGun(
+          u,
+          target,
+          (weaponDamage(u, target) * gun.power) / u.a[6],
+          fx,
+        );
+      }
+      const asw = target && antiSubWeapon(u, target);
       if (
         target &&
-        u.cd <= 0 &&
+        !(u.k === 23 && gun && !naval(target.k)) &&
+        (asw ? !(u.aswReady > t) : u.cd <= 0) &&
         !u.sortie &&
         (!fixedWing(u.k) || forwardShot(u, target))
       ) {
@@ -2167,12 +2238,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           lastContact = t + 40;
           speak(building(u.k) ? [] : [u], "contact", 0);
         }
-        const asw = antiSubWeapon(u, target);
-        u.cd =
-          (asw?.cycle ?? u.a[7]) *
-            reload(u, t) *
-            (asw && u.k === 54 && u.actionUntil > t ? 0.75 : 1) +
-          u.cd;
+        if (asw)
+          u.aswReady =
+            t +
+            asw.cycle *
+              reload(u, t) *
+              (u.k === 54 && u.actionUntil > t ? 0.75 : 1);
+        else u.cd += u.a[7] * reload(u, t);
 
         const damage = weaponDamage(u, target);
         if (!repair) {
@@ -3753,6 +3825,64 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         [0, innerHeight],
       ].map(([x, y]) => groundAt(x, y)),
     );
+    const covered = plan
+      ? isBattery(plan) && mouse[0] < W && mouse[1] > 0
+        ? plan
+        : null
+      : inspected?.h > 0 && !inspected.s && isBattery(inspected.k)
+        ? inspected.k
+        : null;
+    if (covered) {
+      const center = plan ? groundAt(...mouse) : inspected.pos;
+      const range = plan
+        ? unitStats(sides[0], covered)[5] +
+          (researched[0] && paths[0].favored === covered ? 2 : 0)
+        : inspected.a[5];
+      const color =
+        !plan && inspected.alertUntil > t
+          ? "#ff9860"
+          : covered === 59
+            ? "#65e4ff"
+            : "#f6c968";
+      function ringAt(radius, color, active) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color + "0c";
+        ctx.lineWidth = 1.65;
+        ctx.setLineDash(active ? [10, 4] : [4, 5]);
+        ctx.beginPath();
+        for (let n = 0; n <= 96; n++) {
+          const a = (n * Math.PI) / 48;
+          ctx.lineTo(
+            ...project(
+              V(
+                center.x + radius * Math.cos(a),
+                center.z + radius * Math.sin(a),
+              ),
+              0.09,
+            ),
+          );
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        mc.save();
+        mc.strokeStyle = color;
+        mc.lineWidth = 1.4;
+        mc.beginPath();
+        mc.arc(
+          ...mini.point(center),
+          Math.max(2, (radius * 103 * mini.zoom()) / X),
+          0,
+          2 * Math.PI,
+        );
+        mc.stroke();
+        mc.restore();
+      }
+      ringAt(range, color, true);
+      if (covered === 45) ringAt(screenRadius, "#7af3cc", false);
+    }
     if (surveys) {
       const aim = aiming === "survey" || (aiming && facility?.k === 19);
       let preview = null;

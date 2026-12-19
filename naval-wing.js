@@ -1,3 +1,4 @@
+import { missileMount, deckDefense } from "./ship-systems.js";
 import { turnHull } from "./maneuvers.js";
 import { torpedoShot, isDestroyer } from "./maritime.js";
 import { missiles } from "./equipment.js";
@@ -106,8 +107,9 @@ export function aimBatteries(ship, target, dt, underway) {
     turnHull(ship, delta, dt);
     clear = Math.abs(delta) < 0.52;
   }
-  ship.batteries ??= [0, 1, 2].map((i) =>
-    ship.shell.getObjectByName("battery" + i),
+  ship.batteries ??= Array.from(
+    { length: ship.fit?.battery?.count ?? 3 },
+    (_, i) => ship.shell.getObjectByName("battery" + i),
   );
   const point = target && ship.shell.worldToLocal(target.pos.clone());
   ship.batteries.forEach((gun) => {
@@ -127,7 +129,7 @@ export function salvo(ship, target, damage, fx) {
     fx.launch(
       ship,
       target,
-      damage / 3,
+      damage / ship.batteries.length,
       gun.localToWorld(new Vector3(1.48, 0.35, 0)),
       i * 0.118,
     );
@@ -138,7 +140,10 @@ export function salvo(ship, target, damage, fx) {
 export function missileVolley(u, target, damage, t, fx) {
   const n = missiles(u, t);
   for (let i = 0; i < n; i++) {
-    const rack = u.fit.shape === "rack";
+    const rail = missileMount(u, target) === "R";
+    const rack =
+      missileMount(u, target) === "D" ||
+      (!u.fit.systems && u.fit.shape === "rack");
     const forward =
       u.k === 54
         ? i < 4
@@ -147,7 +152,13 @@ export function missileVolley(u, target, damage, t, fx) {
         : u.fit.shape === "compact"
           ? 1.45
           : 1.85;
-    const x = rack ? 2.1 : forward + (i % 4 < 2 ? -0.18 : 0.15);
+    const x = rail
+      ? -1.89
+      : rack
+        ? u.fit.systems?.vertical
+          ? -0.84
+          : 2.1
+        : forward + (i % 4 < 2 ? -0.18 : 0.15);
     const z =
       (i % 2 ? 1 : -1) * (rack ? 0.42 : 0.16 + Math.floor(i / 4) * 0.143);
     fx.launch(
@@ -157,15 +168,38 @@ export function missileVolley(u, target, damage, t, fx) {
       u.shell.localToWorld(
         new Vector3(
           x,
-          u.k === 54 ? (i < 4 ? 0.78 : 1.07) : rack ? 1.1 : 0.77,
-          z,
+          u.k === 54 ? (i < 4 ? 0.78 : 1.07) : rail ? 1.21 : rack ? 1.34 : 0.77,
+          rail ? 0 : z,
         ),
       ),
-      i * 0.089,
+      i * (u.k === 54 ? 0.205 : u.k === 55 ? 0.132 : 0.167),
     );
   }
 }
 export function launchTorpedoes(u, target, damage, fx) {
+  const mode = u.fit?.systems?.sub;
+  if (mode === "B") {
+    for (let i = 0; i < 3; i++)
+      fx.launch(
+        u,
+        target,
+        damage / 3,
+        u.shell.localToWorld(new Vector3(1.1, 1.08, i % 2 ? -0.5 : 0.5)),
+        0.122 * i,
+      );
+    return;
+  }
+  if (mode === "A") {
+    fx.launch(
+      u,
+      target,
+      damage,
+      u.shell.localToWorld(
+        new Vector3(u.k === 54 ? 2.55 : u.k === 24 ? 0.84 : 1.49, 0.79, 0.17),
+      ),
+    );
+    return;
+  }
   const n = u.k === 52 ? 2 : 1;
   const d = target.pos.clone().sub(u.pos).normalize();
   for (let i = 0; i < n; i++) {
@@ -185,7 +219,14 @@ export function launchTorpedoes(u, target, damage, fx) {
     fx.launch(u, target, damage / n, start, 0.19 * i);
   }
 }
-export function replayShot(a, b, now, fx) {
+export function secondaryGun(u, target, damage, fx) {
+  const gun = u.shell.getObjectByName("bowGun");
+  const muzzle = gun?.localToWorld(new Vector3(0.73, 0.17, 0));
+  fx.launch(u, target, damage, muzzle, 0, null, true);
+}
+export function replayShot(a, b, now, fx, gun = false) {
+  if (deckDefense(a, b)) return fx.launch(a, b, 0);
+  if (gun) return secondaryGun(a, b, 0, fx);
   if (torpedoShot(a, b)) return launchTorpedoes(a, b, 0, fx);
   if (isDestroyer(a.k)) return missileVolley(a, b, 0, now, fx);
   if (a.k === 50) bombRun(a, b, fx);

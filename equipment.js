@@ -1,3 +1,4 @@
+import { shipSystems, mainBattery } from "./ship-systems.js";
 import { specialistFit } from "./support-units.js";
 import { nations } from "./nations.js";
 import {
@@ -463,8 +464,8 @@ const profiles = outfitting.map((row, f) => {
     speed,
     range: range + 6,
     count,
-    hit: Math.round(hit * 1.2),
-    cycle,
+    hit: Math.round(hit * 2.2),
+    cycle: +(cycle * 1.55).toFixed(2),
     id,
     name,
     cd,
@@ -473,7 +474,15 @@ const profiles = outfitting.map((row, f) => {
     rake,
     skill: [name, cd, time + " 秒内" + descriptions[id]],
   };
-  return Object.assign(result, specialistFit(f, nations[f].style));
+  Object.assign(result, specialistFit(f, nations[f].style));
+  result[36].battery = mainBattery(f);
+  // A short-range SAM has separate fire control from the carrier air wing.
+  if ([2, 5, 6, 9].includes(f))
+    result[37].samDeck = { range: 12, power: 28, cycle: 2.35 };
+  if (f === 1 || f === 2) result[52].dockVLS = true;
+  for (const k of [23, 24, 51, 54, 55])
+    if (result[k]) result[k].systems = shipSystems(f, k);
+  return result;
 });
 export function equipment(f, k) {
   return profiles[f]?.[k];
@@ -488,6 +497,10 @@ export function refit(f, k, a) {
   if (k === 51) {
     a.splice(3, 5, p.hull, p.speed, p.range, p.hit * p.count, p.cycle);
     return;
+  }
+  if (k === 23 && p.systems.mount === "D") {
+    a[6] *= 3.6;
+    a[7] *= 3.6;
   }
   a[3] = Math.round(a[3] * p.hp);
   a[4] *= p.move;

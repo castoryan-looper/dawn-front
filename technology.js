@@ -1,3 +1,4 @@
+import { batteryRole } from "./defenses.js";
 // Four fictional design paths. Research sites grant one non-stacking effect
 // to existing and future units as long as a site is operational.
 const paths = [
@@ -56,19 +57,11 @@ export function benefit(n, k) {
 }
 export function describeSite(n, k) {
   const path = technology(n);
-  return k === 47
-    ? path.effect + "。同类效果不叠加"
-    : k === 44
-      ? "反重甲 · 对地"
-      : k === 45
-        ? "近程对空 · 压制步兵"
-        : k === 46
-          ? "远程炮击 · 反设施"
-          : "";
+  return k === 47 ? path.effect + "。同类效果不叠加" : batteryRole[k] || "";
 }
 export function configureSite(n, k, a) {
   const style = branch(n);
-  if (k < 44 || k > 46) return;
+  if ((k < 44 || k > 46) && k !== 59) return;
   // Exchange cycle speed for punch or durability at similar sustained output.
   const cycle = [0.82, 1.25, 1, 0.72][style];
   a[7] *= cycle;

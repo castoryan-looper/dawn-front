@@ -41,7 +41,7 @@ const wreckers = {
 export function specialistFit(f, style) {
   const radar = style % 3;
   const count = [3, 4, 2][radar],
-    hit = [28, 24, 37][radar];
+    hit = [42, 36, 56][radar];
   // Different battery layouts have similar sustained AA damage.
   const fits = {
     55: {
@@ -56,7 +56,7 @@ export function specialistFit(f, style) {
         [4.95, 4.52, 5.31][radar],
         [26, 25, 27][radar],
         count * hit,
-        [1.72, 1.91, 1.54][radar],
+        [2.45, 2.72, 2.2][radar],
       ],
     },
     56: {

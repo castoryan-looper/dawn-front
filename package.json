@@ -1,6 +1,6 @@
 {
   "name": "dawn",
-  "version": "0.23.1",
+  "version": "0.23.2",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
@@ -43,6 +43,7 @@
     "test:fleet": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON fleet-test.cjs",
     "test:response": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON response-test.cjs",
     "test:maneuvers": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON maneuvers-test.cjs",
+    "test:defense": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON defense-test.cjs",
     "test:service": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON service-test.cjs",
     "test:coastal": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON coastal-test.cjs",
     "test:damage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON damage-test.cjs"
