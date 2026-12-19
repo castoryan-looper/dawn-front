@@ -1,3 +1,4 @@
+import {supportModel} from "./support-models.js";
 import { maritimeModel } from "./maritime-models.js";
 import { equipment } from "./equipment.js";
 import { bomber } from "./bomber.js";
@@ -380,6 +381,11 @@ export function makeModels() {
         base = batch(material, building(k)),
         cap = batch(material);
       const nation = nations[f];
+      if(k>=55||equipment(f,k)?.heloDeck){
+        supportModel(base,g,k,team,equipment(f,k),()=>batch(material),nation);
+        g.add(base.mesh());
+        return storeModel(g);
+      }
       if (k === 52 || k === 53 || k === 54) {
         maritimeModel(base, g, k, team, equipment(f, k), () => batch(material));
         g.add(base.mesh());

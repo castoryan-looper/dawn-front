@@ -71,17 +71,17 @@ export function maritimeEquipment(f) {
     result[54] = {
       title: "055 型",
       count: 8,
-      hit: 20,
-      range: 21,
+      hit: 24,
+      range: 29,
       cycle: 3.16,
       id: "command",
       sonar: 20,
       asw: { range: 15, hit: 108, cycle: 2.2 },
-      stats: [1510, 4.1, 21, 160, 3.16],
+      stats: [1510, 4.1, 29, 192, 3.16],
     };
   return { result, escort: { sonar, asw: { range, hit, cycle } } };
 }
-export const isDestroyer = (k) => k === 51 || k === 54;
+export const isDestroyer = (k) => k === 51 || k === 54 || k === 55;
 export function submerged(u) {
   return u.k === 52 && !!u.dived;
 }
@@ -134,7 +134,7 @@ export function sonarText(fit) {
   );
 }
 export function navalRole(k) {
-  return { 52: "攻击潜艇", 53: "反潜直升机", 54: "大型驱逐舰" }[k];
+  return { 52: "攻击潜艇", 53: "反潜直升机", 54: "大型驱逐舰", 55: "防空护航舰", 56: "综合补给舰", 57: "装甲救护车",58: "装甲抢修车" }[k];
 }
 export const navalSkills = {
   52: [

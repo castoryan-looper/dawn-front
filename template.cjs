@@ -14,6 +14,7 @@ const css = require("esbuild").buildSync({
   write: false,
 }).outputFiles[0].text;
 const notices = [
+  "LICENSE",
   "NOTICE",
   "ui/fonts/OFL-Smiley-Sans.txt",
   "ui/fonts/OFL-BlackOpsOne.txt",

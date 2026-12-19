@@ -55,6 +55,7 @@ async function main() {
       };
     });
     await page.goto(pathToFileURL(path.resolve("play.html")).href);
+    await page.selectOption("#hubLanguage", "zh-CN");
     await page.click("#skirmish");
     await page.selectOption("#region", "04-omaha");
     await page.click("#sideCard");
@@ -101,7 +102,8 @@ async function main() {
       document.getElementById("mapNote").textContent.includes("导入失败"),
     );
     await page.click("#inspect");
-    const totals = await page.evaluate(() => {
+    const { sections } = require("./rules.js");
+    const totals = await page.evaluate((structures) => {
       const names = [],
         sites = [],
         selector = document.querySelector("#switcher");
@@ -110,16 +112,16 @@ async function main() {
         selector.dispatchEvent(new Event("change"));
         document
           .querySelectorAll("#catalog button:not([hidden])")
-          .forEach((b, i) => {
+          .forEach((b) => {
             b.click();
-            (i < (f === 0 ? 38 : 37) ? names : sites).push(
+            (structures.includes(Number(b.dataset.kind)) ? sites : names).push(
               document.querySelector("#modelName").textContent,
             );
           });
       }
       return [names.filter(Boolean).length, sites.filter(Boolean).length];
-    });
-    assert.deepEqual(totals, [297, 136]);
+    }, [3, ...sections.sites, ...sections.defense]);
+    assert.deepEqual(totals, [42 + 7 * 41, 8 * 17]);
     await page.click("#exitArchive");
     assert.equal(await page.locator("#rivals option").count(), 7);
     await page.selectOption("#region", "01-forest");

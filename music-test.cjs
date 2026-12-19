@@ -71,11 +71,12 @@ async function run() {
     // The volume control no longer starts a preview. Wait for the actual
     // commander's greeting before checking ducking and recovery.
     assert.deepEqual(await page.evaluate(()=>radioEnvelope), []);
-    await page.click("#closeSettings");
-    await page.click("#hubMusic");
+    assert.equal(await page.locator("#hubMusic").count(), 0);
+    await page.locator("#music").press("Home");
     await wait(() => peak() < 0.0001);
-    await page.click("#hubMusic");
+    await page.locator("#music").press("End");
     await wait(() => peak() > 0.007);
+    await page.click("#closeSettings");
     await page.click("#skirmish");
     await page.selectOption("#region", "01-forest");
     await page.click("#go");
@@ -121,7 +122,7 @@ async function run() {
     await wait(() => tracks[1].gains[2].value > 0.97);
     assert.equal(await page.evaluate(() => tracks.length), 3);
     console.log(
-      "Offline menu, music toggle, crossfade, field sync, pause, volume and hidden tab OK",
+      "Offline menu, settings volume, crossfade, field sync, pause, volume and hidden tab OK",
     );
 
     // Render an isolated constant percussion signal, so the gain envelope

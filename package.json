@@ -1,9 +1,11 @@
 {
   "name": "dawn",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": "",
   "scripts": {
     "build": "node build.cjs",
+    "build:portal": "node portal-build.cjs",
+    "test:portal": "node portal-test.cjs",
     "test": "node smoke.cjs",
     "test:ui": "node ui-test.cjs",
     "test:skirmish": "node skirmish-test.cjs",
@@ -38,6 +40,9 @@
     "test:voices": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON voice-test.cjs",
     "test:health": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON health-test.cjs",
     "test:production": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON production-test.cjs",
+    "test:fleet": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON fleet-test.cjs",
+    "test:response": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON response-test.cjs",
+    "test:coastal": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON coastal-test.cjs",
     "test:damage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON damage-test.cjs"
   },
   "keywords": [],

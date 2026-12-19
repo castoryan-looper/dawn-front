@@ -34,6 +34,7 @@ async function test() {
         if (m.type === "frame") packet = m;
       }),
     );
+    await page.addInitScript(() => localStorage.setItem("dawn.language.v1", "zh-CN"));
     await page.goto(url);
     if (name === "北辰") {
       await page.locator("#lanRoom .close").click();

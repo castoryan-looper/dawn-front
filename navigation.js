@@ -1,8 +1,15 @@
+import { frontier } from "./frontier.js";
+import { coastalRoutes } from "./coastal.js";
 import * as T from "three";
 import { air, naval } from "./rules.js";
 
 // Reuse the grid across requests. Search stamps avoid clearing 203,681 cells on each order.
 export function navigatorFor(X, Z, coast, blocked, stride, waterways) {
+  const general = terrainRoutes(X, Z, coast, blocked, stride, waterways);
+  const sail = coastalRoutes(X, Z, coast, blocked, stride, waterways, general);
+  return (u, v) => (naval(u.k) ? sail(u, v) : general(u, v));
+}
+function terrainRoutes(X, Z, coast, blocked, stride, waterways) {
   if (!waterways) return grid(X, Z, coast, blocked, stride);
   const width = X * 2 + 1,
     mask = new Uint8Array(width * (Z * 2 + 1));
@@ -74,34 +81,8 @@ function grid(X, Z, coast, blocked, stride, pass, segment) {
   const prev = new Int32Array(size),
     cost = new Float64Array(size),
     seen = new Int32Array(size);
-  const heap = [];
+  const { heap, push, pop } = frontier();
   let stamp = 0;
-  function push(cell, priority) {
-    let i = heap.length;
-    while (i > 0) {
-      let p = (i - 1) >> 1;
-      if (heap[p].priority <= priority) break;
-      heap[i] = heap[p];
-      i = p;
-    }
-    heap[i] = { cell, priority };
-  }
-  function pop() {
-    const first = heap[0],
-      last = heap.pop();
-    if (heap.length) {
-      let i = 0;
-      while (i * 2 + 1 < heap.length) {
-        let j = i * 2 + 1;
-        if (j + 1 < heap.length && heap[j + 1].priority < heap[j].priority) j++;
-        if (heap[j].priority >= last.priority) break;
-        heap[i] = heap[j];
-        i = j;
-      }
-      heap[i] = last;
-    }
-    return first.cell;
-  }
   return function pathTo(u, v) {
     if (air(u.k)) return [v.clone()];
     const boat = naval(u.k);

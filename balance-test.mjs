@@ -24,8 +24,15 @@ const scenarios = [
   [33, 33, 0, 0, 7, 5],
   [6, 6, 5, 14, 14, 0, 4],
 ];
+import { equipment } from "./equipment.js";
 const armies = nations.map((n, f) =>
-  stats.map((_, k) => ({ k, f, a: unitStats(f, k), perk: doctrine(n, k) })),
+  stats.map((_, k) => ({
+    k,
+    f,
+    armor: equipment(f, k)?.plate,
+    a: unitStats(f, k),
+    perk: doctrine(n, k),
+  })),
 );
 function duel(f, g, kinds, spacing) {
   const total = kinds.reduce((s, k) => s + stats[k][2], 0);

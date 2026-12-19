@@ -159,6 +159,7 @@ export const catalog = [
 ];
 import { technology } from "./technology.js";
 export function role(f, k) {
+  if (k===36&&f===0)return "两栖攻击舰";
   if (k >= 52) return navalRole(k);
   if (k === 51) return "导弹驱逐舰";
   if (k === 49) return "空中预警机";
@@ -298,7 +299,7 @@ const localNames = [
 ];
 const localColumn = [0, 5, 6, 7, 23, 24, 37];
 const battleships = [
-  "定远",
+  null,
   "艾奥瓦",
   "甘古特",
   "东海",
@@ -380,7 +381,7 @@ export function designation(f, k) {
   if (col >= 0) return localNames[f][col];
   const fit = equipment(f, k);
   if (k >= 51) return fit?.title || navalRole(k);
-  if (k === 36) return battleships[f] + "级";
+  if (k === 36) return fit?.title ?? battleships[f] + "级";
   if (k === 4) return drones[f];
   if ([1, 32].includes(k)) return fit.name + "型" + role(f, k);
   if (k === 50) return heavyAircraft[f];

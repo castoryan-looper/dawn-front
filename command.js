@@ -1,14 +1,6 @@
-import { armor, penetration } from "./protection.js";
-import { describeSite } from "./technology.js";
+import { markCard, dossier } from "./unit-panel.js";
 import { flag } from "./faction-menu.js";
-import { awareness } from "./perception.js";
-import { details } from "./balance.js";
-import { building } from "./rules.js";
-import { equipment, performance as weaponStats } from "./equipment.js";
-import { unitStats } from "./stats.js";
-import { role, designation } from "./roster.js";
-import { nations } from "./nations.js";
-import { doctrine } from "./doctrine.js";
+import { designation } from "./roster.js";
 const defaults = {
   master: 80,
   effects: 100,
@@ -41,6 +33,7 @@ function read() {
 export function controls(el, audio, applyVideo) {
   const settings = read(),
     sheet = el("preferences");
+  if (el("quickPlay")) el("opening").parentElement.hidden = true;
   function sync() {
     for (const [id, value] of Object.entries(settings)) {
       const field = el(id);
@@ -178,40 +171,34 @@ export function commandDeck(el, side, thumbs, stats) {
   }
   function attach(button, k, missing) {
     button.classList.toggle("advanced", k >= 33);
-    const [, desc, cost] = stats[k];
-    const perk = doctrine(nations[side], k);
-    const help = building(k)
-      ? "点击施工条暂停或继续，右键取消退款"
-      : details(k, side) + "　/　Shift 连造 5 个　·　右键撤销一项";
-    button.setAttribute(
-      "aria-description",
-      help + (perk ? " · " + perk.name + " · " + perk.effect : ""),
-    );
+    markCard(button, k, side);
+    button.setAttribute("aria-describedby", "cardHint");
     function show() {
-      const unmet = missing(k);
-      hint.querySelector("small").textContent =
-        role(side, k) + "　 /　" + cost + " 资金";
-      hint.querySelector("strong").textContent = designation(side, k);
-      hint.querySelector("p").textContent =
-        (describeSite(nations[side], k) || desc) +
-        (equipment(side, k)
-          ? "　" + weaponStats(k, unitStats(side, k), equipment(side, k))
-          : "") +
-        (armor[k] ? "　装甲 " + armor[k] : "") +
-        (penetration[k] ? "　穿甲 " + penetration[k] : "") +
-        "　·　感知 " +
-        awareness[k] +
-        (perk ? "　 /　" + perk.name + " · " + perk.effect : "");
-      hint.querySelector("b").textContent = unmet.length
-        ? "需要 " + unmet.map((i) => designation(side, i)).join("、")
-        : help;
+      dossier(hint, side, k, missing(k), false, thumbs[k]);
       hint.hidden = false;
-      const r = button.getBoundingClientRect();
-      hint.style.top =
-        Math.max(
-          10,
-          Math.min(innerHeight - hint.offsetHeight - 14, r.top - 8),
-        ) + "px";
+      hint.classList.remove("compact");
+      hint.style.zoom = "";
+      // Localization runs in an observer. Measure after labels have settled.
+      queueMicrotask(() => {
+        if (hint.hidden) return;
+        const r = button.getBoundingClientRect();
+        if (hint.offsetHeight > innerHeight - 20) hint.classList.add("compact");
+        const scale = Math.min(
+          1,
+          (innerHeight - 20) /
+            Math.max(hint.scrollHeight + 5, hint.offsetHeight),
+        );
+        hint.style.zoom = scale;
+        hint.style.right = 236 / scale + "px";
+        hint.style.top =
+          Math.max(
+            8,
+            Math.min(
+              (innerHeight - 10) / scale - hint.offsetHeight,
+              (r.top - 8) / scale,
+            ),
+          ) + "px";
+      });
     }
     button.onmouseenter = button.onfocus = show;
     button.onmouseleave = button.onblur = hide;

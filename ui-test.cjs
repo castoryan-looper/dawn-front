@@ -21,6 +21,7 @@ async function run() {
     await page.goto(pathToFileURL(path.resolve("play.html")).href);
     await page.waitForSelector("#startup");
     await page.keyboard.press("Space");
+    await page.selectOption("#hubLanguage", "zh-CN");
     await page.click("#hubSettings");
     await page.click("#closeSettings");
     await page.click("#skirmish");

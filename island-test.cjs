@@ -44,6 +44,7 @@ async function run() {
           errors.push(msg.text().slice(0, 200));
       });
       await page.setContent(template);
+      await page.selectOption("#hubLanguage", "zh-CN");
       await page.click("#skirmish");
       await page.selectOption("#region", map.id);
       await page.selectOption("#rivals", String(map.spawns.length - 1));

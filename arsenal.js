@@ -14,7 +14,7 @@ const steel = 0x373c3a,
   rubber = 0x252724,
   pale = 0xe0e1cf,
   amber = 0xffb445;
-function profile(part, outline, y, thickness, color, tile = plate) {
+export function profile(part, outline, y, thickness, color, tile = plate) {
   const shape = new T.Shape(outline.map(([x, z]) => new T.Vector2(x, z)));
   const geom = new T.ExtrudeGeometry(shape, {
     depth: thickness,

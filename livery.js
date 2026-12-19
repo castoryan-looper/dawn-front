@@ -103,7 +103,8 @@ function hoist(g, k, f) {
 }
 function insignia(g, k, f) {
   g.updateMatrixWorld(true);
-  const top = (air(k) || naval(k)) && k !== 53 && k !== 54;
+  const hullPatch=(k===36&&f===0)||k===55||k===56;
+  const top = (air(k) || naval(k)) && k !== 53 && k !== 54 && !hullPatch;
   const foot = human(k);
   const bounds = new T.Box3().setFromObject(g);
   const size = bounds.getSize(new T.Vector3());
@@ -142,6 +143,7 @@ function insignia(g, k, f) {
       start.y = bounds.min.y + size.y * (foot ? 0.73 : k === 33 ? 0.43 : 0.57);
       if (k === 53) start.y = 2.165;
       if (k === 54) start.y = 1.176;
+      if(hullPatch){start.y=k===36?.53:.35;start.x=k===36?2.08:1.04;}
       direction.z = -sign;
     }
     ray.set(start, direction);
@@ -172,7 +174,7 @@ function insignia(g, k, f) {
     const mark = new T.Mesh(badge, cloth[f]);
     mark.position.copy(hit.point).addScaledVector(n, 0.009);
     mark.name = "nationalPatch";
-    mark.scale.setScalar(width);
+    mark.scale.setScalar(hullPatch&&k!==36?.302:width);
     mark.up.set(0, top ? 0 : 1, top ? -1 : 0);
     mark.lookAt(mark.position.clone().add(n));
     hit.object.attach(mark);

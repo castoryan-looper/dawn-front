@@ -2,7 +2,8 @@
 // production, simulation and AI. The first requirement is the production site.
 export const air = (k) =>
   [1, 4, 25, 26, 34, 35, 40, 43, 48, 49, 50, 53].includes(k);
-export const naval = (k) => [23, 24, 51, 52, 54, 27, 36, 37].includes(k);
+export const naval = (k) =>
+  [23, 24, 55, 51, 52, 54, 27, 56, 36, 37].includes(k);
 export const human = (k) =>
   (k >= 14 && k <= 16) || (k >= 29 && k <= 31) || [38, 41, 42].includes(k);
 export const building = (k) =>
@@ -26,7 +27,7 @@ export const height = (k) =>
               ? 1.22
               : k === 34 || k === 35
                 ? 2.6
-                : k === 36 || k === 37 || k === 51
+                : k === 36 || k === 37 || [51, 55, 56].includes(k)
                   ? 1.14
                   : k === 33
                     ? 1.08
@@ -49,8 +50,8 @@ export const height = (k) =>
                                     : 0.85;
 export const sections = {
   troops: [14, 15, 16, 38, 40, 41, 42, 29, 30, 31],
-  vehicles: [7, 0, 2, 5, 6, 28, 33, 39, 32],
-  fleet: [23, 24, 51, 52, 54, 27, 36, 37],
+  vehicles: [7, 0, 2, 57, 5, 6, 28, 58, 33, 39, 32],
+  fleet: [23, 24, 55, 51, 52, 54, 27, 56, 36, 37],
   flight: [1, 4, 25, 26, 34, 35, 43, 53, 48, 49, 50],
   sites: [12, 8, 17, 9, 10, 18, 19, 13, 47],
   defense: [20, 21, 11, 22, 44, 45, 46],
@@ -113,6 +114,10 @@ export const requirements = {
   52: [18, 19],
   53: [10, 19],
   54: [18, 19, 47],
+  55: [18, 19],
+  56: [18, 13],
+  57: [9, 17],
+  58: [9, 13],
 };
 export const duration = {
   44: 12.5,
@@ -134,6 +139,15 @@ export const duration = {
 };
 export function compatible(k, other) {
   if (k === 48 || k === 49) return false;
+  if (k === 55) return air(other);
+  if (k === 56)
+    return (naval(other) && other !== 56) || air(other) || other === 18;
+  if (k === 57) return human(other);
+  if (k === 58)
+    return (
+      building(other) ||
+      (!air(other) && !naval(other) && !human(other) && other !== 58)
+    );
   if (k === 52) return naval(other) || other === 18;
   if (k === 53) return naval(other);
   if (k === 50) return !air(other) && !naval(other);
@@ -154,7 +168,7 @@ export const radius = (k) =>
     ? 3.01
     : k === 52
       ? 1.93
-      : k === 51
+      : [51, 55, 56].includes(k)
         ? 2.46
         : k === 36 || k === 37
           ? 3.12

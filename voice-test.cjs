@@ -21,7 +21,9 @@ for (const [side, voice] of radios.entries()) {
   if (nations[side].code) assert.equal(voice.id, nations[side].code);
   assert.equal(voice.tag, cast.sides[side].tag);
   assert.equal(new Set(voice.actor).size, 10);
-  const units = kinds.filter((k) => availableTo(side, k)).sort((a, b) => a - b);
+  const units = kinds
+    .filter((k) => availableTo(side, k) && cast.units.includes(k))
+    .sort((a, b) => a - b);
   assert.deepEqual(units, manifest.units.slice(0, side ? 37 : 38));
   assert.equal(voice.roleStart, manifest.network.length + 3 * units.length);
   const seen = new Map();
@@ -47,7 +49,9 @@ for (const [side, voice] of radios.entries()) {
       voice.roleStart + cast.roles[index] * manifest.personal.length;
     for (const [n, action] of ["select", "move", "attack"].entries()) {
       const named = manifest.network.length + index * 3 + n;
-      route(action, k, 0, named);
+      if (k === 36 && !side) {
+        assert.notEqual(radioTake(action, k, 0, null, side).cut, named);
+      } else route(action, k, 0, named);
       route(action, k, 1, first + n * 2);
       route(action, k, 2, first + n * 2 + 1);
       if ([14, 33, 34, 52].includes(k))
@@ -75,7 +79,14 @@ for (const [side, voice] of radios.entries()) {
       if (k === 14) playback.push([a, k, first + 6 + j]);
     }
   }
-  assert.equal(seen.size, voice.cuts.length);
+  // The three historical Chinese battleship calls are intentionally retired.
+  assert.equal(seen.size, voice.cuts.length - (side === 0 ? 3 : 0));
+  for (const k of [55, 56, 57, 58])
+    for (const action of ["select", "move", "attack", "special", "hit"]) {
+      const call = radioTake(action, k, 0, null, side);
+      assert(call?.caption && voice.cuts[call.cut]);
+      if (action !== "special") assert(call.cut >= voice.roleStart);
+    }
   if (side) assert.equal(radioTake("attack", 54, 0, null, side), undefined);
   routes.push(playback);
 }

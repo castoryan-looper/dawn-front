@@ -54,6 +54,7 @@ exports.withBrowser = async (test) => {
         errors.push(e.message);
       });
       await p.setContent(template);
+      await p.selectOption("#hubLanguage", "zh-CN");
       await p.click("#skirmish");
       return p;
     });

@@ -43,7 +43,7 @@ function rig(u) {
   } else {
     m.wheels = shell.children.find((c) => c.geometry?.userData.wheelRadius);
     m.load = find("load");
-    if ([23, 24, 39, 51, 54].includes(u.k)) m.scanner = find("scanner");
+    if ([23, 24, 39, 51, 54, 55,56].includes(u.k)) m.scanner = find("scanner");
   }
   return m;
 }

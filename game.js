@@ -1,3 +1,5 @@
+import { underFire, respond } from "./reaction.js";
+import { casualties } from "./support-units.js";
 import { layoutHealth, drawHealth } from "./health-bars.js";
 import { groundFinish, preloadSurfaces } from "./surfaces.js";
 import {
@@ -47,7 +49,7 @@ import { radar } from "./radar.js";
 import { award, experienceLabel } from "./veterancy.js";
 import { technology, research, benefit } from "./technology.js";
 import { synchronize, detachment, detachmentControls } from "./duel.js";
-import { front, advanceMission, showObjective } from "./front.js";
+import { front, advanceMission, showObjective, oreGuide } from "./front.js";
 import {
   setupSkirmish,
   defaultRules,
@@ -134,12 +136,6 @@ setupMaps(el, lobby, skirmish.setMap);
 briefing(el);
 gallery(factions);
 let engine, settings, context;
-const musicButton = el("hubMusic");
-function musicStatus(value) {
-  const active = value > 0 && context?.state === "running";
-  musicButton.setAttribute("aria-pressed", String(active));
-  musicButton.textContent = active ? "关闭音乐" : "播放音乐";
-}
 function getAudio() {
   if (!engine) {
     engine = createAudio(context);
@@ -152,10 +148,7 @@ setupLanguage(el);
 settings = controls(
   el,
   {
-    mix: (values) => {
-      engine?.mix(values);
-      musicStatus(values.music);
-    },
+    mix: (values) => engine?.mix(values),
     ui: (pitch) => getAudio().ui(pitch),
   },
   () => window.onresize?.(),
@@ -165,29 +158,19 @@ settings = controls(
 if (window.AudioContext) {
   context = new AudioContext();
   const wake = (e) => {
-    if (e.target === musicButton || e.repeat) return;
+    if (e.repeat) return;
     if (context.state !== "running" || !engine) getAudio();
   };
   for (const type of ["pointerdown", "keydown", "click"])
     window.addEventListener(type, wake, true);
   const ready = () => {
     if (context.state === "running" && !engine && settings.music) getAudio();
-    musicStatus(settings.music);
   };
   context.addEventListener("statechange", ready);
   ready();
 }
-let previousMusic = settings.music || 60;
-musicButton.onclick = () => {
-  const enabled = musicButton.getAttribute("aria-pressed") === "true";
-  const slider = el("music");
-  if (enabled) previousMusic = settings.music;
-  slider.value = enabled ? 0 : settings.music || previousMusic;
-  slider.oninput();
-  getAudio();
-};
 front(el, { settings, factions, launch, getAudio });
-lanRoom(el, maps, factions, launch, getAudio);
+if (el("network")) lanRoom(el, maps, factions, launch, getAudio);
 el("go").onclick = () => launch(el("region").selectedIndex, lobby.snapshot());
 async function launch(mapId, players, mission = null, duel = null, lan = null) {
   const region = Number.isInteger(mapId)
@@ -709,6 +692,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       },
       {
         elevation: elev,
+        onHit: (v, a, p) => underFire(v, a, p, t, allied),
         near: (p) => zoom < 155 && inView(p),
         water: (x, z) => distanceToCoast(x, z) < 0 && !waterways?.deck(x, z),
       },
@@ -801,7 +785,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     ring.scale.setScalar(
       human(k)
         ? 0.79
-        : k === 51 || k === 52
+        : [51, 52, 55, 56].includes(k)
           ? 2.24
           : k === 36 || k === 37 || k === 54
             ? 2.85
@@ -862,13 +846,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       dust: 0,
       xp: 0,
       rank: 0,
-      armor: armor[k] || 0,
+      armor: equipment(sides[s], k)?.plate ?? armor[k] ?? 0,
       tracked:
         k === 0
           ? [2, 3, 6].includes(teams[s].style)
           : k === 6
             ? teams[s].style === 3
-            : [5, 33].includes(k),
+            : [5, 33, 58].includes(k),
       baseReach: a[5],
       h: a[3],
       cd: 0,
@@ -1394,12 +1378,33 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   function move(u, v, dt) {
     if (u.retry > t && !u.path) return;
 
+    const sailing = naval(u.k);
+    if (sailing && u.path?.length && u.waypointCheck <= t) {
+      if (u.checkPoint && u.checkPoint.distanceToSquared(u.pos) < 0.09) {
+        u.path = null;
+        u.clearTrafficUntil = t + 1.2;
+      }
+      u.waypointCheck = t + 1.2;
+      (u.checkPoint ??= u.pos.clone()).copy(u.pos);
+    }
     if (!u.path || u.lastGoal.distanceTo(v) > 1.6) {
+      if (sailing) {
+        u.waypointCheck = t + 1.2;
+        (u.checkPoint ??= u.pos.clone()).copy(u.pos);
+      }
       u.path = pathTo(u, v);
       u.lastGoal = v.clone();
     }
-    while (u.path.length && u.path[0].distanceTo(u.pos) < 0.42) u.path.shift();
+    while (
+      u.path.length &&
+      u.path[0].distanceTo(u.pos) < (sailing ? 0.23 : 0.42)
+    )
+      u.path.shift();
     if (!u.path.length) {
+      if (sailing && u.path.more) {
+        u.path = null;
+        return;
+      }
       if (v === u.goal) u.goal = null;
       if (v === u.anchor) u.anchor = null;
       u.path = null;
@@ -1909,11 +1914,49 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         continue;
       }
       if (u.assembly) u.assembly(t, u.g.visible && zoom < 155 && inView(u.pos));
+      if (
+        u.response &&
+        !air(u.k) &&
+        !u.a[6] &&
+        !building(u.k) &&
+        !u.goal &&
+        !u.rtb &&
+        !u.parked &&
+        (u.k !== 28 || (!u.auto && !u.returning && !u.lockedToBay))
+      ) {
+        const { dest } = respond(
+          u,
+          { dest: null, target: null },
+          t,
+          free,
+          coast,
+          waterways,
+        );
+        if (dest) {
+          move(u, dest, dt);
+          continue;
+        }
+      }
       if (u.k === 32) {
         if (u.goal) move(u, u.goal, dt);
         continue;
       }
       if (aviation.step(u, dt, t)) continue;
+      if (u.response && air(u.k) && !u.a[6] && !u.goal && !u.feeding) {
+        const { dest } = respond(
+          u,
+          { dest: null, target: null },
+          t,
+          free,
+          coast,
+          waterways,
+        );
+        if (dest) {
+          u.orbit = null;
+          move(u, dest, dt);
+          continue;
+        }
+      }
       if (u.pendingTruck && t >= u.retryAt) supplyTruck(u);
       u.dust -= dt;
       if (
@@ -2021,7 +2064,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           t,
           u.k === paths[u.s].favored && researched[u.s] ? 2 : 0,
         );
-      const { dest, target } = decide(
+      const planOfAction = decide(
         u,
         nearbyUnits.around(u),
         allied,
@@ -2031,9 +2074,17 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         waterways,
         multiplier,
       );
+      const { dest, target } = respond(
+        u,
+        planOfAction,
+        t,
+        free,
+        coast,
+        waterways,
+      );
       if (dest && !building(u.k) && !u.braced) move(u, dest, dt);
       if (
-        [34, 35, 40, 41, 42, 43, 38, 50, 52, 53].includes(u.k) &&
+        (human(u.k) || [34, 35, 40, 43, 50, 52, 53].includes(u.k)) &&
         target &&
         !dest
       ) {
@@ -2052,8 +2103,13 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
             local.x - gun.position.x,
           );
       }
-      if (u.k === 37) updateWing(u, t, fx);
-      if (u.k === 36 && !aimBatteries(u, target, dt, !!dest)) continue;
+      if (u.sortie) updateWing(u, t, fx);
+      if (
+        u.k === 36 &&
+        !u.fit?.heloDeck &&
+        !aimBatteries(u, target, dt, !!dest)
+      )
+        continue;
       if (u.upper) {
         let desired = target
           ? Math.atan2(u.pos.z - target.pos.z, target.pos.x - u.pos.x) -
@@ -2063,7 +2119,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         u.upper.rotation.y +=
           Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 18);
       }
-      if (target && u.cd <= 0) {
+      if (target && u.cd <= 0 && !u.sortie) {
         if (!repair && target === bases[0] && t > lastBase) {
           lastBase = t + 23;
           speak([], "base", 4);
@@ -2109,10 +2165,23 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           if (--u.payload === 0) recall(u);
         } else if (torpedoShot(u, target))
           launchTorpedoes(u, target, damage, fx);
-        else if (u.k === 37) scramble(u, target, damage, t);
+        else if (u.k === 37 || u.fit?.heloDeck) scramble(u, target, damage, t);
         else if (u.k === 36) salvo(u, target, damage, fx);
         else if (isDestroyer(u.k)) missileVolley(u, target, damage, t, fx);
-        else fx.launch(u, target, damage);
+        else {
+          fx.launch(u, target, damage);
+          if (repair && u.fit?.places > 1) {
+            for (const ally of casualties(
+              u,
+              nearbyUnits.around(u),
+              allied,
+              u.a[5],
+              u.fit.places - 1,
+              target,
+            ))
+              fx.launch(u, ally, damage);
+          }
+        }
       }
     }
     refreshAnchors();
@@ -2168,8 +2237,17 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         !u.parked &&
         !u.lockedToBay
       ) {
+        // Crowd pressure must never cancel a complete tick of propulsion.
+        // At rest ships still spread out normally around the berth.
+        const steaming = naval(u.k) && u.lastMoved === t;
+        let lateral = steaming
+          ? u.clearTrafficUntil > t
+            ? 0
+            : u.stepLength * 0.37
+          : Infinity;
         for (let v of nearbyUnits.around(u))
           if (
+            lateral > 0 &&
             u !== v &&
             !building(v.k) &&
             !v.inside &&
@@ -2183,20 +2261,24 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
             if (d < gap) {
               let dir = u.pos.clone().sub(v.pos);
               if (!d) dir.x = rand() - 0.5;
-              let p = u.pos
-                .clone()
-                .addScaledVector(dir.normalize(), (gap - d) * 0.26);
-              if (air(u.k) || free(p, u.k)) u.pos.copy(p);
+              const push = Math.min(lateral, (gap - d) * 0.26);
+              let p = u.pos.clone().addScaledVector(dir.normalize(), push);
+              if (air(u.k) || free(p, u.k)) {
+                u.pos.copy(p);
+                lateral -= push;
+              }
             }
           }
         u.pos.x = clamp(u.pos.x, X - 1);
         if (waterways) {
           u.pos.z = clamp(u.pos.z, Z - 1);
-          if (canTravel(u.pos.x, u.pos.z, u.k))
+          if (naval(u.k) ? free(u.pos, u.k) : canTravel(u.pos.x, u.pos.z, u.k))
             (u.safePosition ??= u.pos.clone()).copy(u.pos);
           else if (
             u.safePosition &&
-            (waterways.cliff(u.pos.x, u.pos.z) ||
+            (!naval(u.k) || free(u.safePosition, u.k)) &&
+            (naval(u.k) ||
+              waterways.cliff(u.pos.x, u.pos.z) ||
               distanceToCoast(u.pos.x, u.pos.z) * (naval(u.k) ? -1 : 1) < -0.15)
           ) {
             u.pos.copy(u.safePosition);
@@ -2347,7 +2429,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
                 ? 2.4
                 : human(u.k)
                   ? 0.39
-                  : u.k === 36 || u.k === 37 || isDestroyer(u.k) || u.k === 52
+                  : u.k === 36 ||
+                      u.k === 37 ||
+                      isDestroyer(u.k) ||
+                      u.k === 52 ||
+                      u.k === 56
                     ? 3.2
                     : naval(u.k)
                       ? 1.6
@@ -2549,6 +2635,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   }
   function issueMove(group, p, enemy, attack) {
     const cols = Math.ceil(Math.sqrt(group.length));
+    const spacing = group.every((u) => naval(u.k))
+      ? Math.max(2.8, ...group.map((u) => radius(u.k) * u.size * 1.95))
+      : field
+        ? 1.36
+        : 1.72;
     group.sort((a, b) => a.pos.z - b.pos.z);
     group.forEach((u, i) => {
       u.entering = null;
@@ -2565,6 +2656,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       }
       u.anchor = null;
       u.stationary = false;
+      u.response = null;
       if (u.k === 53) u.actionUntil = 0;
       u.contact = null;
       u.target = u.a[6] > 0 && enemy && canEngage(u, enemy) ? enemy : null;
@@ -2572,13 +2664,10 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       u.goal = u.target
         ? null
         : V(
-            clamp(
-              p.x + (field ? 1.36 : 1.72) * ((i % cols) - (cols - 1) / 2),
-              X - 1,
-            ),
+            clamp(p.x + spacing * ((i % cols) - (cols - 1) / 2), X - 1),
             clamp(
               p.z +
-                (field ? 1.36 : 1.72) *
+                spacing *
                   (Math.floor(i / cols) -
                     (Math.ceil(group.length / cols) - 1) / 2),
               Z - 1,
@@ -2949,6 +3038,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   function stopGroup(group) {
     for (let u of group) {
       u.stationary = true;
+      u.response = null;
       u.entering = null;
       u.anchor = u.goal = u.target = u.path = null;
       if (u.k === 28) {
@@ -3267,7 +3357,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       for (const u of units) {
         const prev = u.pos.clone();
         if (u.to) u.pos.lerp(u.to, Math.min(1, dt * 14));
-        if (u.k === 37) updateWing(u, t, fx);
+        if (u.sortie) updateWing(u, t, fx);
         u.stepLength = u.pos.distanceTo(prev);
         if (u.stepLength > 0.001) u.lastMoved = t;
         if (u.assembly)
@@ -3419,7 +3509,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
               t,
               u.k === paths[u.s].favored && researched[u.s] ? 2 : 0,
             );
-          if (u.k === 37) updateWing(u, t, fx);
+          if (u.sortie) updateWing(u, t, fx);
           u.stepLength = u.pos.distanceTo(prev);
           if (u.stepLength > 0.001) u.lastMoved = t;
           if (!u.absent) animation.animate(u, t, dt, zoom < 115);
@@ -3436,6 +3526,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     showObjective($, mission.name, mission.goal);
   }
 
+  const coach = mission?.kind === "ore" ? oreGuide($) : null;
   function draw() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     mini.begin(cx, cz);
@@ -4055,6 +4146,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       $("orderHint").textContent = canExpand(truck)
         ? "基地车就绪　·　右键移动　/　D 展开基地"
         : "基地车　·　请移至开阔陆地再展开";
+    if (coach && !overview && !target && !aiming && !paused && !end) {
+      if (coach(bases[0].k, count, jobs.sites, tab, plan, t)) {
+        if (mcv && canExpand(truck)) $("orderHint").hidden = true;
+      }
+    } else if (coach) $("training").hidden = true;
     if (mcv && zoom < 125) {
       const b = truck,
         color = canExpand(b) ? "#ffcd74" : "#ff9377";

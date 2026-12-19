@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -27,10 +27,9 @@
         <footer>
           <button id="hubArsenal">装备图鉴</button
           ><button id="hubGuide">操作指南</button>
-          <button id="hubMusic" aria-pressed="false" aria-label="背景音乐" title="破晓前夜">播放音乐</button>
         </footer>
       </section>
-      <small class="release">V 0.22.0</small>
+      <small class="release">V 0.23.0</small>
       <main hidden id="skirmishLobby">
         <div id="brand">
           <h1>破晓战线</h1>
@@ -551,13 +550,12 @@
         ><button id="exitArchive">返回</button>
       </div>
       <div id="archiveBody">
+        <div id="attributes" class="dossier"></div>
         <section id="stage">
           <div class="caption">
             <small id="modelType"></small>
             <div id="modelName"></div>
-            <p id="modelPerk"></p>
-          </div>
-          <div id="attributes"></div>
+            </div>
           <div id="legend">
             拖动旋转　 /　 滚轮缩放　 ·　 民用型号参考与原创单位
           </div>
@@ -639,14 +637,14 @@
       <div id="tech"></div>
       <div id="build"></div>
     </aside>
-    <div id="cardHint" hidden>
-      <small></small><strong></strong>
-      <p></p>
-      <b></b>
-    </div>
+    <div id="cardHint" class="dossier" role="tooltip" hidden></div>
     <div id="tip"></div>
     <div id="reply" hidden role="status"></div>
     <div id="orderHint" hidden></div>
+    <div id="training" hidden>
+      <b></b><span role="status"></span>
+      <button aria-label="关闭" title="关闭"></button>
+    </div>
     <div id="bar">
       <section id="selection">
         <img id="portrait" alt="" hidden />

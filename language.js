@@ -130,5 +130,5 @@ export function setupLanguage(el) {
   try {
     initial = localStorage.getItem(storage);
   } catch {}
-  setLanguage(initial, false);
+  setLanguage(languages.some(([id]) => id === initial) ? initial : "en", false);
 }

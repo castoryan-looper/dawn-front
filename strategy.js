@@ -86,6 +86,7 @@ function mobilize(
     const away = bot.phase === "advance";
     const cap = bot.difficulty === 2 ? 54 : 40;
     if (threat.strength >= cap && !threat.home) return;
+    if (threat.air && count(18) && !count(55)) choose(55);
     if (threat.sub && !count(53)) choose(53, 51, 24);
     if (count(18) && !count(23) && !threat.ship) choose(23);
     if (count(18) && threat.ship) {
@@ -108,6 +109,15 @@ function mobilize(
     if (!aa) choose(38);
     if (count(18) && !count(23) && threat.ship) choose(23);
     if (!count(2) && vehicles > 2) choose(2);
+    if (
+      count(13) &&
+      count(18) &&
+      count(51) + count(24) + count(55) + count(37) >= 3 &&
+      !count(56)
+    )
+      choose(56);
+    if (count(13) && vehicles >= 5 && !count(58)) choose(58);
+    if (count(17) && count(14) + count(41) >= 6 && !count(57)) choose(57);
     if (count(9) && (!vehicles || bot.funds > reserve + 1500)) {
       if (count(preferred) < 3 && bot.wave % 4 === 1) choose(preferred);
       if (vehicles >= 3 && !count(6)) choose(6);

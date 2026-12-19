@@ -1,3 +1,4 @@
+import { aidPulse, aidBursts } from "./support-units.js";
 import { navalSkills } from "./maritime.js";
 import { extra } from "./equipment.js";
 import { human, naval, air, building } from "./rules.js";
@@ -6,6 +7,10 @@ import { human, naval, air, building } from "./rules.js";
 // never stack, so selecting an entire formation cannot multiply a bonus.
 export const tactics = {
   ...navalSkills,
+  55: ["防空警戒", 30, "8 秒内防空射程增加 3 格，装填时间缩短 25%。"],
+  56: ["海上补给", 38, "为 10 格内最多 4 个受损目标各恢复 95 点耐久。"],
+  57: ["紧急救治", 30, "为 7 格内最多 5 名伤员各恢复 45 点耐久。"],
+  58: ["野战抢修", 36, "为 7 格内最多 3 个受损目标各恢复 110 点耐久。"],
   2: ["抢修模式", 28, "7 秒内维修间隔缩短 35%。"],
   4: ["俯冲攻击", 27, "6 秒内对地伤害提高 35%。"],
   25: ["紧急救援", 29, "7 秒内治疗间隔缩短 35%。"],
@@ -53,6 +58,11 @@ export function activate(u, now, units, allied, tip) {
     if (!u.s) tip("飞机起飞后才能使用飞行技能");
     return false;
   }
+  if (aidBursts[u.k]) {
+    if (aidPulse(u, units, allied)) return true;
+    if (!u.s) tip("范围内没有需要救助的友军");
+    return false;
+  }
   if (u.k === 53) {
     u.goal = u.anchor = u.path = u.target = u.task = null;
     u.stationary = true;
@@ -97,6 +107,7 @@ export function activate(u, now, units, allied, tip) {
     51: 10,
     53: 12,
     54: 12,
+    55: 8,
     24: 7,
     36: 8,
     1: 8,
@@ -173,6 +184,7 @@ export function reload(u, t) {
           27: 0.65,
           6: 0.65,
           39: 0.68,
+          55: 0.75,
           43: 0.6,
           51: { dash: 0.78, range: 0.85 }[u.fit?.id],
         }[u.k] ?? 1)

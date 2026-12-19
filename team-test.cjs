@@ -37,6 +37,7 @@ async function run() {
     });
     page.setDefaultTimeout(12000);
     await page.setContent(template);
+    await page.selectOption("#hubLanguage","zh-CN");
     await page.click("#skirmish");
     await page.selectOption("#region", "04-omaha");
     await page.selectOption("#rivals", "7");
@@ -189,7 +190,7 @@ async function run() {
         "game modifiers",
       );
       check(
-        awareness.length === 55 && awareness.every((r) => r > 0),
+        awareness.length === 59 && awareness.every((r) => r > 0),
         "all have awareness",
       );
       const watch = spawn(14, 0, -101, -99),

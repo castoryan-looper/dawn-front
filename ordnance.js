@@ -70,7 +70,7 @@ const skin = new T.MeshStandardMaterial({
 });
 export function typeFor(k) {
   if (k === 37 || k === 50) return "bomb";
-  if ([6, 22, 24, 34, 35, 38, 43, 51, 54].includes(k)) return "missile";
+  if ([6, 22, 24, 34, 35, 38, 43, 51, 54, 55].includes(k)) return "missile";
   if ([23, 36, 46].includes(k)) return "shell";
 }
 export function flightTime(type, length, heavy) {

@@ -10,6 +10,7 @@ export function scramble(ship, target, damage, now) {
     const mesh = ship.shell.getObjectByName("deck" + i);
     return {
       mesh,
+      rotor: mesh.getObjectByName("mainRotor"),
       home: mesh.position.clone(),
       target,
       damage: damage / 2,
@@ -33,6 +34,7 @@ export function updateWing(ship, now, fx) {
     if (t === 1) {
       mesh.position.copy(home);
       mesh.rotation.set(0, 0, 0);
+      if (p.rotor) p.rotor.rotation.y = 0;
       continue;
     }
     active = true;
@@ -45,8 +47,14 @@ export function updateWing(ship, now, fx) {
       .copy(home)
       .addScaledVector(delta, (1 - Math.cos(phase)) * 0.5)
       .addScaledVector(lateral, Math.sin(phase) * side * 2.35);
-    mesh.position.x += Math.sin(phase) * 2.7;
-    mesh.position.y += 4.85 * Math.sin(t * Math.PI);
+    if (p.rotor) {
+      // Lift clear of the island, turn outboard and fire, then descend to the original spot.
+      p.rotor.rotation.y = age * 41;
+      mesh.position.y += 3.27 * Math.min(1, Math.sin(t * Math.PI) * 2.4);
+    } else {
+      mesh.position.x += Math.sin(phase) * 2.7;
+      mesh.position.y += 4.85 * Math.sin(t * Math.PI);
+    }
     const v = mesh.position.clone().sub(old);
     mesh.rotation.set(
       side * 0.38 * Math.sin(Math.PI * t),
@@ -54,15 +62,31 @@ export function updateWing(ship, now, fx) {
       Math.atan2(v.y, Math.hypot(v.x, v.z)) * 0.38,
       "YXZ",
     );
-    if (ship.g.visible && t < 0.91 && now >= (p.nextWake || 0)) {
+    if (!p.rotor && ship.g.visible && t < 0.91 && now >= (p.nextWake || 0)) {
       const engine = mesh.localToWorld(new Vector3(-0.63, 0.05, 0));
       fx.flyby(engine, !p.nextWake);
       p.nextWake = now + 0.048;
     }
     if (!p.dropped && t >= 0.35) {
       p.dropped = true;
-      if (target.h > 0)
-        fx.launch(ship, target, p.damage, mesh.getWorldPosition(new Vector3()));
+      if (target.h > 0) {
+        if (p.rotor) {
+          for (let n = 0; n < 2; n++)
+            fx.launch(
+              ship,
+              target,
+              p.damage / 2,
+              mesh.localToWorld(new Vector3(0.22, 0.08, n ? 0.26 : -0.26)),
+              n * 0.12,
+            );
+        } else
+          fx.launch(
+            ship,
+            target,
+            p.damage,
+            mesh.getWorldPosition(new Vector3()),
+          );
+      }
     }
   }
   if (!active) ship.sortie = null;
@@ -165,7 +189,7 @@ export function replayShot(a, b, now, fx) {
   if (torpedoShot(a, b)) return launchTorpedoes(a, b, 0, fx);
   if (isDestroyer(a.k)) return missileVolley(a, b, 0, now, fx);
   if (a.k === 50) bombRun(a, b, fx);
-  else if (a.k === 37) scramble(a, b, 0, now);
+  else if (a.k === 37 || a.fit?.heloDeck) scramble(a, b, 0, now);
   else if (a.k === 36) {
     aimBatteries(a, b, 0.2, true);
     salvo(a, b, 0, fx);

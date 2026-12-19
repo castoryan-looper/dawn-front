@@ -11,7 +11,7 @@ const fs = require("node:fs"),
   path = require("node:path");
 
 const kinds = Object.values(sections).flat();
-assert.equal(kinds.length, 54);
+assert.equal(kinds.length, 58);
 for (const k of kinds) {
   const post = commandPost(50000),
     total = building(k) ? duration[k] : trainTime(k, 0);
@@ -43,7 +43,7 @@ for (const order of [
   const values = order.map((k) => (building(k) ? duration[k] : trainTime(k)));
   assert(values.every((t, i) => !i || t > values[i - 1]));
 }
-console.log("All 54 production times, power cap and weight classes OK");
+console.log("All 58 production times, power cap and weight classes OK");
 withBrowser(async (open) => {
   const p = await open(1.5);
   p.setDefaultTimeout(65000);

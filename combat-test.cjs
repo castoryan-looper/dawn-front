@@ -182,8 +182,8 @@ withBrowser(async (open) => {
         ship.name === "sink" && ship.position.y < 0 && ship.rotation.z < 0,
         "keel",
       );
-      const battleship = spawn(36, 0, -8, 23),
-        target = spawn(36, 1, 7, 20);
+      const battleship = spawn(36, 1, -8, 23),
+        target = spawn(36, 0, 7, 20);
       const hp = target.h;
       aimBatteries(battleship, target, 0.2, true);
       salvo(battleship, target, 90, fx);

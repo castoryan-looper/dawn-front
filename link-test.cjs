@@ -27,6 +27,7 @@ async function check() {
       page.on("request", (r) => {
         if (/^https?:/.test(r.url())) issues.push("external request");
       });
+      await page.addInitScript(()=>localStorage.setItem("dawn.language.v1","zh-CN"));
       await page.goto(pathToFileURL(path.resolve("play.html")).href);
       await page.click("#network");
       await page.click("#lanDirect");

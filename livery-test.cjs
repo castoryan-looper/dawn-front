@@ -22,7 +22,8 @@ window.compare=()=>{
  const missing=[];
  for(const [i,n] of nations.entries()){
    const checkModel=makeModels();
-   for(let k=0;k<(i===0?55:54);k++){
+   for(let k=0;k<59;k++){
+   if(k===54&&i!==0)continue;
     const m=checkModel(i,k,0x7f785f);
     const mark=m.getObjectByName("nationalPatch")||m.getObjectByName("nationalFlag");
     if(k===20 ? !!mark : !mark||mark.material!==banner(i))missing.push([n.name,k]);
@@ -91,7 +92,7 @@ window.compare=()=>{
     await p.addScriptTag({ content: code });
     await p.waitForTimeout(350);
     const result = await p.evaluate(() => window.compare());
-    console.log("24 factions × 54 models + Type 055", result);
+    console.log("24 factions × 58 models + Type 055", result);
     assert.equal(result.colors, 24);
     assert.deepEqual(errors, []);
     if (process.env.DAWN_CAPTURE)

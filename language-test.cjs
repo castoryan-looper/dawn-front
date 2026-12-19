@@ -53,6 +53,10 @@ async function run() {
     });
     await page.goto(pathToFileURL(path.resolve("play.html")).href);
     await page.waitForSelector("#menu:not([inert])");
+    assert.equal(await page.inputValue("#hubLanguage"), "en");
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    assert.equal(await page.inputValue("#music"), "60");
+    assert.equal(await page.locator("#hubMusic").count(), 0);
     const select = (id, value) => page.selectOption("#" + id, String(value));
     const visibleText = (id) => page.locator("#" + id).innerText();
     const set = async (lang, menu = "hubLanguage") => {
@@ -97,6 +101,10 @@ async function run() {
       await checkFits("#preferences,#closeSettings");
       await page.click("#closeSettings");
     }
+    await set("zh-CN");
+    await page.reload();
+    await page.waitForSelector("#menu:not([inert])");
+    assert.equal(await page.inputValue("#hubLanguage"), "zh-CN");
     await set("en");
     await page.click("#hubSettings");
     await page.uncheck("#opening");

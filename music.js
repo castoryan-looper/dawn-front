@@ -1,3 +1,4 @@
+import { decodeRecording } from "./recording.js";
 // All three loops are original renders from audio/score.py. Keep the two
 // field stems on one audio clock even when the percussion is inaudible.
 export function soundtrack(ctx, output, assets) {
@@ -21,13 +22,7 @@ export function soundtrack(ctx, output, assets) {
   document.addEventListener("visibilitychange", show);
   show();
 
-  async function decode(name) {
-    const raw = assets[name];
-    const bytes = Uint8Array.fromBase64
-      ? Uint8Array.fromBase64(raw)
-      : Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
-    return ctx.decodeAudioData(bytes.buffer);
-  }
+  const decode = (name) => decodeRecording(ctx, assets[name]);
   async function switchTo(next) {
     if (target === next) return;
     target = next;

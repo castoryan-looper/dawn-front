@@ -509,7 +509,11 @@ export function effects(scene, camera, audio, destroyed, terrain) {
     let start = muzzle || aim(u),
       finish = drop?.point || aim(target);
     if (u.k === 0 || u.k === 5) start.y = 1.15 * u.size + u.mount.position.y;
-    const type = torpedoShot(u, target) ? "torpedo" : typeFor(u.k);
+    const type = torpedoShot(u, target)
+      ? "torpedo"
+      : u.fit?.heloDeck
+        ? "missile"
+        : typeFor(u.k);
     if (u.k === 38 || u.k === 39) start.y = u.mount.position.y + 1.57 * u.size;
     if (u.k === 39 || u.k === 43) {
       u.pod = -(u.pod || 1);
@@ -735,6 +739,7 @@ export function effects(scene, camera, audio, destroyed, terrain) {
           if (v.h <= 0 || damage <= 0 || (v.dived && f.type !== "torpedo"))
             return;
           v.h -= damage * combatBonus(f.shooter, v);
+          if (v.h > 0) terrain?.onHit?.(v, f.shooter, f.start);
           if (v.h <= 0) {
             v.overkill = !!f.type || f.heavy;
             destroyed?.(f.shooter, v);

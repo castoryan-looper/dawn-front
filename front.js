@@ -73,7 +73,7 @@ export function front(el, { settings, launch, factions, getAudio }) {
   const home = () => {
     main.hidden = false;
     lobby.hidden = true;
-    el("skirmish").focus({ preventScroll: true });
+    (el("quickPlay") || el("skirmish")).focus({ preventScroll: true });
   };
   el("skirmish").onclick = () => {
     main.hidden = true;
@@ -135,7 +135,11 @@ export function front(el, { settings, launch, factions, getAudio }) {
     };
     el("sorties").append(row);
   }
-  linkRoom(el, launch, getAudio);
+  const quick = el("quickPlay");
+  if (quick) {
+    // The hosted game has no LAN relay. Start the introductory ore operation.
+    quick.onclick = () => el("sorties").firstElementChild.click();
+  } else linkRoom(el, launch, getAudio);
   let returning = false;
   try {
     returning = !!sessionStorage.getItem("dawn.return");
@@ -143,6 +147,7 @@ export function front(el, { settings, launch, factions, getAudio }) {
   } catch {}
   if (
     location.hash.startsWith("#lan") ||
+    quick ||
     !settings.opening ||
     returning ||
     matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -170,4 +175,65 @@ export function front(el, { settings, launch, factions, getAudio }) {
   }
   boot.onclick = skip;
   window.addEventListener("keydown", skip, true);
+}
+
+// Follow the actual build slot, including cancellation, pausing or placing a
+// different building first. The guide never issues orders or captures keys.
+export function oreGuide(el) {
+  const panel = el("training");
+  let last,
+    marked,
+    finished = false,
+    harvesting;
+  function dismiss() {
+    finished = true;
+    panel.hidden = true;
+    marked?.classList.remove("tutorialTarget");
+  }
+  panel.querySelector("button").onclick = dismiss;
+  function show(step, text, control) {
+    panel.hidden = false;
+    const node = control && document.querySelector(control);
+    if (node !== marked) {
+      marked?.classList.remove("tutorialTarget");
+      marked = node;
+      marked?.classList.add("tutorialTarget");
+    }
+    if (last !== text) {
+      panel.querySelector("b").textContent = step + " / 4";
+      panel.querySelector("span").textContent = text;
+      last = text;
+    }
+    return true;
+  }
+  return (base, count, job, tab, plan, now) => {
+    if (finished) return false;
+    if (base === 32) return show(1, "按 D 展开基地。", "#expand");
+    const step = count(12) ? 3 : 2;
+    if (count(8) && count(28)) {
+      harvesting ??= now;
+      if (now - harvesting > 12) {
+        dismiss();
+        return false;
+      }
+      return show(4, "矿车自动采矿。守住基地，等待交货。", "#miners");
+    }
+    if (job) {
+      if (plan === job.k) return show(step, "在基地附近的绿色区域左键放置。");
+      if (el("production").classList.contains("inspecting"))
+        return show(step, "打开生产菜单。", "#showProduction");
+      if (job.hold) return show(step, "点击进度条继续施工。", "#job");
+      return job.left > 0
+        ? show(step, "建造中，完成后点击部署。", "#job")
+        : show(step, "点击已完成的建筑。", "#job");
+    }
+    if (el("production").classList.contains("inspecting"))
+      return show(step, "打开生产菜单。", "#showProduction");
+    if (tab !== "sites") return show(step, "打开基地栏。", "#sites");
+    if (step === 2)
+      return show(2, "点击发电站，给基地供电。", '#build [data-k="12"]');
+    if (!count(8))
+      return show(3, "建造精炼厂，获得一辆矿车。", '#build [data-k="8"]');
+    return show(4, "矿车损失，在车辆栏补充。", "#vehicles");
+  };
 }

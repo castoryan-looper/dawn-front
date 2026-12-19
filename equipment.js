@@ -1,3 +1,5 @@
+import { specialistFit } from "./support-units.js";
+import { nations } from "./nations.js";
 import {
   sonarText,
   maritimeEquipment,
@@ -459,9 +461,9 @@ const profiles = outfitting.map((row, f) => {
     title,
     hull: Math.round(hull * 1.22),
     speed,
-    range,
+    range: range + 6,
     count,
-    hit,
+    hit: Math.round(hit * 1.2),
     cycle,
     id,
     name,
@@ -471,7 +473,7 @@ const profiles = outfitting.map((row, f) => {
     rake,
     skill: [name, cd, time + " 秒内" + descriptions[id]],
   };
-  return result;
+  return Object.assign(result, specialistFit(f, nations[f].style));
 });
 export function equipment(f, k) {
   return profiles[f]?.[k];
@@ -502,6 +504,7 @@ export function weaponReach(u, t, researchBonus = 0) {
   );
 }
 export function shipRange(u, t) {
+  if (u.k === 55 && u.actionUntil > t) return 3;
   if (u.k !== 51 || !(u.actionUntil > t)) return 0;
   return u.fit.id === "range" ? 4 : u.fit.id === "aa" ? 2 : 0;
 }
@@ -540,7 +543,7 @@ export function inSight(eye, p, range, target, t) {
 }
 export function refitSkill(p, def, k) {
   if (!p || !def || k === 28 || k === 32 || k >= 52) return def;
-  if (k === 51) return p.skill;
+  if (p.skill) return p.skill;
   return [
     def[0] + "·" + p.name,
     def[1],

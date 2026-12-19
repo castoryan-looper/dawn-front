@@ -10,7 +10,7 @@ const source = fs
   .replace(
     "let last = performance.now()",
     `
- window.trial={factions,getModel,designation,requirements,produce,units:()=>units,spawn,deploy,fx,select,
+ window.trial={sides,factions,getModel,designation,requirements,produce,units:()=>units,spawn,deploy,fx,select,
   missing,order,queues,team:teams[0],V,canTravel,doctrine,factor,compatible,mining,
   advance(n){for(let i=0;i<n;i++)tick(1/40)},
   camera(x,z,w){cx=x;cz=z;zoom=w;view()},
@@ -194,13 +194,15 @@ async function main() {
         "parallel queues",
       );
       const fights = [];
-      for (const k of advanced) {
+      // China now operates a helicopter deck. Also exercise the gunship
+      // on the opposing side so both k=36 loadouts keep their live checks.
+      for (const [k, side] of [...advanced.map((k) => [k, 0]), [36, 1]]) {
         const ship = k === 36 || k === 37,
           z = ship ? 25 : -19;
-        const attacker = spawn(k, 0, 0, z);
+        const attacker = spawn(k, side, 0, z);
         const target = spawn(
           ship ? 23 : [35, 38, 39].includes(k) ? 4 : 0,
-          1,
+          1 - side,
           ship ? 14 : 6,
           z,
         );
@@ -210,7 +212,7 @@ async function main() {
         attacker.target = target;
         const deck = attacker.shell.getObjectByName("deck0");
         const parked = deck?.position.clone();
-        if (k === 36)
+        if (k === 36 && side)
           for (let i = 0; i < 3; i++) {
             const gun = attacker.shell.getObjectByName("battery" + i);
             check(
@@ -238,7 +240,7 @@ async function main() {
             "spinning rotor",
           );
         if (deck) check(deck.position.distanceTo(parked) > 2, "carrier launch");
-        if (k === 36) {
+        if (k === 36 && side) {
           check(attacker.batteries.length === 3, "three gun mounts");
           check(
             attacker.batteries.every(
@@ -255,7 +257,10 @@ async function main() {
             !attacker.sortie && deck.position.distanceTo(parked) < 0.001,
             "aircraft return",
           );
-        fights.push([designation(0, k), Math.round(2500 - target.h)]);
+        fights.push([
+          designation(trial.sides[side], k),
+          Math.round(2500 - target.h),
+        ]);
         attacker.h = target.h = 0;
         advance(1);
       }

@@ -1,6 +1,7 @@
 import { civil } from "./roster.js";
 import * as T from "three";
-import art from "./art/meshes.json";
+import inlineMeshes from "./art/meshes.json";
+const art = typeof __WEB_EDITION__ !== "undefined" && __WEB_EDITION__ ? webMeshes : inlineMeshes;
 import { truckWheels } from "./wheels.js";
 const source = {
   14: "person14",

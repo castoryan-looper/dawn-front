@@ -1,3 +1,4 @@
+import { decodeRecording } from "./recording.js";
 import manifest from "./audio/voices.json" with { type: "json" };
 import cast from "./audio/cast.json" with { type: "json" };
 export const radios = manifest.factions;
@@ -42,13 +43,20 @@ const captions = [
   "快，转移！",
   "立即还击！",
 ];
-export const isOperator = (k) => operators.has(k);
+// Use the faction's existing crew replies on new hulls. Never play
+// a named recording that announces a different ship or vehicle.
+const crewRoles = { 55: 51, 56: 27, 57: 15, 58: 2 };
+export const isOperator = (k) =>
+  operators.has(k) || Object.hasOwn(crewRoles, k);
 
 // A named call followed by short replies from that same section. Urgent orders
 // have their own recordings, so changing tempo never changes a crew's identity.
 export function radioTake(action, kind, turn, unit, side = 0) {
   const bank = radios[side];
-  const i = operators.get(kind);
+  const shared = Object.hasOwn(crewRoles, kind) || (kind === 36 && side === 0);
+  const i = operators.get(crewRoles[kind] ?? kind);
+  if (shared && Object.hasOwn(named, action) && turn % 3 === 0)
+    turn = 1 + ((turn / 3) % 2);
   const station =
     Object.hasOwn(command, action) || (action === "contact" && i === undefined);
   if (!bank || (!station && (i === undefined || (kind === 54 && side !== 0))))
@@ -99,8 +107,7 @@ export function radioLibrary(audio, encoded) {
     owner = side;
     const data = encoded?.[radios[side]?.id];
     if (!data) return (ready = undefined);
-    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    ready = audio.decodeAudioData(bytes.buffer).catch(() => {
+    ready = decodeRecording(audio, data).catch(() => {
       if (owner === side) ready = null;
       return null;
     });

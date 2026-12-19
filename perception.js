@@ -10,11 +10,7 @@ import { building, air, naval } from "./rules.js";
 
 // Independent of the shared fog of war. A scout can reveal contacts without
 // pulling units from the other side of the map. Distances are in game cells.
-export const awareness = [
-  11, 18, 9, 9, 15, 10, 16, 13, 9, 10, 13, 9, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4,
-  8, 13, 15, 19, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 22, 27, 14, 18, 12,
-  14, 16, 17, 14, 14, 20, 16, 16, 30, 16, 22, 18, 22, 24,
-];
+export const awareness = [11, 18, 9, 9, 15, 10, 18, 13, 9, 10, 13, 9, 8, 8, 8, 7.5, 8.5, 9, 12, 27, 4, 8, 16, 15, 24, 12, 17, 10, 8, 14, 9.5, 16, 17, 14, 18, 19, 28, 42, 16, 20, 12, 14, 16, 17, 14, 14, 20, 16, 16, 30, 16, 28, 18, 22, 32, 30, 12, 11, 10];
 export function decide(
   u,
   nearby,

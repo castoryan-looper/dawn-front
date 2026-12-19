@@ -1,7 +1,5 @@
+import { fieldReadout } from "./unit-panel.js";
 import { translate } from "./language.js";
-import { sonarRange, isDestroyer } from "./maritime.js";
-import { missiles } from "./equipment.js";
-import { reload } from "./tactics.js";
 import { designation, role } from "./roster.js";
 import { building } from "./rules.js";
 import { awareness } from "./perception.js";
@@ -337,6 +335,7 @@ export function selectionPanel({
       const val = child(item, "b");
       listen(() => set(val, value()));
     }
+    fieldReadout(body, side, u, listen);
   }
   function recall(group) {
     const b = action(
@@ -426,69 +425,23 @@ export function selectionPanel({
         ),
       );
     }
-    if (u.fit?.sonar) {
+    if (k === 52) {
       const contact = note("");
-      listen(({ t }) => {
-        const range = sonarRange(u, t);
-        const w = u.fit.asw;
-        const status =
-          k === 52
-            ? (u.dived
-                ? u.goal && !u.advance
-                  ? "静默航行"
-                  : "潜航 · 航速 −22%"
-                : "水面航行") +
-              (u.revealedUntil > t
-                ? " · 暴露 " + secs(u.revealedUntil - t)
-                : "")
-            : w
-              ? "反潜 " +
-                w.range +
-                " 格 · " +
-                w.hit +
-                "/" +
-                Number(
-                  (
-                    w.cycle *
-                    reload(u, t) *
-                    (k === 54 && u.actionUntil > t ? 0.75 : 1)
-                  ).toFixed(2),
-                ) +
-                "秒"
-              : u.actionUntil > t
-                ? "吊放搜索"
-                : "轻型鱼雷";
+      listen(({ t }) =>
         set(
           contact,
-          (range ? "声呐 " + range + " 格" : "声呐关闭") + " · " + status,
-        );
-      });
-    }
-    if (isDestroyer(k)) {
-      const volley = note("");
-      listen(({ t }) =>
-        set(
-          volley,
-          "每轮 " +
-            missiles(u, t) +
-            " 枚 × " +
-            u.fit.hit +
-            " · 间隔 " +
-            Number((u.a[7] * reload(u, t)).toFixed(2)) +
-            " 秒",
+          (u.dived
+            ? u.goal && !u.advance
+              ? "静默航行"
+              : "潜航 · 航速 −22%"
+            : "水面航行") +
+            (u.revealedUntil > t ? " · 暴露 " + secs(u.revealedUntil - t) : ""),
         ),
       );
-    } else if (u.fit && u.a[6] && k !== 50) {
-      const value = note("");
+    } else if (k === 53) {
+      const contact = note("");
       listen(({ t }) =>
-        set(
-          value,
-          (k === 52 ? "鱼雷 2 × " : u.a[6] < 0 ? "修复 " : "威力 ") +
-            Number((Math.abs(u.a[6]) / (k === 52 ? 2 : 1)).toFixed(1)) +
-            " · 间隔 " +
-            Number((u.a[7] * reload(u, t)).toFixed(2)) +
-            " 秒",
-        ),
+        set(contact, u.actionUntil > t ? "吊放搜索" : "轻型鱼雷"),
       );
     }
     if (k === 50) {
