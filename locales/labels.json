@@ -1,4 +1,11 @@
 {
+  "右键入场": ["Right-click to land","右クリックで着陸","우클릭으로 착륙","ПКМ для посадки","Clic derecho para aterrizar"],
+  "目标机场无可用机位": ["No free stand at destination","着陸先に空きなし","목적지에 빈 주기장 없음","Свободных стоянок нет","No hay plazas disponibles"],
+  "入场确认": ["Landing cleared","着陸許可","착륙 허가","Посадка разрешена","Aterrizaje autorizado"],
+  "其余保持原令": ["Others keep orders","残りは現命令を維持","나머지는 기존 명령 유지","Остальные продолжают задание","Los demás conservan su orden"],
+  "已在场或返航中": ["Parked or inbound","駐機中または帰投中","주기 또는 복귀 중","На стоянке или в пути","En tierra o de regreso"],
+  "右键友军机场可指定降落": ["Right-click a friendly airfield to land","味方飛行場を右クリックで着陸","아군 비행장을 우클릭해 착륙","ПКМ по союзному аэродрому для посадки","Clic derecho en un aeródromo aliado para aterrizar"],
+  "返航至最近空位": ["Nearest open stand","最寄りの空き駐機場へ","가까운 빈 주기장으로","К ближайшей стоянке","A la plaza libre más cercana"],
   "现代": ["Modern","現代","현대","Наши дни","Actualidad"],
   "城市": ["City","市街地","시가지","Город","Ciudad"],
   "地标巡览": ["Landmark tour","名所を巡る","명소 둘러보기","К достопримечательностям","Ver lugares"],

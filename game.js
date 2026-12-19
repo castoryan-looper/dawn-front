@@ -1,3 +1,5 @@
+import { formationRenderer } from "./formation-render.js";
+import { airfieldAt, drawOrders, showLanding } from "./field-orders.js";
 import { underFire, respond } from "./reaction.js";
 import { casualties } from "./support-units.js";
 import { layoutHealth, drawHealth } from "./health-bars.js";
@@ -10,13 +12,7 @@ import {
   canEngage,
 } from "./maritime.js";
 import { drawContact, drawSonar } from "./sonar.js";
-import {
-  equipment,
-  extra,
-  weaponReach,
-  inSight,
-  concealed,
-} from "./equipment.js";
+import { equipment, extra, weaponReach, concealed } from "./equipment.js";
 import {
   fixedWing,
   fly,
@@ -94,7 +90,7 @@ import { garrisons } from "./garrison.js";
 import { publicSites } from "./civic.js";
 import { rallyOrders } from "./rally.js";
 import { awareness, decide } from "./perception.js";
-import { landscape, neighbourhood } from "./landscape.js";
+import { landscape, neighbourhood, collisionGrid } from "./landscape.js";
 import { oreFields, drawOreLabel } from "./ore-fields.js";
 import { chooseDoor, coversLane, lane, drawLane } from "./loading-bay.js";
 import { economy } from "./economy.js";
@@ -116,6 +112,7 @@ import {
   radius,
 } from "./rules.js";
 import { water, sight } from "./world.js";
+import { visionGrid } from "./vision-grid.js";
 import { imported } from "./blender.js";
 import { motion as unitMotion } from "./motion.js";
 import {
@@ -227,7 +224,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     stride = X * 2 + 5;
   const waterways = field?.waterways;
   const homeZoom = waterways ? 72 : field ? 63 : 37;
-  const nearbyUnits = neighbourhood();
+  const nearbyUnits = neighbourhood(),
+    traffic = collisionGrid(),
+    shifted = new T.Vector3();
   const coast = field?.coast || ((x) => edgeAt(config, x));
   const elev = field?.elevation || (() => 0);
   const distanceToCoast = (x, z) =>
@@ -318,7 +317,9 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       transparent: true,
       depthWrite: false,
     }),
-    plane = new T.PlaneGeometry();
+    plane = new T.PlaneGeometry(),
+    ringShape = new T.RingGeometry(1.38, 1.43, 56),
+    ringPaint = new T.MeshBasicMaterial({ color: 0xa9ef9d });
   const cube = new T.BoxGeometry(),
     rock = new T.DodecahedronGeometry(),
     drum = new T.CylinderGeometry(1, 1, 1, 8),
@@ -537,6 +538,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   );
   const cards = flora(land, treeMat);
   const showTroops = canopyMask(cards);
+  const renderForces = formationRenderer(S);
   function grove(x, z, r) {
     const local = land.natural(x, z);
     const kind =
@@ -827,10 +829,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
                 : 3.8,
     );
     g.add(shadow);
-    let ring = new T.Mesh(
-      new T.RingGeometry(1.38, 1.43, 56),
-      new T.MeshBasicMaterial({ color: 0xa9ef9d }),
-    );
+    let ring = new T.Mesh(ringShape, ringPaint);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.09;
     g.add(ring);
@@ -1193,8 +1192,6 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     R.render(studio, cam);
     thumbs[k] = R.domElement.toDataURL();
     studio.remove(u.g);
-    u.ring.geometry.dispose();
-    u.ring.material.dispose();
   }
   const deck = commandDeck($, sides[0], thumbs, stats);
   const missing = (k, s = 0) =>
@@ -1459,6 +1456,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       V,
     });
   function move(u, v, dt) {
+    if (v) (u.orderEnd ??= new T.Vector3()).copy(v);
+    else u.orderEnd = null;
     if (fixedWing(u.k)) {
       const speed = transit(X, u, v ? u.pos.distanceTo(v) : 0, t);
       fly(
@@ -1554,6 +1553,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       units.find((u) => u.h > 0 && u.s === s && u.k === requirements[k][0]);
     if (!site || missing(k, s).length) return false;
     if (aircraft(k)) {
+      if (aviation.capacity(s).full) return false;
       const slot = aviation.vacancy(s, site);
       if (!slot) return false;
       site = slot.base;
@@ -1659,8 +1659,6 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     rig.scale.setScalar(u.size);
     units.pop();
     S.remove(u.mount);
-    u.ring.material.dispose();
-    u.ring.geometry.dispose();
     Object.assign(u, next, {
       netId: u.netId,
       h: Math.ceil(next.h * oldHealth),
@@ -2172,7 +2170,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         );
       const planOfAction = decide(
         u,
-        nearbyUnits.around(u),
+        nearbyUnits.around(u, repair ? null : allied),
         allied,
         objective,
         t,
@@ -2373,8 +2371,6 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         if (u.k === 28) mining.stop(u);
         if (!u.sold) session?.loss?.(u);
         S.remove(u.mount);
-        u.ring.geometry.dispose();
-        u.ring.material.dispose();
         if (!u.sold && u.g.visible) {
           fx.lost(u, above(u.pos));
         }
@@ -2384,14 +2380,21 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     let changed = units.some((u) => u.h <= 0 && building(u.k));
     units = units.filter((u) => u.h > 0);
     if (changed) rebuild();
-    for (let u of units)
-      if (
-        !building(u.k) &&
-        !u.descending &&
-        !u.inside &&
-        !u.parked &&
-        !u.lockedToBay
-      ) {
+    traffic.clear();
+    for (const u of units) {
+      // An unloading truck still occupies space, but must stay on its pad.
+      const body = !building(u.k) && !u.inside && !u.parked;
+      u.collides = body && !u.descending && !u.lockedToBay;
+      if (body)
+        traffic.insert(
+          u,
+          naval(u.k) ? (submerged(u) ? 3 : 2) : air(u.k) ? 1 : 0,
+          radius(u.k) * u.size,
+        );
+      else u.nextBody = null;
+    }
+    for (const u of units)
+      if (u.collides) {
         // Crowd pressure must never cancel a complete tick of propulsion.
         // At rest ships still spread out normally around the berth.
         const steaming = naval(u.k) && u.lastMoved === t;
@@ -2402,35 +2405,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
               ? 0
               : u.stepLength * 0.37
             : Infinity;
-        for (let v of nearbyUnits.around(u))
-          if (
-            lateral > 0 &&
-            Math.abs(u.pos.x - v.pos.x) < 6 &&
-            Math.abs(u.pos.z - v.pos.z) < 6 &&
-            u !== v &&
-            !building(v.k) &&
-            !v.inside &&
-            !v.parked &&
-            air(u.k) === air(v.k) &&
-            naval(u.k) === naval(v.k) &&
-            submerged(u) === submerged(v)
-          ) {
-            let d = dist(u, v);
-            const gap = (radius(u.k) * u.size + radius(v.k) * v.size) * 0.94;
-            if (d < gap) {
-              let dir = u.pos.clone().sub(v.pos);
-              if (!d) dir.x = rand() - 0.5;
-              const push = Math.min(lateral, (gap - d) * 0.26);
-              let p = u.pos.clone().addScaledVector(dir.normalize(), push);
-              if (air(u.k) || free(p, u.k)) {
-                u.pos.copy(p);
-                lateral -= push;
-              }
-            }
-          }
+        traffic.separate(u, lateral, free, rand, shifted);
         u.pos.x = clamp(u.pos.x, X - 1);
         if (waterways) {
           u.pos.z = clamp(u.pos.z, Z - 1);
+          if (!naval(u.k) && u.safePosition?.equals(u.pos)) continue;
           if (naval(u.k) ? free(u.pos, u.k) : canTravel(u.pos.x, u.pos.z, u.k))
             (u.safePosition ??= u.pos.clone()).copy(u.pos);
           else if (
@@ -2564,13 +2543,18 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     }
     return p;
   }
-  function project(p, h = 0, flat = false) {
+  function project(p, h = 0, flat = false, offset) {
     let v = p.clone();
+    if (offset) {
+      v.x += offset.x;
+      v.z += offset.z;
+    }
     v.y += h + (flat ? 0 : elev(p.x, p.z));
     v.project(C);
     return [((1 + v.x) * W) / 2, ((1 - v.y) * H) / 2];
   }
-  const screen = (u) => project(u.pos, airHeight(u), naval(u.k));
+  const screen = (u) =>
+    project(u.pos, airHeight(u), naval(u.k), u.mount?.position);
   function pick(x, y) {
     let closest = Infinity,
       result;
@@ -2626,14 +2610,14 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   function scans(s) {
     return extraScans.filter((a) => a.until > t && allied(s, a.s));
   }
+  const peerVision = players.map(() => visionGrid((k) => sightRange(X, k)));
   function viewOf(s) {
     const eyes = units
       .filter((u) => u.h > 0 && allied(s, u.s))
       .concat(scans(s));
-    return (p, extra = 0, target) =>
-      eyes.some((u) =>
-        inSight(u, p, (u.vision ?? sightRange(X, u.k)) + extra, target, t),
-      );
+    const grid = peerVision[s];
+    grid.coverage(eyes, t);
+    return (p, extra = 0, target) => grid.visible(p, extra, target, t);
   }
   function support(s, k, p, visible) {
     const cooldown = posts[s].support;
@@ -2806,8 +2790,52 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     start = null;
     box.style.display = "none";
   }
+  function landingAt(x, y, over, group) {
+    if (
+      duel ||
+      plan ||
+      rally.active() ||
+      aiming ||
+      end ||
+      spectator ||
+      paused ||
+      x < 0 ||
+      x > W ||
+      y < 0 ||
+      y > H
+    )
+      return;
+    return airfieldAt(x, y, over, group, units, aviation, screen, W / zoom);
+  }
+  const landReport = (n, total) =>
+    n
+      ? "入场确认 · " +
+        n +
+        " / " +
+        total +
+        " 架" +
+        (n < total ? " · 其余保持原令" : "")
+      : "目标机场无可用机位";
+  function landHere({ wing, base, free, incoming }) {
+    if (!free && incoming === wing.length) {
+      tip("机场机位已满");
+      return;
+    }
+    if (guest)
+      sendAction({
+        kind: "land",
+        id: base.netId,
+        ids: wing.map((u) => u.netId),
+      });
+    else tip(landReport(aviation.landAt(wing, base), wing.length));
+    attack = false;
+    pulse = { p: base.pos, time: t, color: "#71e2ff" };
+    sound.call(wing[0].k, "order");
+    speak(wing, "move", 3);
+  }
   function command(p, enemy) {
     if (enemy && allied(0, enemy.s)) enemy = null;
+    if (enemy) p = enemy.pos.clone();
     let group = selected(),
       cols = Math.ceil(Math.sqrt(group.length));
     if (!cols) return;
@@ -2829,14 +2857,32 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     speak(group, combatOrder ? "attack" : "move", 3);
   }
   function issueMove(group, p, enemy, attack) {
-    const cols = Math.ceil(Math.sqrt(group.length));
+    // Only units unable to engage need individual formation positions.
+    // Freeze the fallback on the ground at order time, even for a moving jet.
+    const point = enemy ? enemy.pos : p;
+    const direct = enemy
+      ? new Set(
+          group.filter(
+            (u) =>
+              u.a[6] > 0 &&
+              canEngage(u, enemy) &&
+              multiplier(u.k, enemy.k, sides[u.s]) > 0,
+          ),
+        )
+      : null;
+    const movers = group.length - (direct?.size || 0);
+    const cols = Math.max(1, Math.ceil(Math.sqrt(movers)));
+    let offset = 0;
     const spacing = group.every((u) => naval(u.k))
       ? Math.max(2.8, ...group.map((u) => radius(u.k) * u.size * 1.95))
       : field
         ? 1.36
         : 1.72;
     group.sort((a, b) => a.pos.z - b.pos.z);
-    group.forEach((u, i) => {
+    group.forEach((u) => {
+      const i = direct?.has(u) ? 0 : offset++;
+      aviation.retask(u);
+      u.orderEnd = null;
       u.entering = null;
       if (u.braced) {
         u.braced = false;
@@ -2855,17 +2901,16 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       u.response = null;
       if (u.k === 53) u.actionUntil = 0;
       u.contact = null;
-      u.target = u.a[6] > 0 && enemy && canEngage(u, enemy) ? enemy : null;
-      u.advance = attack;
+      u.target = direct?.has(u) ? enemy : null;
+      u.advance = !enemy && attack;
       u.goal = u.target
         ? null
         : V(
-            clamp(p.x + spacing * ((i % cols) - (cols - 1) / 2), X - 1),
+            clamp(point.x + spacing * ((i % cols) - (cols - 1) / 2), X - 1),
             clamp(
-              p.z +
+              point.z +
                 spacing *
-                  (Math.floor(i / cols) -
-                    (Math.ceil(group.length / cols) - 1) / 2),
+                  (Math.floor(i / cols) - (Math.ceil(movers / cols) - 1) / 2),
               Z - 1,
             ),
           );
@@ -2944,6 +2989,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         return;
       }
       let v = pick(e.clientX, e.clientY);
+      const landing = landingAt(e.clientX, e.clientY, v, selected());
+      if (landing) return landHere(landing);
       const house = bunkers.pick(e.clientX, e.clientY, zoom);
       if (house && !v) {
         if (house.s > 0 && !allied(0, house.s)) {
@@ -3236,7 +3283,14 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       u.stationary = true;
       u.response = null;
       u.entering = null;
-      u.anchor = u.goal = u.target = u.path = null;
+      u.anchor =
+        u.goal =
+        u.target =
+        u.path =
+        u.contact =
+        u.orderEnd =
+        u.transfer =
+          null;
       if (u.k === 28) {
         u.toRally = false;
         mining.stop(u);
@@ -3257,7 +3311,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       (u) => aircraft(u.k) && !u.parked && !u.rtb,
     );
     if (!group.length) return;
-    if (!guest) group.forEach(recall);
+    if (!guest) aviation.returnWing(group);
     session?.order(group, "recall");
     speak(group, "move", 3);
     tip("返航指令 · " + group.length + " 架");
@@ -3508,8 +3562,16 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       for (const u of group) specializeVeteran(u, kind === "firepower" ? 1 : 2);
       return;
     }
+    if (kind === "land") {
+      const base = units.find((v) => v.netId === a.id);
+      if (!aviation.canLand(s, base)) return;
+      const wing = group.filter((u) => aircraft(u.k));
+      if (wing.length)
+        notify(s, landReport(aviation.landAt(wing, base), wing.length));
+      return;
+    }
     if (kind === "recall") {
-      group.forEach(recall);
+      aviation.returnWing(group);
       return;
     }
     if (kind === "stop") return stopGroup(group);
@@ -3600,8 +3662,6 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
           fx.lost(u, above(u.pos));
         u.h = 0;
         S.remove(u.mount);
-        u.ring.geometry.dispose();
-        u.ring.material.dispose();
         byID.delete(u.netId);
       }
     units = units.filter((u) => u.h > 0);
@@ -3625,8 +3685,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       if (!s && [9, 10, 17, 18].includes(k) && !u.rally)
         rally.seed(u, false, anchors[0]);
     }
-    for (const row of m.rows)
-      byID.get(row[0]).contact = byID.get(row[11]) || null;
+    for (const row of m.rows) {
+      const u = byID.get(row[0]);
+      u.contact = byID.get(row[11]) || null;
+      if (aircraft(u.k)) u.airbase = byID.get(u.homeId) || null;
+    }
     if (changed) rebuild();
     refreshAnchors();
     m.remaining.forEach((n, i) => (remaining[local(i)] = n));
@@ -3818,6 +3881,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         }
     }
     const selection = selected();
+    if (!end && !spectator)
+      drawOrders(ctx, units, t, zoom, project, screen, W, H);
     if (
       inspected &&
       (inspected.h <= 0 || spectator || end || plan || selection.length)
@@ -3996,6 +4061,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       );
     }
     const hover = pick(...mouse);
+    const landing = landingAt(...mouse, hover, selection);
     if (!plan && zoom < 85) {
       const miners = selection.some((u) => u.k === 28);
       for (const site of units)
@@ -4271,11 +4337,14 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     }
     canvas.style.cursor =
       camera.cursor() ||
+      landing?.cursor ||
       (rally.active() || plan || attack || !allied(0, hover?.s ?? 0)
         ? "crosshair"
         : hoveredHouse || hover
           ? "pointer"
           : "default");
+    if (landing && !camera.dragging())
+      showLanding(ctx, landing, ...mouse, W, H);
     $("cash").textContent = Math.floor(money) + "　+" + income() + "/秒";
     const carriers = army().filter((u) => u.k === 28);
     $("miners").textContent =
@@ -4703,9 +4772,37 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     lan ? remaining : null,
   );
   let entry = () => 1;
+  // Dense battles run on a simulation clock independent of the monitor.
+  // Preserve elapsed game time across army-size changes. LAN guests already
+  // interpolate snapshots and never step the authoritative simulation.
+  let pendingTime = 0,
+    blend = 0;
   function simulate(dt) {
-    for (let rem = dt; rem > 0 && !end; rem -= 0.035)
-      tick(Math.min(0.035, rem));
+    pendingTime += dt;
+    blend = 0;
+    if (units.length < 512 || duel) {
+      while (pendingTime > 0 && !end) {
+        const step = Math.min(0.035, pendingTime);
+        tick(step);
+        pendingTime -= step;
+      }
+      return;
+    }
+    const step = units.length >= 3072 ? 1 / 20 : 1 / 30;
+    while (pendingTime + 1e-9 >= step && !end) {
+      // Only the final pair of poses is drawn. Never change game positions
+      // for interpolation — combat, pathfinding and packets use current data.
+      if (pendingTime < step * 2)
+        for (const u of units)
+          if (u.mount.visible && !building(u.k)) {
+            u.sampleTime = t + step;
+            u.sampleX = u.pos.x;
+            u.sampleZ = u.pos.z;
+          }
+      tick(step);
+      pendingTime = Math.max(0, pendingTime - step);
+    }
+    if (!end) blend = 1 - pendingTime / step;
   }
   let last = performance.now();
   function frame(now) {
@@ -4767,9 +4864,19 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       }
       u.mount.visible =
         (!waterways || zoom < 390) && u.g.visible && inView(u.pos);
+      const offset = u.mount.position;
+      if (
+        blend &&
+        u.mount.visible &&
+        t === u.sampleTime &&
+        !u.parked &&
+        Math.abs(u.sampleX - u.pos.x) + Math.abs(u.sampleZ - u.pos.z) < 3
+      ) {
+        offset.x = (u.sampleX - u.pos.x) * blend;
+        offset.z = (u.sampleZ - u.pos.z) * blend;
+      } else offset.x = offset.z = 0;
       if (u.mount.visible)
-        u.mount.position.y =
-          naval(u.k) || u.k === 18 ? 0 : elev(u.pos.x, u.pos.z);
+        offset.y = naval(u.k) || u.k === 18 ? 0 : elev(u.pos.x, u.pos.z);
       if (u.mount.visible && building(u.k))
         showDamage(u, t, fx, zoom < 155 && !paused && !end);
     }
@@ -4786,7 +4893,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     animation.draw(t);
     fx.draw();
     showTroops(units, screen, W, H, zoom, R);
-    R.render(S, C);
+    renderForces(R, C, units, zoom);
     draw();
     requestAnimationFrame(frame);
   }

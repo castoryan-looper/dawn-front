@@ -275,7 +275,13 @@ export function selectionPanel({
         skill.disabled = !n;
         set(
           skill.lastChild,
-          n ? n + " 就绪" : isFinite(wait) ? secs(wait) : "待起飞",
+          n
+            ? n + " 就绪"
+            : isFinite(wait)
+              ? secs(wait)
+              : listUnits.every((v) => v.rtb)
+                ? "返航"
+                : "待起飞",
         );
       });
     }
@@ -356,7 +362,7 @@ export function selectionPanel({
       "plane",
       "返航",
       press("recall"),
-      "选中飞机的最低油量 · B 返航",
+      "返航至最近空位 · B　/　右键友军机场可指定降落",
     );
     const wing = group.filter((u) => aircraft(u.k));
     const fill = gauge(body, "fuel");
@@ -367,7 +373,8 @@ export function selectionPanel({
         b.firstChild,
         wing.length > 1
           ? "机群返航"
-          : flightStatus(wing[0]) + (wing[0].parked ? "" : " · 返航"),
+          : flightStatus(wing[0]) +
+              (wing[0].parked || wing[0].rtb ? "" : " · 返航"),
       );
       fill(fuel);
     });
@@ -641,7 +648,7 @@ export function selectionPanel({
           const v = occupied.find((p) => p.bay === i);
           if (v !== b.plane || !b.childNodes.length) {
             b.plane = v;
-            b.disabled = !v;
+            b.disabled = !v || !!v.s;
             b.replaceChildren();
             if (v) tile(b, v.k, thumbs);
             else set(b, String(i + 1));

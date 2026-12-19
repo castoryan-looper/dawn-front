@@ -6,7 +6,7 @@ import {
   baseIncome,
   transitIncome,
 } from "./market.js";
-import { inSight } from "./equipment.js";
+import { visionGrid } from "./vision-grid.js";
 import { awareness } from "./perception.js";
 // Reinforcing a garrison and authorising a sortie run on separate clocks.
 // A defeated sortie never draws the remaining army straight into its place.
@@ -227,6 +227,7 @@ export function commandAI({
   pathTo,
 }) {
   const departure = new Map();
+  const observers = visionGrid((k) => awareness[k]);
   function start(bot) {
     const d = drills[bot.difficulty];
     Object.assign(bot, {
@@ -278,12 +279,13 @@ export function commandAI({
           transitIncome *
             mine.filter((u) => u.k === 26 && !u.parked && !u.rtb).length);
     bot.credit = delivered[s];
+    observers.coverage(mine, t);
     const contacts = units().filter(
       (v) =>
         v.h > 0 &&
         !v.inside &&
         !allied(s, v.s) &&
-        mine.some((a) => inSight(a, v.pos, a.vision ?? awareness[a.k], v, t)),
+        observers.visible(v.pos, 0, v, t),
     );
     bot.observed = bot.observed.filter((c) => c.until > t);
     for (const v of contacts)

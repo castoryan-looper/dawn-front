@@ -9,7 +9,7 @@ const source = fs
     "let last = performance.now()",
     `
   window.battle = {execute,credits:()=>money,command,speak,aviation,issueMove,mining,scene:S,above,animation,sound,scramble,updateWing,aimBatteries,salvo,posts,opponents,bases,starts,spawn,expand,canExpand,free,civic,shorePoint,pathTo,
-    district,waterways,delivered,nodes,units:()=>units,clock:()=>t,stats,missing,
+    renderer:R,simulate,screen,selected,district,waterways,delivered,nodes,units:()=>units,clock:()=>t,stats,missing,
     select,deploy,produce,order,queues,remaining,land,coverFor,V,fx,fog,project,mini,move,tech:researched,
     focus(x,z,w=42){cx=x;cz=z;zoom=w;frame(last+50)},
     render(){frame(last+40)},end:()=>end,

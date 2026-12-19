@@ -97,6 +97,57 @@ async function main() {
     await step();
     console.log("Four commanders deployed in 2v2");
     const ally = all[2];
+    // Use a different player's field via a real guest pointer command. Verify
+    // both the authoritative booking and the owner's approach endpoint.
+    const ids = await h.evaluate(() => {
+      const { x, z } = battle.bases[0].pos;
+      const sign = x > 0 ? -1 : 1;
+      const airport = battle.spawn(10, 0, x + sign * 8, z);
+      const pilot = battle.spawn(43, 2, x + sign * 16, z);
+      return [airport.netId, pilot.netId];
+    });
+    await step();
+    await ally.waitForFunction(
+      ([a, b]) =>
+        [a, b].every((id) => battle.units().some((u) => u.netId === id)),
+      ids,
+    );
+    const [sx, sz] = await ally.evaluate(([a, b]) => {
+      const base = battle.units().find((u) => u.netId === a);
+      const pilot = battle.units().find((u) => u.netId === b);
+      if (!base.s || pilot.s) throw Error("guest seat translation");
+      battle.select([pilot]);
+      battle.focus(base.pos.x, base.pos.z, 36);
+      return battle.screen(base);
+    }, ids);
+    await ally.mouse.click(sx, sz, { button: "right" });
+    await h.waitForFunction(
+      ([a, b]) =>
+        battle
+          .units()
+          .some((u) => u.netId === b && u.rtb && u.homeId === a && u.stand),
+      ids,
+    );
+    await step();
+    await ally.waitForFunction(
+      ([a, b]) =>
+        battle
+          .units()
+          .some(
+            (u) => u.netId === b && u.airbase?.netId === a && u.rtb && u.goal,
+          ),
+      ids,
+    );
+    await h.evaluate(() => battle.advance(6));
+    await step();
+    await ally.waitForFunction(
+      ([a, b]) =>
+        battle
+          .units()
+          .some((u) => u.netId === b && u.parked && u.homeId === a && !u.goal),
+      ids,
+    );
+    console.log("Guest approach and parking at allied airport OK");
     await ally.evaluate(() => battle.order(12));
     await h.waitForFunction(() => battle.posts[2].jobs.sites);
     // Let the client see partial progress before completing the host's job.

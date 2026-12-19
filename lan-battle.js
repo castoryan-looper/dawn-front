@@ -1,4 +1,5 @@
 import { serviceState, receiveService } from "./field-service.js";
+import { destination } from "./field-orders.js";
 import { airState, readAir } from "./sorties.js";
 import { replayShot } from "./naval-wing.js";
 import { building, lineFor, duration, availableTo } from "./rules.js";
@@ -101,45 +102,49 @@ export function networkMatch({
     const see = viewOf(s),
       visible = units().filter((u) => allied(s, u.s) || see(u.pos, 0, u));
     const ids = new Set(visible.map((u) => u.netId));
-    const rows = visible.map((u) => [
-      u.netId,
-      u.k,
-      u.s,
-      round(u.pos.x),
-      round(u.pos.z),
-      round(u.g.rotation.y),
-      round(u.h),
-      round(u.upper?.rotation.y || 0),
-      u.ready,
-      u.fastUntil || 0,
-      u.xp || 0,
-      ids.has(u.contact?.netId) ? u.contact.netId : 0,
-      u.s === s ? u.goal?.x : null,
-      u.s === s ? u.goal?.z : null,
-      u.cargo || 0,
-      u.phase,
-      u.state,
-      u.dump,
-      !!u.stationary,
-      u.descending || 0,
-      airState(u),
-      u.pulse ?? null,
-      u.actionUntil || 0,
-      u.smokeUntil || 0,
-      u.screenUntil || 0,
-      u.training || 0,
-      serviceState(u),
-      u.aegisUntil || 0,
-      u.fleetUntil || 0,
-      u.revealedUntil || 0,
-      !!u.dived,
-      ...(u.s === s && u.orbit
-        ? [[round(u.orbit.x), round(u.orbit.z), u.circuit]]
-        : u.alertUntil > t
-          ? [null]
-          : []),
-      ...(u.alertUntil > t ? [u.alertUntil] : []),
-    ]);
+    const rows = visible.map((u) => {
+      const stop = u.s === s ? destination(u, t) : null;
+      const lock = u.target || u.contact;
+      return [
+        u.netId,
+        u.k,
+        u.s,
+        round(u.pos.x),
+        round(u.pos.z),
+        round(u.g.rotation.y),
+        round(u.h),
+        round(u.upper?.rotation.y || 0),
+        u.ready,
+        u.fastUntil || 0,
+        u.xp || 0,
+        ids.has(lock?.netId) ? lock.netId : 0,
+        stop?.x,
+        stop?.z,
+        u.cargo || 0,
+        u.phase,
+        u.state,
+        u.dump,
+        !!u.stationary,
+        u.descending || 0,
+        airState(u),
+        u.pulse ?? null,
+        u.actionUntil || 0,
+        u.smokeUntil || 0,
+        u.screenUntil || 0,
+        u.training || 0,
+        serviceState(u),
+        u.aegisUntil || 0,
+        u.fleetUntil || 0,
+        u.revealedUntil || 0,
+        !!u.dived,
+        ...(u.s === s && u.orbit
+          ? [[round(u.orbit.x), round(u.orbit.z), u.circuit]]
+          : u.alertUntil > t
+            ? [null]
+            : []),
+        ...(u.alertUntil > t ? [u.alertUntil] : []),
+      ];
+    });
     const alive = players.some((_, i) => allied(s, i) && remaining[i] > 0);
     const won = !players.some((_, i) => !allied(s, i) && remaining[i] > 0);
     const result = !alive ? "基地失守" : won ? "行动胜利" : "";

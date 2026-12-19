@@ -267,7 +267,7 @@ export function neighbourhood() {
       grid.get(key).push(u);
     }
   }
-  function around(u) {
+  function around(u, hostileTo) {
     const x = Math.floor(u.pos.x / 23),
       z = Math.floor(u.pos.z / 23);
     const cells =
@@ -283,10 +283,17 @@ export function neighbourhood() {
       u.k === 24
         ? 2
         : 1;
-    const key = id(x, z) + cells * 100000;
+    const key =
+      id(x, z) + cells * 100000 + (hostileTo ? (u.s + 1) * 400000 : 0);
     if (queries.has(key)) return queries.get(key);
     const result = pool.pop() || [];
     queries.set(key, result);
+    // Never remove allies from the shared list for healing, splash or
+    // avoidance. Cache a separate list per firing side and cell.
+    if (hostileTo) {
+      for (const v of around(u)) if (!hostileTo(u.s, v.s)) result.push(v);
+      return result;
+    }
     for (let i = x - cells; i <= x + cells; i++)
       for (let j = z - cells; j <= z + cells; j++) {
         const bin = grid.get(id(i, j));
@@ -295,4 +302,49 @@ export function neighbourhood() {
     return result;
   }
   return { index, around };
+}
+
+// Collision and firing ranges differ by an order of magnitude. Build
+// compact linked lists at the new positions after movement, so congestion
+// remains local even when several hundred units occupy one firing sector.
+export function collisionGrid() {
+  const cells = new Map();
+  const key = (x, z, layer) => x + 8192 * z + layer * 67108864;
+  function insert(u, layer, size) {
+    const cell = layer >= 2 ? 6 : 2;
+    const x = Math.floor(u.pos.x / cell),
+      z = Math.floor(u.pos.z / cell);
+    const id = key(x, z, layer);
+    u.space = size;
+    u.layer = layer;
+    u.bin = id;
+    u.nextBody = cells.get(id);
+    cells.set(id, u);
+  }
+  const offsets = [-8193, -1, 8191, -8192, 0, 8192, -8191, 1, 8193];
+  function separate(u, lateral, free, rand, point) {
+    if (!lateral) return;
+    for (let i = 0; i < 9; i++)
+      for (let v = cells.get(u.bin + offsets[i]); v; v = v.nextBody) {
+        if (v === u) continue;
+        const dx = u.pos.x - v.pos.x,
+          dz = u.pos.z - v.pos.z;
+        const gap = (u.space + v.space) * 0.94;
+        const squared = dx * dx + dz * dz;
+        if (squared >= gap * gap) continue;
+        const d = Math.sqrt(squared),
+          push = Math.min(lateral, (gap - d) * 0.26);
+        point.copy(u.pos);
+        if (d) {
+          point.x += dx * (push / d);
+          point.z += dz * (push / d);
+        } else point.x += rand() < 0.5 ? -push : push;
+        if (u.layer === 1 || free(point, u.k)) {
+          u.pos.copy(point);
+          lateral -= push;
+          if (lateral <= 0) return;
+        }
+      }
+  }
+  return { clear: () => cells.clear(), insert, separate };
 }

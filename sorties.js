@@ -4,8 +4,8 @@ import { canEngage } from "./maritime.js";
 import { height } from "./rules.js";
 import { awareness } from "./perception.js";
 
-// One home slot follows a land-based aircraft for its lifetime, including
-// time airborne. The carrier's two organic deck planes use their own cycle.
+// Fleet capacity belongs to a player. A physical bay is occupied only
+// while parked or on approach. Carrier aircraft have an independent cycle.
 export const stands = (b) => 4 + 2 * (b.apronLevel || 0);
 const extensions = [
   { cost: 600, seconds: 10 },
@@ -143,23 +143,123 @@ export function flightControl({
       used = active(s).length;
     return { used, total, full: used + queued >= total };
   }
-  function vacancy(s, preferred, point) {
-    const bases = fields(s),
-      wing = active(s);
-    if (point)
-      bases.sort(
-        (a, b) =>
-          point.distanceToSquared(a.pos) - point.distanceToSquared(b.pos),
-      );
-    if (preferred && bases.includes(preferred))
-      bases.unshift(...bases.splice(bases.indexOf(preferred), 1));
-    for (const base of bases) {
-      const used = wing.filter((a) => a.homeId === base.netId);
+  // Shared, mutable index for the duration of a simulation step. Never
+  // keep an occupied bit after a departure, or book one bay twice.
+  let roster,
+    stamp = -1;
+  function parking(t) {
+    if (t !== undefined && stamp === t && roster) return roster;
+    stamp = t;
+    const bases = [],
+      taken = new Map();
+    for (const u of units()) {
+      if (!(u.h > 0)) continue;
+      if (u.k === hub) bases.push(u);
+      else if (aircraft(u.k) && u.homeId != null && (u.parked || u.rtb))
+        taken.set(u.homeId, (taken.get(u.homeId) || 0) | (1 << u.bay));
+    }
+    return (roster = { bases, taken });
+  }
+  function vacancy(s, preferred, point, index = parking()) {
+    let result,
+      best = Infinity;
+    for (const base of index.bases) {
+      if (base.s !== s || base.h <= 0 || base.sold) continue;
+      const mask = index.taken.get(base.netId) || 0;
+      if (mask === (1 << stands(base)) - 1) continue;
+      const d =
+        base === preferred ? -1 : point ? point.distanceToSquared(base.pos) : 0;
+      if (d >= best) continue;
       for (let bay = 0; bay < stands(base); bay++)
-        if (!used.some((a) => a.bay === bay)) return { base, bay };
+        if (!(mask & (1 << bay))) {
+          result = { base, bay };
+          best = d;
+          break;
+        }
+    }
+    return result;
+  }
+  function release(u) {
+    if (u.homeId != null && roster) {
+      const mask = roster.taken.get(u.homeId) || 0;
+      roster.taken.set(u.homeId, mask & ~(1 << u.bay));
+    }
+    u.airbase = u.homeId = u.stand = u.bay = null;
+  }
+  function launch(u) {
+    release(u);
+    u.parked = false;
+    u.idle = u.retry = 0;
+    u.path = u.transfer = null;
+  }
+  function openBays(base, index = parking()) {
+    const mask = index.taken.get(base.netId) || 0;
+    const bays = [];
+    for (let bay = 0; bay < stands(base); bay++)
+      if (!(mask & (1 << bay))) bays.push(bay);
+    return bays;
+  }
+  function canLand(s, b) {
+    return !duel && b?.k === hub && b.h > 0 && !b.sold && allied(s, b.s);
+  }
+  function landAt(group, base) {
+    const index = parking(),
+      slots = openBays(base, index);
+    let accepted = 0;
+    // Existing reservations stay valid when the player repeats an order.
+    for (const u of group) {
+      if (!aircraft(u.k) || u.h <= 0 || !canLand(u.s, base)) continue;
+      if (u.homeId === base.netId && (u.parked || u.rtb)) {
+        u.transfer = u.goal = u.task = u.target = u.contact = u.path = null;
+        u.parkHold = true;
+        accepted++;
+        continue;
+      }
+      if (!slots.length) continue;
+      const bay = slots.shift();
+      if (u.parked && (u.fuel < 1 || (u.k === 48 && u.supply < maxSupply))) {
+        // Keep the current bay until serviced. Revalidate at takeoff.
+        u.transfer = base;
+        u.goal = u.target = u.task = null;
+        accepted++;
+        continue;
+      }
+      launch(u);
+      u.rtb = false;
+      recall(u);
+      u.parkHold = true;
+      u.stationary = false;
+      assign(u, { base, bay });
+      accepted++;
+    }
+    return accepted;
+  }
+  function retask(u) {
+    if (!aircraft(u.k)) return;
+    u.transfer = null;
+    u.parkHold = false;
+    if (u.rtb) {
+      release(u);
+      u.rtb = u.divert = false;
+      u.retry = u.idle = 0;
     }
   }
+  function returnWing(group) {
+    const index = parking();
+    for (const u of group)
+      if (recall(u)) {
+        u.parkHold = true;
+        const slot = vacancy(u.s, null, u.pos, index);
+        if (slot) assign(u, slot);
+        else u.divert = true;
+      }
+  }
   function assign(u, { base, bay }) {
+    if (roster)
+      roster.taken.set(
+        base.netId,
+        (roster.taken.get(base.netId) || 0) | (1 << bay),
+      );
     u.airbase = base;
     u.homeId = base.netId;
     u.bay = bay;
@@ -253,37 +353,39 @@ export function flightControl({
     if (u.k === 50) u.payload ??= 3;
     if (u.k === 48) u.supply ??= maxSupply;
     u.landed ??= 0;
-    if (!u.airbase || u.airbase.h <= 0) {
-      const lost = !!u.airbase,
-        sold = u.airbase?.sold;
-      u.airbase = u.homeId = u.stand = null;
-      if (lost || !(u.checkBase > t)) {
-        u.checkBase = t + 1;
-        const slot = vacancy(u.s, null, u.pos);
-        if (slot) assign(u, slot);
-        else u.divert = true;
-      }
-      if (lost) {
-        u.parked = false;
-        u.landed = 0;
-        recall(u);
-        u.path = null;
-        if (!u.s && !sold)
-          tip(
-            u.airbase
-              ? "机场被毁 · 已改降备用机场"
-              : "机场被毁 · 请在燃油耗尽前补建机场",
-          );
-      }
+    if (
+      u.airbase &&
+      (u.airbase.h <= 0 || u.airbase.sold || !allied(u.s, u.airbase.s))
+    ) {
+      const sold = u.airbase.sold;
+      launch(u);
+      u.landed = 0;
+      recall(u);
+      const slot = vacancy(u.s, null, u.pos, parking(t));
+      if (slot) assign(u, slot);
+      else u.divert = true;
+      if (!u.s && !sold)
+        tip(
+          slot
+            ? "机场被毁 · 已改降备用机场"
+            : "机场被毁 · 请在燃油耗尽前补建机场",
+        );
     }
     if (u.parked) {
-      if (u.airbase?.h > 0 && u.airbase.s === u.s && repairingAircraft(u))
+      if (u.airbase?.h > 0 && allied(u.s, u.airbase.s) && repairingAircraft(u))
         u.h = Math.min(u.a[3], u.h + (u.a[3] * dt) / 30);
       u.fuel = Math.min(1, u.fuel + dt / 10);
       if (u.k === 48)
         u.supply = Math.min(maxSupply, u.supply + (dt * maxSupply) / 10);
       // Keep orders received during refuelling. Do not chain takeoffs on fumes.
       if (u.fuel < 1 || (u.k === 48 && u.supply < maxSupply)) return true;
+      if (u.transfer) {
+        const dest = u.transfer;
+        u.transfer = null;
+        if (!landAt([u], dest) && !u.s) tip("目标机场无可用机位");
+        return true;
+      }
+      if (u.parkHold && !u.goal && !u.target && !u.task) return true;
       // An explicit sortie can launch on full fuel. Automatic patrols wait
       // for maintenance, including transports that normally take off at once.
       if (!u.goal && !u.target && !u.task && repairingAircraft(u)) return true;
@@ -305,10 +407,7 @@ export function flightControl({
         )
           return true;
       }
-      u.parked = false;
-      u.idle = 0;
-      u.retry = 0;
-      u.path = null;
+      launch(u);
     }
     const duration =
       endurance[u.k] * (width > 300 ? 3.2 : width > 80 ? 1.55 : 1);
@@ -318,7 +417,16 @@ export function flightControl({
         (dt / duration) *
           ((u.k === 26 || u.k === 1) && u.actionUntil > t ? 0.5 : 1),
     );
-    const d = u.stand ? u.pos.distanceTo(u.stand) : Infinity;
+    const slot = !u.stand ? vacancy(u.s, null, u.pos, parking(t)) : null;
+    if (u.rtb && !u.stand) {
+      if (slot) assign(u, slot);
+      else u.divert = true;
+    }
+    let d = u.stand
+      ? u.pos.distanceTo(u.stand)
+      : slot
+        ? u.pos.distanceTo(slot.base.pos) + 1.85
+        : Infinity;
     if (!u.rtb) {
       u.landed = Math.max(0, u.landed - dt * 1.48);
       u.idle =
@@ -333,9 +441,18 @@ export function flightControl({
         u.k === 53
           ? 0
           : (u.idle || 0) + dt;
-      if (u.stand && (u.idle >= 5 || u.fuel * duration <= reserve(u, d, t))) {
-        if (!u.s && u.idle < 5 && u.ring.visible)
-          tip("燃油进入返航余量 · 自动返航");
+      const reserveReached =
+        u.stand || slot
+          ? u.fuel * duration <= reserve(u, d, t)
+          : u.fuel * duration <= 5;
+      if (reserveReached || ((u.stand || slot) && u.idle >= 5)) {
+        if (slot) {
+          assign(u, slot);
+          d = u.pos.distanceTo(u.stand);
+        }
+        u.divert = !u.stand;
+        if (!u.s && u.ring.visible && reserveReached)
+          tip(u.divert ? "目标机场无可用机位" : "燃油进入返航余量 · 自动返航");
         recall(u);
       }
     }
@@ -358,7 +475,17 @@ export function flightControl({
     } else if (fixedWing(u.k)) move(u, null, dt);
     return true;
   }
-  return { capacity, vacancy, commission, step };
+  return {
+    capacity,
+    vacancy,
+    commission,
+    step,
+    openBays,
+    canLand,
+    landAt,
+    retask,
+    returnWing,
+  };
 }
 // Keep the actual model on the apron. Scale and altitude blend together
 // without changing collision checks or mutating a shared mesh.
