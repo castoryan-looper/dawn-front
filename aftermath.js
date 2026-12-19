@@ -82,7 +82,7 @@ export function aftermath(
   debris.count = 0;
   debris.frustumCulled = false;
   scene.add(debris);
-  function scatter(p, amount, scale, blood = false) {
+  function scatter(p, amount, scale, blood = false, normal = null) {
     for (let i = 0; i < amount; i++) {
       const a = random(0, 6.28),
         velocity = random(0.6, 3.8) * scale;
@@ -106,6 +106,8 @@ export function aftermath(
           ? [0x9a0f09, 0x6c0906, 0xbe3530, 0x430908][i % 4]
           : [0x443d38, 0x7a7369, 0x2a2827, 0x78361e][i % 4],
       });
+      if (normal)
+        pieces.at(-1).v.addScaledVector(normal, random(1.5, 4.8) * scale);
     }
   }
   function spray(p, scale = 1, quiet = false) {
@@ -413,5 +415,5 @@ export function aftermath(
       debris.instanceMatrix.needsUpdate =
         debris.instanceColor.needsUpdate = true;
   }
-  return { lost, step, blast, spray };
+  return { lost, step, blast, spray, scatter };
 }

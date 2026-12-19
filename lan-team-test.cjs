@@ -99,8 +99,17 @@ async function main() {
     const ally = all[2];
     await ally.evaluate(() => battle.order(12));
     await h.waitForFunction(() => battle.posts[2].jobs.sites);
+    // Let the client see partial progress before completing the host's job.
     await h.evaluate(() => {
-      battle.advance(7);
+      battle.advance(battle.posts[2].jobs.sites.left / 2);
+    });
+    await step();
+    await ally.waitForFunction(() => {
+      battle.render();
+      return document.getElementById("job").textContent.includes("%");
+    });
+    await h.evaluate(() => {
+      battle.advance(battle.posts[2].jobs.sites.left + 0.05);
     });
     await step();
     await ally.waitForFunction(() => {

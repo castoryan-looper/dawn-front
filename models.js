@@ -220,6 +220,7 @@ const matrix = new T.Matrix4(),
   color = new T.Color();
 function batch(material, staged = false) {
   const tiers = staged ? [[], [], [], []] : null;
+  const componentEnds = staged ? [] : null;
   const axles = [];
   function wheel(x, y, r = y) {
     const first = xyz.length / 3;
@@ -253,6 +254,7 @@ function batch(material, staged = false) {
     }
     // Keep complete pieces together, including their trim and shadow faces.
     // The finished model is still a single draw call.
+    if (componentEnds) componentEnds.push(xyz.length / 3);
     const bottom = y - h / 2;
     const out = tiers
       ? tiers[y + h / 2 < 0.37 ? 0 : bottom < 0.53 ? 1 : bottom < 1.54 ? 2 : 3]
@@ -295,6 +297,7 @@ function batch(material, staged = false) {
       geo.setAttribute(id, new T.Float32BufferAttribute(a, count));
     if (tiers) {
       geo.userData.tiers = tiers.map((tier) => tier.length);
+      geo.userData.componentEnds = componentEnds;
       geo.setIndex(tiers.flat());
     } else geo.setIndex(ids);
     if (axles.length)

@@ -685,9 +685,9 @@ export function selectionPanel({
         !installed
           ? money < cost
             ? "资金不足"
-            : installTime + " 秒"
+            : "可安装"
           : busy
-            ? secs(u.crewAt - t)
+            ? Math.floor((1 - (u.crewAt - t) / installTime) * 100) + "%"
             : repairing
               ? secs(u.repairUntil - t)
               : wait

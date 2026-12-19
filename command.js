@@ -1,10 +1,9 @@
-import { trainTime } from "./market.js";
 import { armor, penetration } from "./protection.js";
 import { describeSite } from "./technology.js";
 import { flag } from "./faction-menu.js";
 import { awareness } from "./perception.js";
 import { details } from "./balance.js";
-import { building, duration } from "./rules.js";
+import { building } from "./rules.js";
 import { equipment, performance as weaponStats } from "./equipment.js";
 import { unitStats } from "./stats.js";
 import { role, designation } from "./roster.js";
@@ -182,7 +181,7 @@ export function commandDeck(el, side, thumbs, stats) {
     const [, desc, cost] = stats[k];
     const perk = doctrine(nations[side], k);
     const help = building(k)
-      ? "基础工期 " + duration[k] + " 秒　·　点击施工条暂停或继续，右键取消退款"
+      ? "点击施工条暂停或继续，右键取消退款"
       : details(k, side) + "　/　Shift 连造 5 个　·　右键撤销一项";
     button.setAttribute(
       "aria-description",
@@ -198,9 +197,6 @@ export function commandDeck(el, side, thumbs, stats) {
         (equipment(side, k)
           ? "　" + weaponStats(k, unitStats(side, k), equipment(side, k))
           : "") +
-        (building(k)
-          ? ""
-          : "　基础 " + Number(trainTime(k, side).toFixed(2)) + " 秒") +
         (armor[k] ? "　装甲 " + armor[k] : "") +
         (penetration[k] ? "　穿甲 " + penetration[k] : "") +
         "　·　感知 " +

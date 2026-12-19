@@ -110,6 +110,7 @@ import { setupLanguage, translate } from "./language.js";
 import { controls, commandDeck, arrival } from "./command.js";
 import { doctrine, factor } from "./doctrine.js";
 import { makeModels } from "./models.js";
+import { showDamage } from "./structural-damage.js";
 import { effects } from "./effects.js";
 import {
   scramble,
@@ -257,7 +258,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     teams = sides.map((i) => factions[i]);
 
   const $ = (id) => document.getElementById(id),
-    R = new T.WebGLRenderer({ antialias: true }),
+    R = new T.WebGLRenderer({ antialias: true, alpha: true }),
     S = new T.Scene(),
     C = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, waterways ? 40000 : 6000);
   document.body.append(R.domElement);
@@ -708,6 +709,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       },
       {
         elevation: elev,
+        near: (p) => zoom < 155 && inView(p),
         water: (x, z) => distanceToCoast(x, z) < 0 && !waterways?.deck(x, z),
       },
     ),
@@ -1108,12 +1110,21 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
   const thumbs = [],
     studio = new T.Scene(),
     cam = new T.OrthographicCamera(-3.4, 3.4, 2.1, -2.1, 0.1, 60);
-  studio.add(new T.HemisphereLight(0xffffff, 0xacbbc1, 2));
-  let key = new T.DirectionalLight(0xfff1da, 2.4);
-  key.position.set(6, 8, 3);
-  studio.add(key);
-  studio.background = new T.Color(0x31332e);
-  R.setSize(168, 104);
+  // Render clean transparent cutouts. A cool back light keeps weapons,
+  // roof details and the unlit side of the hull legible at icon size.
+  studio.add(new T.HemisphereLight(0xf5faff, 0xcbbda2, 2.35));
+  const key = new T.DirectionalLight(0xffecd0, 3.15);
+  key.position.set(4, 8, 6);
+  const rim = new T.DirectionalLight(0xc2e4ff, 3.6);
+  rim.position.set(-5, 4, -4);
+  studio.add(key, rim);
+  cam.position.set(7, 6, 9);
+  cam.lookAt(0, 0, 0);
+  cam.updateMatrixWorld();
+  const portraitBounds = new T.Box3(),
+    point = new T.Vector3(),
+    transform = new T.Matrix4();
+  R.setSize(224, 140);
   for (let k = 0; k < stats.length; k++) {
     if (!availableTo(sides[0], k)) continue;
     let u = spawn(k, 0, 0, 0);
@@ -1121,33 +1132,26 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     u.g.scale.setScalar(1);
     S.remove(u.mount);
     studio.add(u.g);
-    let y = height(k);
-    cam.position.set(6, 6 + y, 8);
-    cam.lookAt(0, y, 0);
-    cam.zoom =
-      k === 54
-        ? 0.37
-        : k === 53
-          ? 0.58
-          : k === 36 || k === 37 || k === 51 || k === 52
-            ? 0.46
-            : human(k) || k === 40
-              ? 1.78
-              : k === 39
-                ? 1.11
-                : k >= 32
-                  ? 0.85
-                  : k === 3
-                    ? 0.53
-                    : [26, 18, 8, 9, 10, 17].includes(k)
-                      ? 0.61
-                      : building(k) || naval(k) || k === 25
-                        ? 0.81
-                        : human(k)
-                          ? 1.86
-                          : k === 5
-                            ? 1.28
-                            : 1.5;
+    // Fit the visible geometry, ignoring the selection circle and shadow.
+    u.g.rotation.y = 0;
+    u.g.updateMatrixWorld(true);
+    portraitBounds.makeEmpty();
+    u.shell.traverseVisible((o) => {
+      if (!o.isMesh) return;
+      transform.multiplyMatrices(cam.matrixWorldInverse, o.matrixWorld);
+      const vertices = o.geometry.attributes.position;
+      for (let i = 0; i < vertices.count; i++)
+        portraitBounds.expandByPoint(
+          point.fromBufferAttribute(vertices, i).applyMatrix4(transform),
+        );
+    });
+    const center = portraitBounds.getCenter(new T.Vector3());
+    const span = portraitBounds.getSize(new T.Vector3());
+    const half = Math.max(span.y * 0.547, span.x * 0.35, 0.1);
+    cam.left = center.x - half * 1.6;
+    cam.right = center.x + half * 1.6;
+    cam.top = center.y + half;
+    cam.bottom = center.y - half;
     cam.updateProjectionMatrix();
     R.render(studio, cam);
     thumbs[k] = R.domElement.toDataURL();
@@ -1215,7 +1219,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       return;
     }
     if (building(k)) {
-      let total = duration[k];
+      const total = duration[k];
       money -= stats[k][2];
       jobs[line] = { k, left: total, total, hold: false };
       renderJob(line);
@@ -1259,12 +1263,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       return;
     }
     let text =
-      job.left > 0
-        ? (job.hold ? "继续" : "施工中") +
-          " " +
-          (job.left / (1 + 0.12 * count(12))).toFixed(1) +
-          "s"
-        : "点击部署";
+      job.left <= 0
+        ? "点击部署"
+        : job.hold
+          ? "继续"
+          : "施工中 " + Math.floor(100 * (1 - job.left / job.total)) + "%";
     if (missing(job.k).length) text = "缺" + needText(job.k);
     $(id).title =
       job.left > 0 ? (job.hold ? "点击继续施工" : "点击暂停施工") : "点击部署";
@@ -1818,7 +1821,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         commander.charge(bot, kind);
         bot.buildAt =
           t +
-          (kind === 8 || kind === 9 ? 7 : 5) *
+          (duration[kind] / productionRate(count(12, s))) *
             (mission ? 1 : drills[difficulty].pace);
         deploy(kind, s, x, z);
         rebuild();
@@ -1917,22 +1920,19 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         u.g.visible &&
         !submerged(u) &&
         !human(u.k) &&
+        !building(u.k) &&
         u.h < u.a[3] * 0.38 &&
         u.dust <= 0
       ) {
         u.dust = 0.23;
         if (u.h < u.a[3] * 0.22 && (!u.lastBurn || t - u.lastBurn > 1.1)) {
-          fx.burn(
-            above(u.pos).add(new T.Vector3(0, building(u.k) ? 1.44 : 0.52, 0)),
-            building(u.k) ? 1.16 : 0.64,
-            1.55,
-          );
+          fx.burn(above(u.pos).add(new T.Vector3(0, 0.52, 0)), 0.64, 1.55);
           u.lastBurn = t;
         }
         let p = u.pos.clone();
         p.y += elev(p.x, p.z);
-        p.y += building(u.k) ? 1.96 : air(u.k) ? 1.8 : 1;
-        fx.puff(p, building(u.k) ? 2 : 1.1, 0x383636);
+        p.y += air(u.k) ? 1.8 : 1;
+        fx.puff(p, 1.1, 0x383636);
       }
       if (u.k === 28) {
         if (u.toRally && !u.goal) {
@@ -2472,7 +2472,7 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       } else {
         const cost = installCrew(b, t, money);
         money -= cost;
-        if (cost) tip("正在安装抢修组 · 10 秒");
+        if (cost) tip("正在安装抢修组");
       }
     },
     locate(u) {
@@ -3884,15 +3884,11 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
       const next = expansion(facility),
         busy = facility.apronUntil > t;
       apron.textContent = busy
-        ? "机场扩建中 · " + Math.ceil(facility.apronUntil - t) + " 秒"
+        ? "机场扩建中 · " +
+          Math.floor(100 * (1 - (facility.apronUntil - t) / next.seconds)) +
+          "%"
         : next
-          ? "扩建至 " +
-            (stands(facility) + 2) +
-            " 机位 · " +
-            next.cost +
-            " / " +
-            next.seconds +
-            " 秒"
+          ? "扩建至 " + (stands(facility) + 2) + " 机位 · " + next.cost
           : "已扩至 8 个机位";
       apron.disabled = !next || busy || money < next.cost || paused;
       apron.title = busy
@@ -4130,7 +4126,6 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     $("attack").classList.toggle("active", attack);
     const queue = queues[tab] || [],
       job = jobs[tab];
-    const rate = productionRate(count(12));
     const parking =
       tab === "flight" ? aviation.capacity(0, queues.flight.length) : null;
     if (tab === "flight")
@@ -4151,58 +4146,80 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
     const totals = new Map();
     for (const item of queue) totals.set(item.k, 1 + (totals.get(item.k) || 0));
     for (let b of $("build").children) {
-      let k = +b.dataset.k,
-        locked = missing(k).length;
-      let current = job?.k === k;
+      const k = +b.dataset.k,
+        unmet = missing(k),
+        site = building(k);
+      const current = job?.k === k;
       const qty = totals.get(k) || 0,
         badge = b.querySelector(".pending");
-      badge.hidden = !qty;
-      badge.textContent = qty;
+      if (badge.hidden !== !qty) badge.hidden = !qty;
+      if (qty && badge.textContent !== String(qty)) badge.textContent = qty;
       b.classList.toggle("isQueued", !!qty);
-      const active =
-        queue[0]?.k === k
-          ? 1 - queue[0].remaining / queue[0].total
-          : current
-            ? 1 - job.left / job.total
-            : 0;
-      b.style.setProperty("--made", active * 100 + "%");
+      const first = queue[0]?.k === k ? queue[0] : null;
+      const active = first
+        ? 1 - first.remaining / first.total
+        : current
+          ? 1 - job.left / job.total
+          : 0;
+      const percent =
+        Math.min(100, Math.max(0, Math.floor(active * 100))) + "%";
+      const full = aircraft(k) && parking.full;
+      const unique = k === 42 && count(42);
+      const unaffordable = money < stats[k][2];
+      const blocked = site && job && !current;
+      // Retain the right-click refund even if a prerequisite or free slot is lost.
+      const unavailable =
+        unmet.length || full || unique || blocked || unaffordable;
       b.disabled = !!(
         paused ||
         spectator ||
         end ||
-        (k === 42 && count(42)) ||
-        (locked && !qty) ||
-        (aircraft(k) && parking.full && !qty) ||
-        (!current && !qty && (money < stats[k][2] || (building(k) && job)))
+        (!current && !qty && unavailable)
       );
       b.classList.toggle("active", current);
-      b.lastChild.textContent = current
-        ? job.left === 0
-          ? "就绪 · 部署"
-          : job.hold
-            ? "已暂停"
-            : Math.floor(100 * (1 - job.left / job.total)) + "%"
-        : k === 42 && count(42)
+      let state = "ready",
+        caption = site ? "可建造" : tab === "troops" ? "可训练" : "可生产";
+      if (unmet.length) {
+        state = "locked";
+        caption = "需" + unitName(unmet[0]);
+      } else if (current) {
+        state = job.left === 0 ? "deploy" : job.hold ? "hold" : "working";
+        caption =
+          job.left === 0
+            ? "就绪 · 部署"
+            : job.hold
+              ? "已暂停"
+              : "施工中 " + percent;
+      } else if (first) {
+        state = first.remaining <= 0 ? "hold" : "working";
+        caption =
+          first.remaining <= 0
+            ? aircraft(k)
+              ? "等待机位"
+              : "出口受阻"
+            : "生产中 " + percent;
+      } else if (qty) {
+        state = "queued";
+        caption = "排队";
+      } else if (unavailable) {
+        state =
+          unaffordable && !blocked && !full && !unique ? "funds" : "locked";
+        caption = unique
           ? "已部署"
-          : aircraft(k) && parking.full && !qty && parking.total > 0
+          : full
             ? "机位已满"
-            : locked
-              ? "需" + unitName(missing(k)[0])
-              : building(k)
-                ? (duration[k] / (1 + 0.12 * count(12))).toFixed(1) + " 秒"
-                : queue[0]?.k === k
-                  ? queue[0].remaining <= 0
-                    ? aircraft(k)
-                      ? "等待机位"
-                      : "出口受阻"
-                    : "剩 " +
-                      (
-                        Math.ceil((queue[0].remaining / rate) * 10) / 10
-                      ).toFixed(1) +
-                      " 秒"
-                  : (qty ? "排队 · " : "") +
-                    (trainTime(k, sides[0]) / rate).toFixed(1) +
-                    " 秒";
+            : blocked
+              ? "施工占用"
+              : "资金不足";
+      }
+      if (b.dataset.state !== state) b.dataset.state = state;
+      if (b.style.getPropertyValue("--made") !== percent)
+        b.style.setProperty("--made", percent);
+      // The translation observer owns the visible text after insertion.
+      if (b.dataset.caption !== caption) {
+        b.dataset.caption = caption;
+        b.lastChild.textContent = caption;
+      }
     }
     for (const line of Object.keys(sections)) {
       const activeJob = jobs[line] || queues[line]?.[0];
@@ -4308,6 +4325,8 @@ function run(region, players, terrain, sound, mission, duel, rules, lan) {
         naval(u.k) || u.k === 18 ? 0 : elev(u.pos.x, u.pos.z);
       u.mount.visible =
         (!waterways || zoom < 390) && u.g.visible && inView(u.pos);
+      if (u.mount.visible && building(u.k))
+        showDamage(u, t, fx, zoom < 155 && !paused && !end);
     }
     if (waterways)
       for (const a of civic.all) a.group.visible = a.known && zoom < 340;

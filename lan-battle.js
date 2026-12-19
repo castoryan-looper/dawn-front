@@ -52,7 +52,7 @@ export function requestProduction(post, k, side, cancel, hero) {
 export function advanceProduction(post, s, dt, power, missing, produce, ready) {
   for (const job of Object.values(post.jobs)) {
     if (!job || job.hold || job.left <= 0 || missing(job.k, s).length) continue;
-    job.left = Math.max(0, job.left - dt * (1 + 0.12 * power));
+    job.left = Math.max(0, job.left - dt * productionRate(power));
     if (!job.left) ready?.(job.k, true);
   }
   for (const queue of Object.values(post.queues)) {

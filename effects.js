@@ -1,3 +1,4 @@
+import { impactMarks, wallContact } from "./impacts.js";
 import { airHeight } from "./sorties.js";
 import { aftermath } from "./aftermath.js";
 import { torpedoShot } from "./maritime.js";
@@ -132,7 +133,10 @@ export function effects(scene, camera, audio, destroyed, terrain) {
     scars = [];
   const atlas = particleMap(),
     limit = 1300;
-  const fires = [];
+  const fires = [],
+    pulses = [];
+  const scarsOnWalls = impactMarks(scene);
+  const closeToCamera = terrain?.near ?? (() => true);
   const lights = Array.from({ length: 3 }, () => {
     const light = new T.PointLight(0xff9335, 0, 7, 1.75);
     scene.add(light);
@@ -328,6 +332,18 @@ export function effects(scene, camera, audio, destroyed, terrain) {
     clock += dt;
     for (const l of lights) l.intensity = 0;
     let n = 0;
+    // Share the fixed three-light budget with persistent fires.
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const s = pulses[i];
+      s.age += dt;
+      if (s.age >= s.life) {
+        pulses.splice(i, 1);
+        continue;
+      }
+      const light = lights[n++];
+      light.position.copy(s.p);
+      light.intensity = s.power * (1 - s.age / s.life) ** 2;
+    }
     for (let i = fires.length - 1; i >= 0; i--) {
       const f = fires[i];
       f.age += dt;
@@ -461,8 +477,17 @@ export function effects(scene, camera, audio, destroyed, terrain) {
   );
   const rounds = ordnance(scene, add);
   function lost(u, p) {
-    if (building(u.k)) destroy(p, true);
-    else debris.lost(u, p);
+    if (building(u.k)) {
+      if (closeToCamera(p)) {
+        const scale = u.k === 20 ? 0.57 : u.k === 3 ? 1.46 : 1.03;
+        debris.scatter(
+          p.clone().add(vec(0, 1.32 * scale, 0)),
+          Math.ceil(25 * scale),
+          scale * 1.52,
+        );
+      }
+      destroy(p, true);
+    } else debris.lost(u, p);
   }
   function flyby(p, launch) {
     if (launch) sound("jet", p, 0.77);
@@ -533,7 +558,18 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       return;
     }
     const visible = u.g.visible || target.g.visible;
+    // Only move the visual endpoint. Flight time, accuracy, damage, and any
+    // area effect remain tied to the simulation's original aim and distance.
+    const wall =
+      !drop &&
+      target.g.visible &&
+      building(target.k) &&
+      type !== "torpedo" &&
+      closeToCamera(target.pos)
+        ? wallContact(target, start, type)
+        : null;
     flights.push({
+      wall,
       drop,
       shooter: u,
       visible,
@@ -579,8 +615,99 @@ export function effects(scene, camera, audio, destroyed, terrain) {
       }
     }
   }
+  function shatter(f, p) {
+    const site = building(f.target.k);
+    const energy =
+      f.type === "bomb"
+        ? 1.55
+        : f.type === "shell"
+          ? 1.28
+          : f.type
+            ? 1.13
+            : f.heavy
+              ? 1
+              : f.light
+                ? 0.48
+                : 0.35;
+    const n = f.wall?.n ?? f.start.clone().sub(p).normalize();
+    const center = p.clone().addScaledVector(n, 0.12);
+    if (f.wall) scarsOnWalls.add(f.target, f.wall, energy * 1.11);
+    // A directional fan of glowing metal followed by slower grit and dust.
+    const hard = energy >= 1;
+    if (hard) {
+      if (pulses.length >= 2) pulses.shift();
+      const pulse = {
+        p: center
+          .clone()
+          .addScaledVector(n, 0.74)
+          .add(vec(0, 0.42, 0)),
+        power: 29 * energy,
+        age: 0,
+        life: 0.19,
+      };
+      pulses.push(pulse);
+      const l = lights[pulses.length - 1];
+      l.position.copy(pulse.p);
+      l.intensity = pulse.power;
+      if (site)
+        debris.scatter(center, Math.ceil(7 * energy), 0.98 * energy, false, n);
+      for (let j = 0; j < 5; j++) {
+        const velocity = n.clone().multiplyScalar(1.34 + Math.random() * 2.49);
+        velocity
+          .add(vec(rnd(1.78), rnd(0.92) + 1.17, rnd(1.78)))
+          .multiplyScalar(energy);
+        add(
+          0,
+          center,
+          velocity,
+          0.81 + Math.random() * 0.74,
+          0.43 * energy,
+          1.59 * energy,
+          0.55,
+          site ? 0xa89882 : 0x665e58,
+        );
+      }
+      for (let j = 0; j < 3; j++) {
+        const streak = n
+          .clone()
+          .multiplyScalar(3.67)
+          .add(vec(rnd(2), 0.52 + rnd(1.22), rnd(2)));
+        add(
+          3,
+          center,
+          streak,
+          0.23 + Math.random() * 0.18,
+          0.7 * energy,
+          0.93 * energy,
+          0.92,
+          0xffac53,
+          1.7,
+        );
+      }
+    }
+    for (let i = 0; i < Math.ceil(energy * 10); i++) {
+      const kick = 2 + Math.random() * 5.3;
+      const velocity = n
+        .clone()
+        .multiplyScalar(kick)
+        .add(vec(rnd(4), 1.6 + rnd(4), rnd(4)));
+      velocity.multiplyScalar(0.55 + 0.57 * energy);
+      add(
+        2,
+        center,
+        velocity,
+        0.18 + Math.random() * 0.47,
+        energy * (0.39 + Math.random() * 0.65),
+        -0.17,
+        1.48,
+        i % 3 === 0 ? 0xfff0b0 : 0xff9b36,
+        14,
+      );
+    }
+  }
   function step(dt) {
     afterburn(dt);
+    scarsOnWalls.step(dt);
     debris.step(dt);
     rounds.begin();
     for (let i = flights.length - 1; i >= 0; i--) {
@@ -592,7 +719,11 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         if (f.visible) discharge(f);
       }
       const t = Math.min(1, f.elapsed / f.duration);
-      const p = !f.drop && f.target.h > 0 ? aim(f.target) : f.finish.clone();
+      const p = f.wall
+        ? f.wall.p.clone()
+        : !f.drop && f.target.h > 0
+          ? aim(f.target)
+          : f.finish.clone();
       if (f.type) rounds.fly(f, p, t);
       else {
         p.lerpVectors(f.start, p, t);
@@ -612,8 +743,17 @@ export function effects(scene, camera, audio, destroyed, terrain) {
         if (f.drop) f.drop.impact?.(hit);
         else hit(f.target, f.damage);
         if (!f.visible && !f.target.g.visible) continue;
-        p.x += rnd(0.35);
-        p.z += rnd(0.35);
+        if (!f.wall) {
+          p.x += rnd(0.35);
+          p.z += rnd(0.35);
+        }
+        if (
+          f.type !== "torpedo" &&
+          f.target.g.visible &&
+          closeToCamera(p) &&
+          (building(f.target.k) || f.heavy || f.type)
+        )
+          shatter(f, p);
         if (f.type === "torpedo") {
           debris.spray(p, 1.44);
           flash(p, 1.2);
@@ -649,7 +789,7 @@ export function effects(scene, camera, audio, destroyed, terrain) {
           continue;
         }
         flash(p, f.heavy ? 2.75 : 1.1);
-        sparks(p, f.heavy ? 9 : 4, f.heavy ? 1.24 : 0.76);
+        if (!f.wall) sparks(p, f.heavy ? 6 : 4, f.heavy ? 1.24 : 0.76);
         puff(p, f.heavy ? 1.91 : 0.88);
         if (f.heavy) add(3, p, vec(0, 0.75, 0), 0.29, 1.47, 1, 0.87, 0xffc483);
         audio.event(

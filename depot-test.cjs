@@ -8,9 +8,10 @@ const src = fs
   .replace(
     "let last = performance.now()",
     `
- window.depot={units:()=>units,army,spawn,deploy,produce,order,queues,cash:()=>money,delivered,bases,expand,rebuild,nodes,
+ window.depot={units:()=>units,army,spawn,deploy,produce,order,queues,jobs,cash:()=>money,delivered,bases,expand,rebuild,nodes,
   shelters,bunkers,select,selected,command,free,project,V,rally,stats,mining,canTravel,fx,valid,move,lane,getModel,preview:()=>ghost.rotation.y,direction:(p,a)=>chooseDoor(p,0,free,obstacles,units,nodes,a),
-  step(n){for(let i=0;i<n;i++)tick(.025)}, now:()=>t,paint(){frame(last)}, focus(x,z,w){cx=x;cz=z;zoom=w;view();frame(last)}};
+  step(n){for(let i=0;i<n;i++)tick(.025)},
+  finish(work){this.step(Math.ceil(work / (productionRate(count(12)) * .025)) + 1)}, now:()=>t,paint(){frame(last)}, focus(x,z,w){cx=x;cz=z;zoom=w;view();frame(last)}};
  let last = performance.now()`,
   )
   .replace(
@@ -201,7 +202,7 @@ const template = require("./template.cjs").replace("/*GAME*/", () => js);
     });
     console.log("Docking OK", results);
     const army = await p.evaluate(() => {
-      const { spawn, deploy, rebuild, order, queues, step, army, paint, free } =
+      const { spawn, deploy, rebuild, order, queues, army, paint, free } =
         depot;
       const b = deploy(17, 0, -42, -10);
       deploy(12, 0, -48, 0);
@@ -212,7 +213,7 @@ const template = require("./template.cjs").replace("/*GAME*/", () => js);
       for (let i = 0; i < 42; i++) order(14);
       const before = army().length;
       check(queues.troops.length === 42 && before > 144, "queue cap");
-      step(85);
+      depot.finish(queues.troops[0].remaining);
       paint();
       check(
         army().length > before && queues.troops.length === 41,
@@ -238,7 +239,7 @@ const template = require("./template.cjs").replace("/*GAME*/", () => js);
     const cursor = await p.evaluate(() => {
       const d = depot;
       d.order(8);
-      d.step(440);
+      d.finish(d.jobs.sites.left);
       d.order(8);
       for (let x = -48; x < -32; x++)
         for (let z = -13; z < 13; z++) {

@@ -236,7 +236,12 @@ export function motion(scene, elev, fx, zone) {
         if (k === 10) device.rotation.y = t * 1.94;
         else {
           device.position.z = Math.sin(t * 0.79) * 0.97;
-          if (detail && device.visible && t >= (u.ventAt || 0)) {
+          if (
+            detail &&
+            device.visible &&
+            !(u.damageStage >= 2) &&
+            t >= (u.ventAt || 0)
+          ) {
             u.chimney = -(u.chimney || 1);
             fx.puff(
               at(

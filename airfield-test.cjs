@@ -68,7 +68,7 @@ withBrowser(async (open) => {
   await upgrade.click({ timeout: 5000 });
   await p.evaluate(() => {
     const d = battle;
-    d.advance(24);
+    d.advance(d.queues.flight.reduce((total, q) => total + q.remaining, 0));
     d.render();
     if (
       d.aviation.capacity(0).total !== 8 ||

@@ -42,8 +42,9 @@ exports.withBrowser = async (test) => {
   });
   try {
     const errors = [];
-    await test(async () => {
+    await test(async (deviceScaleFactor = 1) => {
       const p = await b.newPage({
+        deviceScaleFactor,
         viewport: { width: 1366, height: 768 },
         reducedMotion: "reduce",
         offline: true,

@@ -75,14 +75,16 @@ withBrowser(async (open) => {
     d.order(32);
     d.order(14);
     d.order(35);
-    d.advance(2.2);
+    d.advance(d.queues.troops[0].total);
     check(
       !d.queues.troops.length &&
         d.queues.vehicles.length &&
         d.queues.flight.length,
       "distinct training times",
     );
-    d.advance(19.5);
+    d.advance(
+      Math.max(d.queues.vehicles[0].remaining, d.queues.flight[0].remaining),
+    );
     const rig = d.units().find((u) => !u.s && u.k === 32);
     check(
       rig && d.units().some((u) => !u.s && u.k === 35),
